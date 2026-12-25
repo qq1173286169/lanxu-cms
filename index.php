@@ -23,7 +23,7 @@ if ($uri === '') {
 $page = max(1, (int)get_val('page', 1));
 
 /* ---------------- 页面缓存 ---------------- */
-$authPaths = array('/login', '/register', '/logout', '/profile', '/comment');
+$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !in_array($uri, $authPaths, true)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
@@ -187,6 +187,54 @@ if ($uri === '/login') {
     theme_view('login', array('error' => $error));
     exit;
 }
+if ($uri === '/forgot') {
+    if (Auth::check()) {
+        redirect('/');
+    }
+    $forgotOn = opt_bool('email_verify_reset', true) && Mailer::ready();
+    $error = '';
+    if (!$forgotOn) {
+        $error = t('本站暂未开启邮箱找回密码，请联系站长重置。');
+    } elseif (is_post()) {
+        if (!Security::csrfCheck()) {
+            $error = t('表单已过期，请刷新后重试');
+        } elseif (Security::throttle('forgot', 8, 600) === false) {
+            $error = t('操作过于频繁，请稍后再试');
+        } else {
+            $email = strtolower(trim(post_val('email')));
+            $pwd = (string)post_val('password');
+            $pwd2 = (string)post_val('password2');
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $error = t('邮箱格式不正确');
+            } elseif (mb_strlen($pwd) < 6) {
+                $error = t('新密码至少 6 位');
+            } elseif ($pwd !== $pwd2) {
+                $error = t('两次输入的密码不一致');
+            } else {
+                $codeId = EmailCode::check($email, post_val('email_code'), 'reset');
+                $u = DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE email=? LIMIT 1', array($email));
+                if (!$codeId) {
+                    $error = t('验证码不正确或已过期，请重新获取');
+                } elseif (!$u) {
+                    $error = t('该邮箱未注册，请检查是否输错');
+                } else {
+                    DB::update('users', array('password' => Security::hash($pwd)), 'id=:w_id', array('w_id' => $u['id']));
+                    EmailCode::consume($codeId);
+                    // 顺手清掉本机之前的失败记录，免得刚改完密码还被锁着
+                    DB::run('DELETE FROM ' . DB::table('login_attempts') . ' WHERE ip=? AND success=0', array(Security::ip()));
+                    audit('找回密码', '用户 ' . $u['username'] . ' 通过邮箱验证码重置密码', 'user#' . $u['id']);
+                    flash('success', t('密码已重置，请用新密码登录'));
+                    redirect('/login');
+                }
+            }
+        }
+    }
+    Seo::title(t('找回密码'));
+    Seo::$noindex = true;
+    theme_view('forgot', array('error' => $error, 'enabled' => $forgotOn));
+    exit;
+}
+
 if ($uri === '/register') {
     if (Auth::check()) {
         redirect('/');
@@ -416,9 +464,25 @@ if ($uri === '/api/emailcode' && is_post()) {
     if (!Security::csrfCheck()) {
         json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 403);
     }
-    $purpose = post_val('purpose') === 'logout' ? 'logout' : 'register';
+    $purpose = in_array(post_val('purpose'), array('logout', 'reset'), true) ? post_val('purpose') : 'register';
     if ($purpose === 'logout' && !Auth::check()) {
         json_out(array('ok' => false, 'msg' => t('请先登录')), 403);
+    }
+    // 找回密码：不暴露邮箱是否注册过，统一返回"已发送"，未注册的静默丢弃
+    if ($purpose === 'reset') {
+        if (!opt_bool('email_verify_reset', true) || !Mailer::ready()) {
+            json_out(array('ok' => false, 'msg' => t('本站暂未开启邮箱找回密码，请联系站长')));
+        }
+        $mail = strtolower(trim(post_val('email')));
+        $exists = filter_var($mail, FILTER_VALIDATE_EMAIL)
+            && DB::val('SELECT COUNT(*) FROM ' . DB::table('users') . ' WHERE email=?', array($mail)) > 0;
+        if ($exists) {
+            $res = EmailCode::issue($mail, 'reset');
+            if (!$res[0] && strpos($res[1], '60 秒') === false) {
+                json_out(array('ok' => false, 'msg' => $res[1]));
+            }
+        }
+        json_out(array('ok' => true, 'msg' => t('如果该邮箱已注册，验证码已发送，请查收（含垃圾箱）')));
     }
     $res = EmailCode::issue(post_val('email'), $purpose);
     json_out(array('ok' => $res[0], 'msg' => $res[1]));

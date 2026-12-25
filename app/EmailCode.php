@@ -91,8 +91,10 @@ class EmailCode
             'created_at' => date('Y-m-d H:i:s'),
         ));
 
-        $title = $purpose === 'logout' ? t('注销账号验证') : t('注册验证');
-        $body = '<p style="line-height:1.9;margin:0 0 16px">' . t('你正在%1$s，本次验证码是：', array($purpose === 'logout' ? t('申请注销账号') : t('注册新账号'))) . '</p>'
+        $titles = array('logout' => t('注销账号验证'), 'reset' => t('找回密码验证'), 'register' => t('注册验证'));
+        $actions = array('logout' => t('申请注销账号'), 'reset' => t('重置登录密码'), 'register' => t('注册新账号'));
+        $title = isset($titles[$purpose]) ? $titles[$purpose] : $titles['register'];
+        $body = '<p style="line-height:1.9;margin:0 0 16px">' . t('你正在%1$s，本次验证码是：', array(isset($actions[$purpose]) ? $actions[$purpose] : $actions['register'])) . '</p>'
             . '<p style="font-size:30px;letter-spacing:8px;font-weight:700;color:#2563eb;margin:0 0 16px">' . $code . '</p>'
             . '<p style="line-height:1.9;margin:0;color:#6b7280;font-size:13px">' . t('%d 分钟内有效，仅可使用一次。', array($ttl)) . '</p>';
         $res = Mailer::send($email, '【' . opt('site_name', 'MoYu CMS') . '】' . $title . '：' . $code, Mailer::wrap($title, $body));

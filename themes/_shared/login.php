@@ -28,6 +28,7 @@ theme_include('header');
     <?php endif; ?>
     <p class="auth-alt">
       <?php if (opt_bool('allow_register')): ?><a href="<?php echo e(site_url('/register')); ?>" style="color:var(--brand)"><?php echo t('注册新账号'); ?></a> · <?php endif; ?>
+      <?php if (opt_bool('email_verify_reset', true) && Mailer::ready()): ?><a href="<?php echo e(site_url('/forgot')); ?>" style="color:var(--brand)"><?php echo t('忘记密码？'); ?></a> · <?php endif; ?>
       <a href="<?php echo e(site_url('/')); ?>"><?php echo t('返回首页'); ?></a>
     </p>
   </div>

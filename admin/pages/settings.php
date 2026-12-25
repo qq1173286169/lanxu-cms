@@ -36,7 +36,7 @@ $fieldsMap = array(
     'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
         'img_optimize', 'img_strip_meta', 'img_optimize_level', 'img_engine',
-        'email_verify_register', 'email_verify_logout', 'email_code_ttl', 'email_allow_suffix'),
+        'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
     'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist'),
     'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret', 'oauth_auto_register'),
@@ -46,7 +46,7 @@ $fieldsMap = array(
         'push_baidu_site', 'push_baidu_token', 'push_indexnow_key', 'push_google_json'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
-    'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout',
+    'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
     'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view');
@@ -480,6 +480,7 @@ function sf_upload($key, $label, $hint = '')
           <?php endif; ?>
           <?php sf_check('email_verify_register', t('注册必须通过邮箱验证码'), t('开启后，注册页会出现「获取验证码」，6 位码校验通过才允许创建账号')); ?>
           <?php sf_check('email_verify_logout', t('注销必须通过邮箱验证码'), t('开启后，点「退出登录」不会直接退出，而是进入确认页，向账号邮箱发送验证码，验证通过才真正登出')); ?>
+          <?php sf_check('email_verify_reset', t('开启邮箱找回密码'), t('开启后登录页出现「忘记密码？」，用户可用注册邮箱验证码重置密码；关闭则只能由你在后台手动改')); ?>
           <?php sf_text('email_code_ttl', t('验证码有效期（分钟）'), t('默认 10 分钟，过期需重新获取；每个码只能使用一次'), 'number'); ?>
           <?php sf_text('email_allow_suffix', t('允许注册的邮箱后缀'), t('留空 = 不限制。多个用英文逗号分隔，例如：qq.com,163.com,gmail.com,outlook.com。支持子域匹配：填 qq.com 时 vips.qq.com 也会通过'), 'text', 'qq.com,163.com,gmail.com'); ?>
           <div class="hint" style="line-height:1.9">
