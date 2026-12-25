@@ -48,7 +48,7 @@ if ($__lcp !== '') {
 <link rel="icon" href="<?php echo e($__favicon); ?>">
 <link rel="apple-touch-icon" href="<?php echo e(opt('pwa_icon') ? upload_url(opt('pwa_icon')) : asset('/assets/img/icon-192.png')); ?>">
 <?php if (opt_bool('pwa_enable')): ?><link rel="manifest" href="<?php echo e(site_url('/manifest.webmanifest')); ?>"><?php endif; ?>
-<link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>">
+<?php if (opt_bool('rss_enable', true)): ?><link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>"><?php endif; ?>
 <link rel="stylesheet" href="<?php echo e(asset('/assets/css/app.css')); ?>">
 <?php theme_include('ui-vars'); ?>
 <?php if (!opt('site_favicon')): ?><link rel="alternate icon" href="<?php echo e(asset('/assets/img/favicon.ico')); ?>"><?php endif; ?>

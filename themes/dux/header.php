@@ -50,7 +50,7 @@ if ($__lcp !== '') {
 <?php if (opt_bool('pwa_enable')): ?>
 <link rel="manifest" href="<?php echo e(site_url('/manifest.webmanifest')); ?>">
 <?php endif; ?>
-<link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>">
+<?php if (opt_bool('rss_enable', true)): ?><link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>"><?php endif; ?>
 <link rel="stylesheet" href="<?php echo e(asset('/assets/css/app.css')); ?>">
 <?php theme_include('ui-vars'); ?>
 <?php if (!opt('site_favicon')): ?><link rel="alternate icon" href="<?php echo e(asset('/assets/img/favicon.ico')); ?>"><?php endif; ?>

@@ -765,6 +765,9 @@ html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!im
 .lite-switch .dot{width:9px;height:9px;border-radius:50%;background:#c9d2de}
 .lite-switch.on{color:#0e7d55;border-color:rgba(14,125,85,.25)}
 .lite-switch.on .dot{background:#12b76a}
+.lite-media-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:260px;border-radius:14px;background:linear-gradient(135deg,rgba(59,108,240,.10),rgba(109,94,252,.14));color:#3b6cf0;border:1px dashed rgba(59,108,240,.22)}
+.lite-media-placeholder span{font-size:16px;font-weight:800;letter-spacing:.04em}
+.lite-media-placeholder small{font-size:12px;color:#6b7280}
 .weaknet-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:9997;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;background:#111827;color:#fff;font-size:13px;box-shadow:0 14px 40px rgba(17,24,39,.3)}
 .weaknet-bar .wn-txt b{color:#fbbf24}
 .weaknet-bar button{border:0;border-radius:8px;padding:6px 12px;font-size:12.5px;cursor:pointer}
@@ -957,6 +960,10 @@ body:has(.chat-widget) .cookie-banner{width:min(820px,calc(100vw - 160px))}
 .cookie-copy p{margin:0 0 6px;font-size:12.5px;line-height:1.7;color:var(--muted,#6b7280)}
 .cookie-copy a{font-size:12.5px;color:var(--brand,#2563eb);text-decoration:none}
 .cookie-actions{display:flex;gap:8px;flex:0 0 auto}
+.cookie-banner{position:fixed}
+.cookie-close{position:absolute;right:10px;top:8px;width:28px;height:28px;border:0;border-radius:50%;background:rgba(17,24,39,.05);color:#6b7280;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.cookie-close:hover{background:rgba(17,24,39,.10);color:#111827}
+.cookie-banner .cookie-copy{padding-right:18px}
 .cookie-btn{border:1px solid transparent;border-radius:9px;padding:9px 14px;font-size:13px;cursor:pointer;font-family:inherit;min-height:38px}
 .cookie-btn.primary{background:var(--brand,#2563eb);color:#fff;font-weight:600}
 .cookie-btn.ghost{background:transparent;border-color:var(--line,#dfe4ec);color:var(--text,#374151)}
@@ -1017,3 +1024,37 @@ body:has(.chat-widget) .cookie-banner{width:min(820px,calc(100vw - 160px))}
 .article-meta .author .role-badge{margin-left:2px}
 .comment-head .comment-author{color:inherit;text-decoration:none}
 .comment-head .comment-author:hover{color:var(--brand);text-decoration:underline}
+
+/* ===== v1.5.3 个人中心「我的文章」卡片 ===== */
+.my-posts{display:grid;gap:10px}
+.my-post{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);transition:border-color .15s,box-shadow .15s}
+.my-post:hover{border-color:rgba(59,108,240,.28);box-shadow:0 8px 22px rgba(20,40,80,.06)}
+.my-post-thumb{flex:0 0 auto;width:104px;height:70px;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,rgba(59,108,240,.12),rgba(109,94,252,.16));display:grid;place-items:center;color:var(--brand);font-size:24px;font-weight:800}
+.my-post-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.my-post-main{flex:1;min-width:0}
+.my-post-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.my-post-title>a{font-size:15px;font-weight:700;color:var(--text);text-decoration:none;line-height:1.45;word-break:break-word}
+.my-post-title>a:hover{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.my-post-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+.my-post-meta .cat{color:var(--brand);background:var(--brand-soft);padding:1px 8px;border-radius:999px}
+.my-post-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.my-post-actions .btn{padding:5px 10px;font-size:12px;white-space:nowrap;border-radius:7px}
+.my-post-actions .inline-form{display:inline;margin:0}
+@media (max-width:640px){
+  .my-post{align-items:flex-start;flex-wrap:wrap;gap:10px;padding:11px}
+  .my-post-thumb{width:64px;height:52px;border-radius:8px;font-size:19px}
+  .my-post-main{flex:1 1 calc(100% - 76px)}
+  .my-post-title>a{font-size:14px}
+  .my-post-meta{gap:8px;font-size:11.5px}
+  .my-post-actions{width:100%;justify-content:flex-end;padding-top:2px}
+}
+
+/* ===== v1.5.3 作者主页：常写分类 / 常用标签 ===== */
+.author-tax{display:grid;gap:7px;margin-top:12px}
+.author-tax-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.author-tax-row .label{flex:0 0 auto;color:var(--muted)}
+.author-tax-row a{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--brand-soft);color:var(--brand);text-decoration:none;line-height:1.6}
+.author-tax-row a:hover{background:rgba(59,108,240,.18)}
+.author-tax-row a em{font-style:normal;font-size:11px;opacity:.7}
+.author-tax-row a.tag{background:rgba(17,24,39,.045);color:#4b5563}
+.author-tax-row a.tag:hover{background:rgba(17,24,39,.08)}

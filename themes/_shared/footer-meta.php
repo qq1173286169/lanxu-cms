@@ -6,7 +6,7 @@ echo perf_footer();
 <?php if (!opt_bool('pwa_update_tip', true)): ?><script>document.body.setAttribute('data-pwa-tip','0');</script><?php endif; ?>
 <?php if (!opt_bool('pwa_pull_refresh', true)): ?><script>document.body.setAttribute('data-pull-refresh','0');</script><?php endif; ?>
 <?php if (opt_bool('lite_enable', true)): ?>
-<button class="lite-switch<?php echo lite_active() ? ' on' : ''; ?>" id="liteSwitch" type="button" title="<?php echo t('省流模式：不加载封面大图，弱网下更快打开'); ?>">
+<button class="lite-switch<?php echo lite_active() ? ' on' : ''; ?>" id="liteSwitch" type="button" title="<?php echo t('省流模式：隐藏封面大图与远程头像，减少流量，弱网下更快打开'); ?>">
   <span class="dot"></span><span class="txt"><?php echo lite_active() ? t('省流模式 · 开') : t('省流模式'); ?></span>
 </button>
 <script>window.__MOYU_LITE__={on:<?php echo lite_active() ? 'true' : 'false'; ?>,weaknet:<?php echo opt_bool('weaknet_enable', true) ? 'true' : 'false'; ?>,auto:<?php echo opt_bool('lite_auto', false) ? 'true' : 'false'; ?>,api:<?php echo json_encode(site_url('/api/lite'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,probe:<?php echo json_encode(asset('/assets/img/favicon.svg'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
@@ -116,6 +116,7 @@ if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
     $__ckPos = opt('cookie_position', 'bottom') === 'center' ? ' center' : '';
 ?>
 <div class="cookie-banner<?php echo $__ckPos; ?>" id="cookieBanner" role="dialog" aria-live="polite" aria-label="<?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?>" data-days="<?php echo $__ckDays; ?>">
+  <button type="button" class="cookie-close" data-cookie="close" aria-label="<?php echo t('关闭提示，本次访问不再显示'); ?>" title="<?php echo t('关闭'); ?>">×</button>
   <div class="cookie-copy">
     <strong><?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?></strong>
     <p><?php echo nl2br(e(opt('cookie_text', t('本站使用必要的 Cookie 保持登录状态、记住语言与省流偏好，并让在线客服能连续对话。')))); ?></p>

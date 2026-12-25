@@ -73,6 +73,12 @@ if ($uri === '/robots.txt') {
     exit;
 }
 if ($uri === '/rss.xml' || $uri === '/feed') {
+    if (!opt_bool('rss_enable', true)) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'RSS disabled';
+        exit;
+    }
     header('Content-Type: application/rss+xml; charset=utf-8');
     $posts = get_posts(array('limit' => 20));
     echo '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>';
@@ -275,7 +281,7 @@ JS;
     exit;
 }
 if ($uri === '/sitemap.html') {
-    Seo::title(t('网站地图'));
+    Seo::title(footer_sitemap_label());
     Seo::$desc = t('站点全部内容索引，便于搜索引擎抓取与访客浏览。');
     theme_view('sitemap', array('content' => Sitemap::html()));
     exit;
@@ -1520,11 +1526,22 @@ if (preg_match('#^/tag/([^/]+)$#', $uri, $m)) {
 if ($uri === '/search') {
     $kw = get_val('q');
     $per = (int)opt('posts_per_page', 10);
-    $total = $kw === '' ? 0 : count_posts(array('keyword' => $kw));
-    $list = $kw === '' ? array() : get_posts(array('keyword' => $kw, 'limit' => $per, 'offset' => ($page - 1) * $per));
+    $searchNotice = '';
+    $searchMax = max(1, min(60, (int)opt('search_rate_max', 10)));
+    $searchWindow = max(10, min(3600, (int)opt('search_rate_window', 60)));
+    // 只限制真正提交了关键词的第一页搜索；分页不重复计数，避免正常翻页被误伤
+    if ($kw !== '' && $page <= 1 && Security::throttle('search', $searchMax, $searchWindow) === false) {
+        $wait = Security::throttleWait('search', $searchWindow);
+        $searchNotice = t('搜索有点频繁，请 %d 秒后再试。', array(max(1, $wait)));
+        $total = 0;
+        $list = array();
+    } else {
+        $total = $kw === '' ? 0 : count_posts(array('keyword' => $kw));
+        $list = $kw === '' ? array() : get_posts(array('keyword' => $kw, 'limit' => $per, 'offset' => ($page - 1) * $per));
+    }
     Seo::title(t('搜索：%s', array($kw)));
     Seo::$noindex = true;
-    theme_view('search', array('posts' => $list, 'keyword' => $kw, 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/search?q=' . urlencode($kw))));
+    theme_view('search', array('posts' => $list, 'keyword' => $kw, 'total' => $total, 'page' => $page, 'per' => $per, 'notice' => $searchNotice, 'base' => site_url('/search?q=' . urlencode($kw))));
     exit;
 }
 if (preg_match('#^/(?:author|user|u)/(\d+)$#', $uri, $m)) {
@@ -1544,6 +1561,8 @@ if (preg_match('#^/(?:author|user|u)/(\d+)$#', $uri, $m)) {
         'views' => (int)DB::val('SELECT COALESCE(SUM(views),0) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=? AND status=?', array($author['id'], 'post', 'publish')),
         'comments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' c INNER JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id WHERE p.user_id=? AND c.status=?', array($author['id'], 'approved')),
     );
+    $authorCats = DB::all('SELECT c.id,c.name,c.slug,COUNT(*) AS cnt FROM ' . DB::table('posts') . ' p INNER JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id WHERE p.user_id=? AND p.type=? AND p.status=? GROUP BY c.id,c.name,c.slug ORDER BY cnt DESC,c.id ASC LIMIT 6', array($author['id'], 'post', 'publish'));
+    $authorTags = DB::all('SELECT t.id,t.name,t.slug,COUNT(*) AS cnt FROM ' . DB::table('post_tags') . ' pt INNER JOIN ' . DB::table('tags') . ' t ON t.id=pt.tag_id INNER JOIN ' . DB::table('posts') . ' p ON p.id=pt.post_id WHERE p.user_id=? AND p.type=? AND p.status=? GROUP BY t.id,t.name,t.slug ORDER BY cnt DESC,t.id ASC LIMIT 12', array($author['id'], 'post', 'publish'));
     Seo::title(t('%s 的个人主页', array($author['nickname'] ? $author['nickname'] : $author['username'])));
     Seo::$desc = trim((string)$author['bio']) !== '' ? $author['bio'] : t('%s 在 %s 发布的文章、阅读与评论数据', array($author['nickname'] ? $author['nickname'] : $author['username'], opt('site_name')));
     Seo::$canonical = author_url($author);
@@ -1551,6 +1570,7 @@ if (preg_match('#^/(?:author|user|u)/(\d+)$#', $uri, $m)) {
     theme_view('author', array(
         'posts' => $list, 'author' => $author, 'stats' => $stats, 'total' => $total,
         'page' => $page, 'per' => $per, 'kind' => 'author',
+        'authorCats' => $authorCats, 'authorTags' => $authorTags,
         'isSelf' => Auth::check() && (int)Auth::user()['id'] === (int)$author['id'],
     ));
     exit;

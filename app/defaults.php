@@ -214,6 +214,7 @@ return array(
     /* --- v1.1.0 新增 --- */
     'avatar_show' => '1',
     'avatar_local_cache' => '0',
+    'avatar_cache_days' => '30',
     'avatar_source' => 'cravatar',
     'gravatar_mirror' => '',
     // Cookie 合规提示（后台可整体关闭，也可改文案 / 位置 / 有效期）
@@ -249,6 +250,10 @@ return array(
     'webdav_pass' => '',
     'captcha_type' => 'slider',
     'captcha_bg' => '',
+    'captcha_bg_2' => '',
+    'captcha_bg_3' => '',
+    'captcha_bg_4' => '',
+    'captcha_bg_5' => '',
     'sms_provider' => 'off',
     'sms_key' => '',
     'sms_secret' => '',
@@ -291,6 +296,11 @@ return array(
     'home_html_block' => '',
     'footer_show_sitemap' => '1',
     'footer_show_rss' => '1',
+    'rss_enable' => '1',
+    'footer_sitemap_label' => '站点导航',
+    'footer_rss_label' => 'RSS 订阅',
+    'search_rate_max' => '10',
+    'search_rate_window' => '60',
 
     // 邮件
     'mail_enable' => '0',

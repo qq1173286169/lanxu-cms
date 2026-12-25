@@ -75,6 +75,44 @@ function t($str, $args = array())
     return $out;
 }
 
+/** Cookie 政策默认正文：后台留空时使用，也可在后台直接改写 */
+function cookie_policy_default_text()
+{
+    $parts = array();
+    $parts[] = t('欢迎阅读本站的 Cookie 政策。本站是一个以文章阅读为主的个人站点，只使用维持网站正常运行所必需的 Cookie 和少量偏好设置，不用它们做广告画像，也不会把数据出售给第三方。');
+    $parts[] = t('必要 Cookie 用于保持登录状态、防止表单被伪造、记住你选择的中文 / English，以及让在线客服在同一次咨询中保持连续。没有这些 Cookie，登录、评论、投稿和客服留言都无法正常工作。');
+    $parts[] = t('偏好设置（例如暗色模式、省流模式）保存在浏览器本地存储中，不会随每次请求发送到服务器。你可以随时在浏览器设置里清除，不会影响文章阅读。');
+    $parts[] = t('本站可能通过 Cravatar / Gravatar 等头像服务加载评论头像，请求时你的 IP 与浏览器信息会发送给对应服务商；如果你在后台关闭了头像，或只使用本地默认头像，就不会产生这类请求。本站目前没有接入广告画像或第三方统计脚本。');
+    $parts[] = t('你可以点击下方按钮接受全部或仅必要 Cookie，也可以随时撤回选择。撤回后不会影响继续阅读，只会重置语言、主题、客服会话等偏好。若对本政策有疑问，可通过页脚邮箱或右下角在线客服联系站长。');
+    return implode("\n\n", $parts);
+}
+
+/** 页脚站点地图入口文字（后台可改） */
+function footer_sitemap_label()
+{
+    $v = trim((string)opt('footer_sitemap_label', '网站地图'));
+    return $v !== '' ? $v : t('网站地图');
+}
+
+/** 页脚 RSS 入口文字（后台可改） */
+function footer_rss_label()
+{
+    $v = trim((string)opt('footer_rss_label', 'RSS 订阅'));
+    return $v !== '' ? $v : t('RSS 订阅');
+}
+
+/** 滑动验证内置背景（未上传自定义图时随机使用） */
+function captcha_default_bgs()
+{
+    return array(
+        asset('/assets/img/captcha/bg-1.svg'),
+        asset('/assets/img/captcha/bg-2.svg'),
+        asset('/assets/img/captcha/bg-3.svg'),
+        asset('/assets/img/captcha/bg-4.svg'),
+        asset('/assets/img/captcha/bg-5.svg'),
+    );
+}
+
 function locale()
 {
     static $locale = null;
@@ -572,6 +610,10 @@ function avatar_url($user, $size = 80)
     if (!opt_bool('avatar_show', true)) {
         return asset('/assets/img/avatar-default.png');
     }
+    // 省流模式下不再请求 Gravatar / Cravatar 等外部头像；上传到本站的头像不受影响
+    if (function_exists('lite_active') && lite_active() && (!is_array($user) || empty($user['avatar']))) {
+        return asset('/assets/img/avatar-default.png');
+    }
     $email = is_array($user) && !empty($user['email']) ? $user['email'] : 'guest@example.com';
     $hash = md5(strtolower(trim($email)));
     $source = (string)opt('avatar_source', 'cravatar');
@@ -579,7 +621,9 @@ function avatar_url($user, $size = 80)
     // 本地缓存：第一次访问抓回来存到 uploads/avatars，之后直接走本站/加速域名，避免每次请求都出国
     if (opt_bool('avatar_local_cache', false) && $source !== 'letter') {
         $cacheFile = ROOT . '/uploads/avatars/' . $hash . '-' . $size . '.png';
-        if (is_file($cacheFile)) {
+        $cacheDays = max(1, min(3650, (int)opt('avatar_cache_days', 30)));
+        $fresh = is_file($cacheFile) && (time() - (int)@filemtime($cacheFile) < $cacheDays * 86400);
+        if ($fresh) {
             return upload_url('/uploads/avatars/' . $hash . '-' . $size . '.png');
         }
         $dir = ROOT . '/uploads/avatars';
@@ -601,6 +645,10 @@ function avatar_url($user, $size = 80)
                 @file_put_contents($cacheFile, $bin);
                 return upload_url('/uploads/avatars/' . $hash . '-' . $size . '.png');
             }
+        }
+        // 抓取失败但本地有旧图：继续用旧图，不把访客头像变成空白
+        if (is_file($cacheFile)) {
+            return upload_url('/uploads/avatars/' . $hash . '-' . $size . '.png');
         }
         return asset('/assets/img/avatar-default.png');
     }

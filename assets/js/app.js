@@ -964,6 +964,19 @@
   if (!cfg) return;
   var sw = document.getElementById('liteSwitch');
 
+  // 切换后刷新会丢提示，用 sessionStorage 带一条一次性说明，避免“点了没感觉”
+  try {
+    var liteToast = sessionStorage.getItem('moyu_lite_toast');
+    if (liteToast) {
+      sessionStorage.removeItem('moyu_lite_toast');
+      var tEl = document.createElement('div');
+      tEl.className = 'toast show';
+      tEl.textContent = liteToast;
+      document.body.appendChild(tEl);
+      setTimeout(function () { tEl.classList.remove('show'); }, 2600);
+    }
+  } catch (err) {}
+
   function setLite(on, thenReload) {
     fetch(cfg.api + '?on=' + (on ? '1' : '0'), { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
@@ -972,6 +985,11 @@
           if (thenReload) location.reload();
           return;
         }
+        try {
+          sessionStorage.setItem('moyu_lite_toast', on
+            ? '已开启省流模式：封面大图和远程头像不再加载'
+            : '已恢复完整模式：封面大图和头像恢复加载');
+        } catch (err) {}
         if (thenReload) location.reload();
       })
       .catch(function () { if (thenReload) location.reload(); });
@@ -1013,7 +1031,7 @@
       setLite(true, true);
       return;
     }
-    showBar('当前网络较慢，已为你准备好<b>省流副本</b>：不加载封面大图，打开更快。');
+    showBar('当前网络较慢，已为你准备好<b>省流副本</b>：不加载封面大图与远程头像，打开更快。');
   }
 
   // 1) 浏览器网络信息（Chrome/Android 支持最好，不支持就走第 2 步实测）
@@ -1072,11 +1090,16 @@
     var m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.*+?^${}()|[\]\\])/g, '\\$1') + '=([^;]*)'));
     return m ? decodeURIComponent(m[1]) : '';
   }
+  var closedThisVisit = false;
+  try { closedThisVisit = sessionStorage.getItem('moyu_cookie_closed') === '1'; } catch (err) {}
   var savedConsent = getCookie('moyu_cookie_consent');
   if (savedConsent === 'accepted' || savedConsent === 'rejected') {
     document.documentElement.setAttribute('data-cookie-consent', savedConsent);
     var savedBanner = document.getElementById('cookieBanner');
     if (savedBanner) savedBanner.parentNode.removeChild(savedBanner);
+  } else if (closedThisVisit) {
+    var closedBanner = document.getElementById('cookieBanner');
+    if (closedBanner) closedBanner.parentNode.removeChild(closedBanner);
   }
   // 政策页可能被整页缓存，当前选择以浏览器 Cookie 为准，每次都用 JS 校正
   var savedCurrent = document.getElementById('cookieCurrent');
@@ -1110,7 +1133,15 @@
     var days = box ? parseInt(box.getAttribute('data-days'), 10) || 180 : 180;
     if (value === 'reset') {
       delCookie('moyu_cookie_consent');
+      try { sessionStorage.removeItem('moyu_cookie_closed'); } catch (err) {}
       location.reload();
+      return;
+    }
+    // 右上角 ×：本次访问先不选，会话内不再弹；不写入同意 Cookie，政策页仍显示「还没有选择」
+    if (value === 'close') {
+      try { sessionStorage.setItem('moyu_cookie_closed', '1'); } catch (err) {}
+      var closeBanner = document.getElementById('cookieBanner');
+      if (closeBanner) closeBanner.remove();
       return;
     }
     if (value !== 'accepted' && value !== 'rejected') return;

@@ -94,7 +94,8 @@ foreach ($protectPresets as $__pk => $__pv) {
         <?php foreach (array_slice($myPosts, 0, 4) as $p): $st = isset($stMap[$p['status']]) ? $stMap[$p['status']] : array($p['status'], ''); ?>
           <div class="pitem" style="display:flex;gap:10px;align-items:center;justify-content:space-between">
             <div style="min-width:0">
-              <a href="<?php echo e(post_url($p)); ?>" style="font-weight:600"><?php echo e($p['title']); ?></a>
+              <?php $__rv = $p['status'] === 'publish' ? post_url($p) : site_url('/write?id=' . (int)$p['id']); ?>
+              <a href="<?php echo e($__rv); ?>" style="font-weight:600" <?php echo $p['status'] === 'publish' ? 'target="_blank" rel="noopener"' : ''; ?>><?php echo e($p['title']); ?></a>
               <div class="pmuted" style="font-size:12px"><?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?> · <?php echo (int)$p['views']; ?> <?php echo t('阅读'); ?></div>
             </div>
             <span class="pill <?php echo e($st[1]); ?>"><?php echo e(t($st[0])); ?></span>
@@ -131,33 +132,47 @@ foreach ($protectPresets as $__pk => $__pv) {
           <?php if ($writeEnable): ?><a class="btn-primary" style="padding:7px 16px;font-size:13px" href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写文章'); ?></a><?php endif; ?>
         </div>
         <?php if (!$myPosts): ?>
-          <p class="pmuted"><?php echo t('还没有文章，点右上角「写文章」开始第一篇。'); ?></p>
+          <div class="empty-state"><div class="big">✍</div><p><?php echo t('还没有文章，点右上角「写文章」开始第一篇。'); ?></p></div>
         <?php else: ?>
-          <div class="table-wrap">
-            <table class="data">
-              <thead><tr><th><?php echo t('标题'); ?></th><th><?php echo t('分类'); ?></th><th><?php echo t('状态'); ?></th><th><?php echo t('阅读'); ?></th><th><?php echo t('评论'); ?></th><th><?php echo t('时间'); ?></th><th><?php echo t('操作'); ?></th></tr></thead>
-              <tbody>
-                <?php foreach ($myPosts as $p): $st = isset($stMap[$p['status']]) ? $stMap[$p['status']] : array($p['status'], ''); ?>
-                  <tr>
-                    <td><strong><?php echo e($p['title']); ?></strong><div class="muted">/post/<?php echo e($p['slug']); ?></div></td>
-                    <td><?php echo e($p['cat_name'] !== null && $p['cat_name'] !== '' ? $p['cat_name'] : '—'); ?></td>
-                    <td><span class="pill <?php echo e($st[1]); ?>"><?php echo e(t($st[0])); ?></span></td>
-                    <td><?php echo (int)$p['views']; ?></td>
-                    <td><?php echo (int)$p['cmt']; ?></td>
-                    <td class="muted"><?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?></td>
-                    <td>
-                      <a class="btn ghost" style="padding:4px 10px;font-size:12px" href="<?php echo e(site_url('/write?id=' . $p['id'])); ?>"><?php echo t('编辑'); ?></a>
-                      <form method="post" action="<?php echo e(site_url('/profile?tab=posts')); ?>" style="display:inline">
-                        <?php echo Security::csrfField(); ?>
-                        <input type="hidden" name="act" value="post_delete">
-                        <input type="hidden" name="id" value="<?php echo (int)$p['id']; ?>">
-                        <button class="btn danger" style="padding:4px 10px;font-size:12px" type="submit" data-confirm="<?php echo t('删除后不可恢复，附件是否保留取决于后台设置。确定删除？'); ?>"><?php echo t('删除'); ?></button>
-                      </form>
-                    </td>
-                  </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
+          <div class="my-posts">
+            <?php foreach ($myPosts as $p): $st = isset($stMap[$p['status']]) ? $stMap[$p['status']] : array($p['status'], ''); ?>
+              <?php
+              $__canView = $p['status'] === 'publish';
+              $__viewUrl = $__canView ? post_url($p) : site_url('/write?id=' . (int)$p['id']);
+              $__thumb = !empty($p['cover']) ? upload_url($p['cover']) : '';
+              ?>
+              <article class="my-post">
+                <div class="my-post-thumb">
+                  <?php if ($__thumb !== '' && function_exists('lite_active') && !lite_active()): ?>
+                    <img src="<?php echo e($__thumb); ?>" alt="" loading="lazy" decoding="async">
+                  <?php else: ?>
+                    <span><?php echo e(mb_substr($p['title'], 0, 1)); ?></span>
+                  <?php endif; ?>
+                </div>
+                <div class="my-post-main">
+                  <div class="my-post-title">
+                    <a href="<?php echo e($__viewUrl); ?>" <?php echo $__canView ? 'target="_blank" rel="noopener"' : ''; ?> title="<?php echo $__canView ? t('打开文章') : t('继续编辑'); ?>"><?php echo e($p['title']); ?></a>
+                    <span class="pill <?php echo e($st[1]); ?>"><?php echo e(t($st[0])); ?></span>
+                  </div>
+                  <div class="my-post-meta">
+                    <?php if (!empty($p['cat_name'])): ?><span class="cat"><?php echo e($p['cat_name']); ?></span><?php endif; ?>
+                    <span>📅 <?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?></span>
+                    <span>👁 <?php echo int_compact($p['views']); ?></span>
+                    <span>💬 <?php echo (int)$p['cmt']; ?></span>
+                  </div>
+                </div>
+                <div class="my-post-actions">
+                  <?php if ($__canView): ?><a class="btn ghost" href="<?php echo e($__viewUrl); ?>" target="_blank" rel="noopener"><?php echo t('查看'); ?></a><?php endif; ?>
+                  <a class="btn ghost" href="<?php echo e(site_url('/write?id=' . (int)$p['id'])); ?>"><?php echo t('编辑'); ?></a>
+                  <form method="post" action="<?php echo e(site_url('/profile?tab=posts')); ?>" class="inline-form">
+                    <?php echo Security::csrfField(); ?>
+                    <input type="hidden" name="act" value="post_delete">
+                    <input type="hidden" name="id" value="<?php echo (int)$p['id']; ?>">
+                    <button class="btn danger" type="submit" data-confirm="<?php echo t('删除后不可恢复，附件是否保留取决于后台设置。确定删除？'); ?>"><?php echo t('删除'); ?></button>
+                  </form>
+                </div>
+              </article>
+            <?php endforeach; ?>
           </div>
         <?php endif; ?>
       </div>

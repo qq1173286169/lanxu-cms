@@ -2,6 +2,9 @@
 /** Cookie 政策（自动列出本站真实使用的 Cookie，支持后台自定义正文） */
 theme_include('header');
 $__ckBody = trim((string)opt('cookie_policy_content', ''));
+if ($__ckBody === '') {
+    $__ckBody = cookie_policy_default_text();
+}
 $__ckChoice = isset($_COOKIE['moyu_cookie_consent']) ? (string)$_COOKIE['moyu_cookie_consent'] : '';
 $__ckDays = max(1, min(3650, (int)opt('cookie_expire_days', 180)));
 ?>

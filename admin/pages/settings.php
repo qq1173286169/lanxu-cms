@@ -40,8 +40,8 @@ $fieldsMap = array(
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
-        'footer_show_sitemap', 'footer_show_rss',
-        'avatar_show', 'avatar_local_cache', 'avatar_source', 'gravatar_mirror'),
+        'footer_show_sitemap', 'footer_show_rss', 'rss_enable', 'footer_sitemap_label', 'footer_rss_label',
+        'avatar_show', 'avatar_local_cache', 'avatar_cache_days', 'avatar_source', 'gravatar_mirror'),
     'cookie' => array('cookie_enable', 'cookie_title', 'cookie_text', 'cookie_accept', 'cookie_reject',
         'cookie_more', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content'),
     'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
@@ -51,7 +51,8 @@ $fieldsMap = array(
         'pwa_update_tip', 'pwa_pull_refresh',
     'oauth_gitee_enable', 'user_write_enable', 'user_write_audit', 'user_upload_enable',
     'chat_enable', 'chat_offline_email', 'weaknet_enable', 'lite_enable', 'lite_auto',
-        'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only'),
+        'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only',
+    'search_rate_max', 'search_rate_window'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify_css', 'asset_minify_js'),
@@ -74,7 +75,7 @@ $fieldsMap = array(
         'oss_endpoint', 'oss_bucket', 'oss_key', 'oss_secret',
         'cos_region', 'cos_bucket', 'cos_key', 'cos_secret',
         'webdav_url', 'webdav_user', 'webdav_pass'),
-    'login' => array('captcha_bg', 'sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
+    'login' => array('captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5', 'sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
         'sms_code_ttl', 'sms_daily_limit', 'sms_ip_limit', 'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'captcha_type'),
     'shop' => array('shop_enable', 'shop_currency', 'shop_notice', 'shop_contact',
         'shop_pay_alipay', 'shop_alipay_appid', 'shop_alipay_private', 'shop_alipay_public', 'shop_alipay_gateway',
@@ -95,7 +96,9 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
     'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
     'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on',
-    'footer_show_sitemap', 'footer_show_rss');
+    'footer_show_sitemap', 'footer_show_rss', 'rss_enable',
+    'chat_enable', 'weaknet_enable', 'lite_enable', 'lite_auto',
+    'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable');
 
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
@@ -205,6 +208,18 @@ if (is_post() && post_val('act') === 'save') {
             }
             if ($k === 'cookie_position' && !in_array($new, array('bottom', 'center'), true)) {
                 $new = 'bottom';
+            }
+            if ($k === 'avatar_cache_days') {
+                $new = (string)max(1, min(3650, (int)$new));
+            }
+            if ($k === 'search_rate_max') {
+                $new = (string)max(1, min(60, (int)$new));
+            }
+            if ($k === 'search_rate_window') {
+                $new = (string)max(10, min(3600, (int)$new));
+            }
+            if ($k === 'footer_sitemap_label' || $k === 'footer_rss_label') {
+                $new = mb_substr($new, 0, 30);
             }
         }
         // 新功能首次写入时旧值为空，与 '0'/空 比较属于噪音，不计入“变更”，但照常落库
@@ -336,7 +351,12 @@ function sf_upload($key, $label, $hint = '')
           <?php
           sf_check('footer_show_sitemap', t('显示网站地图入口'), t('页脚与侧栏的 sitemap.xml / sitemap.html 链接；关掉只是不显示入口，地图本身仍可访问（方便搜索引擎）'));
           sf_check('footer_show_rss', t('显示 RSS 订阅入口'), t('页脚与侧栏的 rss.xml 链接；关掉不影响订阅源本身'));
+          sf_check('rss_enable', t('启用 RSS 订阅源'), t('总开关。关闭后 /rss.xml 返回 404，页脚入口自动隐藏'));
           ?>
+          <div class="form-row">
+            <?php sf_text('footer_sitemap_label', t('站点地图入口名称'), t('前台页脚显示的文字，例如「站点导航」「网站地图」；留空自动使用默认名称'), 'text', '站点导航'); ?>
+            <?php sf_text('footer_rss_label', t('RSS 入口名称'), t('前台页脚显示的文字，例如「RSS 订阅」「订阅本站」；留空自动使用默认名称'), 'text', 'RSS 订阅'); ?>
+          </div>
           <div class="hint"><?php echo t('两个开关互相独立；保存后前台立即生效，不需要清缓存。'); ?></div>
         </div>
 
@@ -374,6 +394,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('gravatar_mirror', t('自定义头像域名'), t('例如 https://cdn.example.com 或 https://cravatar.cn；只填域名会自动补 /avatar。建议开启下面的本地缓存，第一次抓取后直接走本站'), 'url', 'https://cdn.example.com'); ?>
           </div>
           <?php sf_check('avatar_local_cache', t('头像本地缓存'), t('第一次访问时抓回头像存到 uploads/avatars，之后直接走本站 / CDN；抓取失败自动回退默认图，不会卡住页面。需要 PHP cURL 扩展与 uploads 写权限')); ?>
+          <?php sf_text('avatar_cache_days', t('头像缓存有效期（天）'), t('默认 30 天；到期后下次访问自动重新抓取并覆盖。只有开启「头像本地缓存」时生效；旧头像抓取失败会继续用缓存，不会变空白'), 'number', '30'); ?>
           <div class="hint"><?php echo t('建议组合：Cravatar 国内源 + 本地缓存；或自定义镜像域名 + 本地缓存。这样评论多、头像多时也不会被外部域名拖慢。'); ?></div>
         </div>
 
@@ -541,22 +562,7 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_check('pwa_update_tip', t('有新版本时提示刷新'), t('站点更新后，已安装的访客会看到「发现新版本，点此刷新」，点一下即切到新版；关闭则后台静默更新，下次打开生效')); ?>
           <?php sf_check('pwa_pull_refresh', t('手机下拉刷新'), t('在页面顶部往下拉出现「松开刷新」，松手重新加载当前页；只想用浏览器自带刷新可关掉')); ?>
 
-          <div class="card-head" style="margin-top:18px"><h2><?php echo t('个人中心与用户投稿'); ?></h2></div>
-          <div class="card-head" style="margin-top:18px"><h2><?php echo t('弱网检测与省流模式'); ?></h2></div>
-          <?php sf_check('lite_enable', t('启用省流模式（极速副本）'), t('开启后：前台左下角出现「省流模式」开关；开启省流时不下载封面大图、关闭动画，弱网下打开明显更快。手机浏览器的「省流量」也会自动生效。')); ?>
-          <?php sf_check('weaknet_enable', t('弱网自动检测与提示'), t('检测到 2G / 高延迟（首字节超过 1.2 秒）时，弹一条提示让访客自己选择是否进入省流模式')); ?>
-          <?php sf_check('lite_auto', t('弱网时自动进入省流模式'), t('勾选后不再询问，检测到弱网直接切到极速副本；建议保持关闭，把选择权交给访客')); ?>
-                    <?php sf_check('user_write_enable', t('允许注册用户在前台写文章'), t('关闭后只有管理员能在后台发布，个人中心不再显示「写文章」')); ?>
-          <?php sf_check('user_write_audit', t('用户投稿需要审核'), t('开启：用户点发布后进入待审队列（后台文章状态为待审核），审核通过才在前台可见')); ?>
-          <?php sf_check('user_upload_enable', t('允许注册用户上传附件'), t('关闭后前台投稿编辑器与头像上传都不可用，仅管理员可上传')); ?>
-
-          <div class="card-head" style="margin-top:18px"><h2><?php echo t('在线客服'); ?></h2></div>
-          <div class="notice" style="margin:0 0 8px">
-            <?php echo t('客服的开关、名称、主题色、快捷问题、图片与留言邮箱，已独立到「客服设置」页面，避免和其它开关混在一起。'); ?>
-            <a href="<?php echo e(admin_url('p=chat-settings')); ?>"><?php echo t('打开客服设置'); ?> →</a>
-          </div>
-          <?php sf_check('chat_enable', t('开启右下角在线客服'), t('这是总开关；关掉后前台不出现气泡，后台仍可查看历史会话')); ?>
-          <div class="hint">
+          <div class="hint" style="margin-top:14px">
             <?php echo t('生成文件：'); ?><a href="<?php echo e(site_url('/manifest.webmanifest')); ?>" target="_blank">manifest.webmanifest</a> ·
             <a href="<?php echo e(site_url('/sw.js')); ?>" target="_blank">sw.js</a> ·
             <a href="<?php echo e(site_url('/offline.html')); ?>" target="_blank">offline.html</a>
@@ -629,11 +635,10 @@ function sf_upload($key, $label, $hint = '')
           <div class="notice" style="margin-top:8px">
             <?php echo t('已累计压缩 %d 张，节省 %s。', array((int)opt('img_stat_count', 0), Image::human((int)opt('img_stat_saved', 0)))); ?>
           </div>
-          <form method="post" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-            <?php echo Security::csrfField(); ?>
+          <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
             <button class="btn" name="act" value="imgbatch" type="submit" data-confirm="<?php echo t('将对历史附件中尚未压缩的图片做无损压缩，最多一次处理 500 张，确定继续？'); ?>"><?php echo t('批量压缩历史图片'); ?></button>
             <span class="hint" style="margin:0"><?php echo t('只处理没压过的，压过的会跳过，不会越压越糊。'); ?></span>
-          </form>
+          </div>
           <details style="margin-top:14px">
             <summary style="cursor:pointer;font-weight:600;color:var(--brand)"><?php echo t('怎么装 Imagick 扩展？（可选，装了 WebP/大图处理更强）'); ?></summary>
             <div class="hint" style="line-height:2;margin-top:8px">
@@ -786,14 +791,13 @@ FLUSH PRIVILEGES;</pre>
           </div>
           <?php sf_check('notify_comment', t('新评论邮件提醒管理员'), t('需服务器允许外发 25/465/587 端口')); ?>
           <div class="hint"><?php echo t('程序内置纯 socket 实现的 SMTP 客户端，填好即可直接发信，无需装任何扩展。'); ?></div>
-          <form method="post" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-            <?php echo Security::csrfField(); ?>
+          <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
             <div class="field" style="flex:1;min-width:220px;margin:0">
               <label class="f"><?php echo t('收件邮箱（测试用）'); ?></label>
               <input type="email" name="test_to" placeholder="<?php echo t('留空则发到当前管理员邮箱'); ?>">
             </div>
             <button class="btn" name="act" value="mailtest" type="submit"><?php echo t('发送测试邮件'); ?></button>
-          </form>
+          </div>
           <div class="hint" style="margin-top:10px;line-height:1.9">
             <strong><?php echo t('各邮箱怎么填：'); ?></strong><br>
             QQ 邮箱：服务器 <code>smtp.qq.com</code>、端口 <code>465</code>、加密 <code>ssl</code>，密码填「授权码」（QQ 邮箱设置 → 账号 → 开启 SMTP 服务后生成），<strong>不是 QQ 密码</strong>。<br>
@@ -928,6 +932,14 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_check('links_enable', t('友情链接页 /links'), t('展示后台「友链管理」中的站点，可用于交换友链')); ?>
         </div>
         <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('搜索防刷'); ?></h2><span class="hint"><?php echo t('按访客 IP 统计，超限只暂停搜索，不影响阅读'); ?></span></div>
+          <div class="form-row">
+            <?php sf_text('search_rate_max', t('窗口内最多搜索次数'), t('默认 10 次；可填 5 次更严格。达到上限后显示「搜索太频繁」提示，不会消耗数据库查询'), 'number', '10'); ?>
+            <?php sf_text('search_rate_window', t('统计窗口（秒）'), t('默认 60 秒；可填 60 表示 1 分钟。允许 10-3600 秒'), 'number', '60'); ?>
+          </div>
+          <div class="hint"><?php echo t('例：窗口 60 秒 + 最多 10 次 = 1 分钟内最多搜 10 次。超过后访客会看到还剩多少秒的友好提示，不会出现 500 或空白页。'); ?></div>
+        </div>
+        <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('全站公告条'); ?></h2><span class="hint"><?php echo t('显示在页面最顶部，高度约 36px'); ?></span></div>
           <?php sf_check('notice_enable', t('启用公告条'), t('适合发布停机维护、活动通知、重要公告')); ?>
           <?php sf_area('notice_text', t('公告内容'), t('一句话说清，建议 40 字以内；过长在手机上会换行'), 2); ?>
@@ -953,6 +965,26 @@ FLUSH PRIVILEGES;</pre>
           <div class="hint"><?php echo t('点访客页脚的「详情」可展开完整指标。这个条只做展示，不发起额外请求（压缩检测用一次 HEAD 请求，浏览器会复用连接）。'); ?></div>
         </div>
 
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('个人中心与用户投稿'); ?></h2><span class="hint"><?php echo t('控制注册用户在前台能做什么'); ?></span></div>
+          <?php sf_check('user_write_enable', t('允许注册用户在前台写文章'), t('关闭后只有管理员能在后台发布，个人中心不再显示「写文章」')); ?>
+          <?php sf_check('user_write_audit', t('用户投稿需要审核'), t('开启：用户点发布后进入待审队列（后台文章状态为待审核），审核通过才在前台可见')); ?>
+          <?php sf_check('user_upload_enable', t('允许注册用户上传附件'), t('关闭后前台投稿编辑器与头像上传都不可用，仅管理员可上传')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('弱网检测与省流模式'); ?></h2><span class="hint"><?php echo t('弱网下自动给出极速副本，访客自己选'); ?></span></div>
+          <?php sf_check('lite_enable', t('启用省流模式（极速副本）'), t('开启后：前台左下角出现「省流模式」开关；开启省流时隐藏封面大图、产品图集与外部头像，关闭动画，弱网下打开明显更快。手机浏览器的「省流量」也会自动生效。')); ?>
+          <?php sf_check('weaknet_enable', t('弱网自动检测与提示'), t('检测到 2G / 高延迟（首字节超过 1.2 秒）时，弹一条提示让访客自己选择是否进入省流模式')); ?>
+          <?php sf_check('lite_auto', t('弱网时自动进入省流模式'), t('勾选后不再询问，检测到弱网直接切到极速副本；建议保持关闭，把选择权交给访客')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('在线客服'); ?></h2></div>
+          <div class="notice" style="margin:0 0 8px">
+            <?php echo t('客服的开关、名称、主题色、快捷问题、图片与留言邮箱，已独立到「客服设置」页面，避免和其它开关混在一起。'); ?>
+            <a href="<?php echo e(admin_url('p=chat-settings')); ?>"><?php echo t('打开客服设置'); ?> →</a>
+          </div>
+          <?php sf_check('chat_enable', t('开启右下角在线客服'), t('这是总开关；关掉后前台不出现气泡，后台仍可查看历史会话')); ?>
+        </div>
       <?php elseif ($tab === 'push'): ?>
         <?php
         $pushReady = Pusher::platforms();
@@ -1015,12 +1047,11 @@ FLUSH PRIVILEGES;</pre>
 
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('测试与批量推送'); ?></h2></div>
-          <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-            <?php echo Security::csrfField(); ?>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
             <button class="btn primary" name="act" value="pushtest" type="submit"><?php echo t('测试推送（提交首页）'); ?></button>
             <button class="btn" name="act" value="pushall" type="submit" data-confirm="<?php echo t('将推送最近 50 篇已发布文章，已推过的会自动跳过，确定继续？'); ?>"><?php echo t('批量推送最近 50 篇'); ?></button>
             <span class="hint" style="margin:0"><?php echo t('建议先保存上方配置，再测试；批量推送后可在下表查看每个平台的结果。'); ?></span>
-          </form>
+          </div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -1151,8 +1182,16 @@ FLUSH PRIVILEGES;</pre>
 
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('滑动验证背景图'); ?></h2></div>
-          <?php sf_upload('captcha_bg', t('自定义背景图（仅「滑动解锁」时生效）'), t('建议 640×160 的横图，会铺满滑块轨道；留空用默认渐变底色。上传后前台滑块立即换图，不需要清缓存。')); ?>
-          <div class="hint"><?php echo t('图片会作为滑块底图，用户仍需拖到最右侧才通过；这只是换外观，不降低安全性。'); ?></div>
+          <?php sf_upload('captcha_bg', t('背景图 1（主图）'), t('建议 640×160 的横图，会铺满滑块轨道；上传多张后每次刷新随机换一张。')); ?>
+          <div class="form-row">
+            <?php sf_upload('captcha_bg_2', t('背景图 2'), ''); ?>
+            <?php sf_upload('captcha_bg_3', t('背景图 3'), ''); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_upload('captcha_bg_4', t('背景图 4'), ''); ?>
+            <?php sf_upload('captcha_bg_5', t('背景图 5'), ''); ?>
+          </div>
+          <div class="hint"><?php echo t('最多 5 张，留空的位置自动忽略；一张都没上传时，系统会从内置的 5 张插画背景里随机使用，不再是单一渐变。图片只是外观，用户仍需拖到最右侧才通过。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -1338,8 +1377,14 @@ FLUSH PRIVILEGES;</pre>
           </div>
         </div>
         <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('Cookie 政策页面'); ?></h2><span class="hint"><?php echo t('不填正文时自动生成标准说明'); ?></span></div>
-          <?php sf_area('cookie_policy_content', t('政策正文（可选）'), t('支持换行，不支持 HTML。留空会自动列出本站实际使用的 Cookie 清单、用途、保存时长和撤回方式，建议保留自动生成'), 10); ?>
+          <div class="card-head"><h2><?php echo t('Cookie 政策页面'); ?></h2><span class="hint"><?php echo t('默认正文已写好，可直接改'); ?></span></div>
+          <?php
+          $__cookiePolicyValue = (string)opt('cookie_policy_content', '');
+          if (trim($__cookiePolicyValue) === '') {
+              $__cookiePolicyValue = cookie_policy_default_text();
+          }
+          ?>
+          <div class="field"><label class="f"><?php echo t('政策正文'); ?></label><textarea name="cookie_policy_content" style="min-height:280px"><?php echo e($__cookiePolicyValue); ?></textarea><div class="hint"><?php echo t('支持换行，不支持 HTML。下面会自动追加本站实际 Cookie 清单、用途、保存时长和撤回按钮；这段正文只写政策说明即可'); ?></div></div>
           <div class="hint" style="line-height:1.9">
             <?php echo t('自动清单包含：登录会话 MYSSID、记住登录 my_remember、语言 my_lang、省流/主题偏好 localStorage、客服会话 moyu_cid、Cookie 选择 moyu_cookie_consent。本站不接入广告画像或第三方统计。'); ?><br>
             <a href="<?php echo e(site_url('/cookie-policy')); ?>" target="_blank"><?php echo t('预览 Cookie 政策页面'); ?> →</a>
@@ -1364,7 +1409,7 @@ FLUSH PRIVILEGES;</pre>
 <script>
 (function () {
   var SMS_FIELDS = ['sms_key', 'sms_secret', 'sms_sign', 'sms_tpl_code', 'sms_appid', 'sms_region', 'sms_url'];
-  var CAPTCHA_FIELDS = ['captcha_bg', 'captcha_bg_tip'];
+  var CAPTCHA_FIELDS = ['captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5'];
   var smsMap = {
     aliyun: ['sms_key', 'sms_secret', 'sms_sign', 'sms_tpl_code'],
     tencent: ['sms_key', 'sms_secret', 'sms_sign', 'sms_tpl_code', 'sms_appid', 'sms_region'],
@@ -1372,7 +1417,7 @@ FLUSH PRIVILEGES;</pre>
     off: []
   };
   var captchaMap = {
-    slider: ['captcha_bg', 'captcha_bg_tip'],
+    slider: ['captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5'],
     image: [],
     math: [],
     off: []
@@ -1442,16 +1487,20 @@ FLUSH PRIVILEGES;</pre>
     var avatarShow = document.querySelector('input[name="avatar_show"]');
     var mirrorWrap = document.getElementById('avatarMirrorWrap');
     var cacheField = fieldOf('avatar_local_cache');
+    var cacheDaysField = fieldOf('avatar_cache_days');
+    var cacheBox = document.querySelector('input[name="avatar_local_cache"]');
     var syncAvatar = function () {
-      if (mirrorWrap) mirrorWrap.style.display = avatarSel.value === 'mirror' ? '' : 'none';
       var off = avatarShow && !avatarShow.checked;
+      var cacheOn = cacheBox && cacheBox.checked;
+      if (mirrorWrap) mirrorWrap.style.display = (off || avatarSel.value !== 'mirror') ? 'none' : '';
       if (cacheField) cacheField.style.display = off ? 'none' : '';
+      if (cacheDaysField) cacheDaysField.style.display = (off || !cacheOn) ? 'none' : '';
       var srcField = avatarSel.closest('.field');
       if (srcField) srcField.style.display = off ? 'none' : '';
-      if (mirrorWrap) mirrorWrap.style.display = (off || avatarSel.value !== 'mirror') ? 'none' : '';
     };
     avatarSel.addEventListener('change', syncAvatar);
     if (avatarShow) avatarShow.addEventListener('change', syncAvatar);
+    if (cacheBox) cacheBox.addEventListener('change', syncAvatar);
     syncAvatar();
   }
 

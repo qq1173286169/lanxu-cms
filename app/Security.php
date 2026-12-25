@@ -70,7 +70,6 @@ class Security
         if (opt('csp_enable', '0') === '1') {
             header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; font-src 'self' data: https:; frame-ancestors 'self'; base-uri 'self'");
         }
-        header('X-Powered-By: MoYuCMS');
     }
 
     /**
@@ -148,6 +147,31 @@ class Security
         $hits[] = $now;
         @file_put_contents($file, json_encode($hits), LOCK_EX);
         return true;
+    }
+
+    /** 频率限制还剩多少秒（用于友好提示，不改变 throttle 返回值） */
+    public static function throttleWait($key, $window = 300)
+    {
+        $file = ROOT . '/storage/cache/throttle/' . md5($key . '|' . self::ip()) . '.json';
+        if (!is_file($file)) {
+            return 0;
+        }
+        $data = json_decode((string)@file_get_contents($file), true);
+        if (!is_array($data) || !$data) {
+            return 0;
+        }
+        $now = time();
+        $oldest = 0;
+        foreach ($data as $t) {
+            $t = (int)$t;
+            if ($t > $now - $window && ($oldest === 0 || $t < $oldest)) {
+                $oldest = $t;
+            }
+        }
+        if ($oldest === 0) {
+            return 0;
+        }
+        return max(0, $window - ($now - $oldest));
     }
 
     public static function ua($ua = null)
@@ -246,8 +270,18 @@ class Security
     public static function sliderHtml()
     {
         $x = self::sliderNew();
-        $bg = (string)opt('captcha_bg', '');
-        $bgUrl = $bg !== '' ? upload_url($bg) : '';
+        // 最多 5 张自定义背景，随机一张；一张都没传时用内置的 5 张插画背景
+        $bgList = array();
+        foreach (array('captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5') as $__bk) {
+            $__bv = trim((string)opt($__bk, ''));
+            if ($__bv !== '') {
+                $bgList[] = upload_url($__bv);
+            }
+        }
+        if (!$bgList) {
+            $bgList = captcha_default_bgs();
+        }
+        $bgUrl = $bgList[array_rand($bgList)];
         $html = '<div class="slider-row' . ($bgUrl !== '' ? ' slider-has-bg' : '') . '" data-slider data-target="' . (int)$x . '">'
             . '<label>' . t('安全验证') . '</label>'
             . '<div class="slider-track" id="sliderTrack"' . ($bgUrl !== '' ? ' style="background-image:url(' . e($bgUrl) . ');background-size:cover;background-position:center"' : '') . '>'

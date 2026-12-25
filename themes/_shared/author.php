@@ -32,6 +32,20 @@ $__website = trim((string)$author['website']);
       <span><b><?php echo (int)$stats['comments']; ?></b><?php echo t('收到评论'); ?></span>
       <?php if ($__joined !== ''): ?><span><b><?php echo e($__joined); ?></b><?php echo t('加入'); ?></span><?php endif; ?>
     </div>
+    <?php if (!empty($authorCats) || !empty($authorTags)): ?>
+      <div class="author-tax">
+        <?php if (!empty($authorCats)): ?>
+          <div class="author-tax-row"><span class="label"><?php echo t('常写分类'); ?></span>
+            <?php foreach ($authorCats as $__c): ?><a href="<?php echo e(category_url($__c)); ?>"><?php echo e($__c['name']); ?><em><?php echo (int)$__c['cnt']; ?></em></a><?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+        <?php if (!empty($authorTags)): ?>
+          <div class="author-tax-row"><span class="label"><?php echo t('常用标签'); ?></span>
+            <?php foreach ($authorTags as $__tg): ?><a class="tag" href="<?php echo e(site_url('/tag/' . rawurlencode($__tg['slug']))); ?>">#<?php echo e($__tg['name']); ?></a><?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
     <div class="author-home-links">
       <?php if ($__website !== ''): ?>
         <a class="author-site" href="<?php echo e($__website); ?>" target="_blank" rel="nofollow noopener">🌐 <?php echo e(preg_replace('#^https?://#i', '', rtrim($__website, '/'))); ?></a>

@@ -15,8 +15,8 @@
         <ul class="footer-links">
           <li><a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a></li>
           <li><a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a></li>
-          <?php if (opt_bool('footer_show_sitemap', true)): ?><li><a href="<?php echo e(site_url('/sitemap.html')); ?>"><?php echo t('网站地图'); ?></a></li><?php endif; ?>
-          <?php if (opt_bool('footer_show_rss', true)): ?><li><a href="<?php echo e(site_url('/rss.xml')); ?>">RSS</a></li><?php endif; ?>
+          <?php if (opt_bool('footer_show_sitemap', true)): ?><li><a href="<?php echo e(site_url('/sitemap.html')); ?>"><?php echo e(footer_sitemap_label()); ?></a></li><?php endif; ?>
+          <?php if (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?><li><a href="<?php echo e(site_url('/rss.xml')); ?>"><?php echo e(footer_rss_label()); ?></a></li><?php endif; ?>
         </ul>
       </div>
       <div>
@@ -33,10 +33,10 @@
       <div class="beian">
         <?php echo icp_link(); ?><?php echo police_link(); ?>
         <?php if (opt_bool('footer_show_sitemap', true)): ?>
-          <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank">sitemap.xml</a>
-          <a href="<?php echo e(site_url('/sitemap.html')); ?>" target="_blank">sitemap.html</a>
+          <a href="<?php echo e(site_url('/sitemap.html')); ?>" target="_blank"><?php echo e(footer_sitemap_label()); ?></a>
+          <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank">XML</a>
         <?php endif; ?>
-        <?php if (opt_bool('footer_show_rss', true)): ?><a href="<?php echo e(site_url('/rss.xml')); ?>" target="_blank">RSS</a><?php endif; ?>
+        <?php if (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?><a href="<?php echo e(site_url('/rss.xml')); ?>" target="_blank"><?php echo e(footer_rss_label()); ?></a><?php endif; ?>
       </div>
     </div>
   </div>

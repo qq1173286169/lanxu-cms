@@ -48,7 +48,7 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
           <span>⏱ <?php echo reading_time($post['content']); ?></span>
           <span>💬 <?php echo $__commentCount; ?></span>
         </div>
-        <?php if ($post['cover']): ?>
+        <?php if ($post['cover'] && !lite_active()): ?>
           <figure class="article-cover"><img src="<?php echo e(upload_url($post['cover'])); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high" decoding="async"></figure>
         <?php endif; ?>
       </header>

@@ -12,11 +12,12 @@ theme_include('header');
 </div>
 <div class="layout">
   <div>
-    <?php if ($keyword !== ''): ?>
+    <?php if (!empty($notice)): ?><div class="notice error">⏳ <?php echo e($notice); ?></div><?php endif; ?>
+    <?php if ($keyword !== '' && empty($notice)): ?>
       <div class="section-head"><h2><?php echo t('找到 %d 条结果', array($total)); ?></h2></div>
     <?php endif; ?>
     <div class="post-list">
-      <?php if (!$posts): ?>
+      <?php if (!$posts && empty($notice)): ?>
         <div class="empty-state"><img src="<?php echo e(asset('/assets/img/empty.svg')); ?>" alt="" width="180" height="131"><p><?php echo $keyword !== '' ? t('没有找到相关内容，换个关键词试试。') : t('请输入关键词'); ?></p></div>
       <?php endif; ?>
       <?php foreach ($posts as $p): ?><?php partial('post-card', array('p' => $p, 'hl' => $keyword)); ?><?php endforeach; ?>
