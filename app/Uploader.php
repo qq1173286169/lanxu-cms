@@ -6,7 +6,7 @@ class Uploader
 {
     public static function allowedExts()
     {
-        $raw = opt('upload_exts', 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,mp3,doc,docx,xls,xlsx,ppt,pptx,txt');
+        $raw = opt('upload_exts', 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,doc,docx,xls,xlsx,ppt,pptx,txt');
         $list = array_filter(array_map('trim', explode(',', strtolower($raw))));
         return $list ? $list : array('jpg', 'png', 'gif', 'webp');
     }

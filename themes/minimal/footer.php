@@ -43,6 +43,7 @@
       </div>
     </div>
   </div>
+  <div class="container"><?php theme_include('footer-meta'); ?></div>
 </footer>
 <button class="back-top" id="backTop" type="button" aria-label="<?php echo t('返回顶部'); ?>">↑</button>
 <div class="pwa-bar" id="pwaBar">

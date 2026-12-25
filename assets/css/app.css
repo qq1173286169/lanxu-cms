@@ -578,3 +578,84 @@ h2:target,h3:target,h4:target{animation:anchorFlash 1.6s ease}
 .tag-item{padding:5px 11px;border-radius:20px;background:#f2f5fa;color:#485464;font-size:13px}
 .tag-item:hover{background:var(--brand-soft);color:var(--brand)}
 @media (max-width:640px){.buy-form .form-row{grid-template-columns:1fr}}
+
+/* ============================================================
+   内置视频播放器
+   ============================================================ */
+.mp{position:relative;margin:1.4em 0;background:#0b1220;border-radius:12px;overflow:hidden;line-height:0;box-shadow:0 6px 24px rgba(10,20,40,.14)}
+.mp video{display:block;width:100%;height:auto;border-radius:12px;background:#000}
+.mp .mp-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;border:0;background:rgba(15,23,42,.62);color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;backdrop-filter:blur(6px)}
+.mp .mp-big.on{display:flex}
+.mp .mp-big:not(.on){display:none}
+.mp .mp-big:hover{background:rgba(37,99,235,.85);transform:translate(-50%,-50%) scale(1.06)}
+.mp.playing .mp-ui{opacity:1}
+.mp-ui{position:absolute;inset:auto 0 0 0;padding:26px 12px 10px;background:linear-gradient(transparent,rgba(3,8,18,.82));line-height:1.4;opacity:.96;transition:opacity .25s}
+.mp-bar-wrap{padding:6px 2px 4px;cursor:pointer}
+.mp-bar{position:relative;height:5px;background:rgba(255,255,255,.24);border-radius:99px;outline:none}
+.mp-bar:hover{height:7px}
+.mp-buf,.mp-done{position:absolute;left:0;top:0;height:100%;border-radius:99px}
+.mp-buf{background:rgba(255,255,255,.35)}
+.mp-done{background:linear-gradient(90deg,#3b82f6,#60a5fa);width:0}
+.mp-knob{position:absolute;top:50%;left:0;width:12px;height:12px;margin-left:-6px;transform:translateY(-50%);background:#fff;border-radius:50%;box-shadow:0 1px 6px rgba(0,0,0,.4);pointer-events:none}
+.mp-ctrl{display:flex;align-items:center;gap:10px;padding:0 2px}
+.mp-ctrl button{border:0;background:transparent;color:#e8eefc;font-size:13px;cursor:pointer;padding:4px 6px;border-radius:6px;line-height:1}
+.mp-ctrl button:hover{background:rgba(255,255,255,.14)}
+.mp-time{font-size:12px;color:#c9d6ee;font-variant-numeric:tabular-nums}
+.mp-flex{flex:1}
+.mp-vol{width:64px;height:4px;background:rgba(255,255,255,.26);border-radius:99px;cursor:pointer;position:relative}
+.mp-vol-done{position:absolute;left:0;top:0;height:100%;background:#e8eefc;border-radius:99px;width:100%}
+.mp-menu{position:absolute;right:52px;bottom:44px;background:rgba(15,23,42,.94);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:2px;z-index:5}
+.mp-menu button{border:0;background:transparent;color:#dbe6ff;font-size:12px;padding:6px 14px;border-radius:6px;cursor:pointer;text-align:left}
+.mp-menu button.on,.mp-menu button:hover{background:rgba(59,130,246,.35);color:#fff}
+.mp:fullscreen{border-radius:0}
+.mp:fullscreen video{height:100%;object-fit:contain}
+@media (max-width:640px){
+  .mp .mp-big{width:52px;height:52px;font-size:17px}
+  .mp-ctrl{gap:6px}
+  .mp-ctrl button{font-size:12px;padding:6px}
+  .mp-vol{display:none}
+  .mp-time{font-size:11px}
+}
+
+/* ============================================================
+   页脚性能信息条
+   ============================================================ */
+.perf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 0 2px;font-size:12px;color:#7f8ea3;border-top:1px dashed rgba(127,142,163,.25);margin-top:10px;position:relative}
+.perf-title{font-weight:600;color:#93a0b1}
+.perf-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.perf-item:before{content:"";width:6px;height:6px;border-radius:50%;background:#c3ccd9}
+.perf-item.good:before{background:#22c55e}
+.perf-item.warn:before{background:#f59e0b}
+.perf-more{margin-left:auto;border:1px solid rgba(127,142,163,.35);background:transparent;color:#7f8ea3;border-radius:99px;padding:2px 10px;font-size:11px;cursor:pointer}
+.perf-more:hover{border-color:#3b7ddd;color:#3b7ddd}
+.perf-detail{flex:0 0 100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 18px;padding:10px 12px;margin-top:4px;background:rgba(127,142,163,.07);border-radius:10px}
+.perf-detail[hidden]{display:none}
+.perf-row{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#8b98aa}
+.perf-row b{color:#5b6675;font-weight:600}
+@media (max-width:640px){
+  .perf-bar{font-size:11px;gap:6px 10px}
+  .perf-more{margin-left:0}
+}
+
+/* 倍速菜单默认收起（hidden 属性优先级要压过 display:flex） */
+.mp-menu[hidden]{display:none}
+.mp-ui{padding-top:20px}
+
+/* 性能条在深色页脚里的配色 */
+.site-footer .perf-bar{color:#9fb0c6;border-top:1px solid rgba(255,255,255,.08);margin-top:14px;padding-top:12px}
+.site-footer .perf-title{color:#c6d3e6}
+.site-footer .perf-item:before{background:#4b5f7a}
+.site-footer .perf-more{color:#a9b9cd;border-color:rgba(255,255,255,.18)}
+.site-footer .perf-more:hover{color:#fff;border-color:#6f9bff}
+.site-footer .perf-detail{background:rgba(255,255,255,.06)}
+.site-footer .perf-row{color:#a9b9cd}
+.site-footer .perf-row b{color:#e3ebf7}
+
+@media (max-width:520px){
+  .mp-time{font-size:10.5px}
+  .mp-ctrl{gap:4px}
+  .mp-ctrl button{padding:5px 4px;font-size:12px}
+  .mp-pip{display:none}
+  .mp-speed{font-size:11px}
+  .mp-bar-wrap{padding-top:2px}
+}

@@ -226,6 +226,7 @@ foreach ($__mediaRows as $__m) {
           <textarea name="content" id="contentHtml" hidden><?php echo e($editorContent); ?></textarea>
           <input type="file" id="editorImageInput" accept="image/*" style="display:none">
           <input type="file" id="editorMediaInput" style="display:none">
+          <input type="file" id="editorVideoInput" accept="video/*" style="display:none">
 
           <div class="editor-foot">
             <span id="draftState"><?php echo t('草稿每 15 秒自动保存，误关闭也能恢复'); ?></span>

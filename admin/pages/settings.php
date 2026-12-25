@@ -34,7 +34,8 @@ $fieldsMap = array(
     'rewrite' => array('url_rewrite'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
-        'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end'),
+        'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
+        'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_proto', 'perf_admin_only'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css'),
@@ -64,6 +65,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
+    'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_proto', 'perf_admin_only',
     'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
@@ -741,6 +743,21 @@ FLUSH PRIVILEGES;</pre>
             <?php sf_text('notice_end', t('结束日期（可选）'), t('格式 2026-01-07，到期自动隐藏'), 'date'); ?>
           </div>
           <div class="hint"><?php echo t('访客点击右侧「×」关闭后，本机当天不再显示同一条公告（更换文案会重新出现）。'); ?></div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('页脚性能信息'); ?></h2><span class="hint"><?php echo t('显示在页脚最下面一行小字'); ?></span></div>
+          <?php sf_check('perf_footer', t('显示性能信息条'), t('在页脚显示本站的生成耗时、压缩方式、链路耗时和 HTTP 协议；不想让访客看到就关掉总开关')); ?>
+          <div class="form-row">
+            <?php sf_check('perf_time', t('显示生成耗时'), t('服务端把这一页拼出来用了多少毫秒')); ?>
+            <?php sf_check('perf_gzip', t('显示压缩方式'), t('自动检测服务器是否用 gzip / br / zstd 压缩，未压缩会标红提示')); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_check('perf_net', t('显示链路耗时'), t('DNS、连接、TLS、首字节（TTFB）、下载各阶段的耗时')); ?>
+            <?php sf_check('perf_proto', t('显示 HTTP 协议'), t('自动识别 HTTP/1.1、HTTP/2、HTTP/3，开 HTTP/3 后这里会显示 h3')); ?>
+          </div>
+          <?php sf_check('perf_admin_only', t('仅登录的管理员可见'), t('勾选后只有你登录后台时能看到，访客看不到这一行')); ?>
+          <div class="hint"><?php echo t('点访客页脚的「详情」可展开完整指标。这个条只做展示，不发起额外请求（压缩检测用一次 HEAD 请求，浏览器会复用连接）。'); ?></div>
         </div>
 
       <?php elseif ($tab === 'push'): ?>

@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '11',
+    'static_version' => '12',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -107,7 +107,7 @@ return array(
 
     // 上传与图片
     'upload_max_size' => '5',
-    'upload_exts' => 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,mp3,doc,docx,xls,xlsx,ppt,pptx,txt',
+    'upload_exts' => 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,doc,docx,xls,xlsx,ppt,pptx,txt',
     'image_max_width' => '1600',
     'image_quality' => '82',
     'image_webp' => '0',
@@ -137,6 +137,13 @@ return array(
     // 前台功能开关
     'toc_enable' => '1',
     'progress_enable' => '1',
+    // 页脚性能信息（加载耗时 / 压缩 / 链路 / HTTP 协议）
+    'perf_footer' => '1',
+    'perf_time' => '1',
+    'perf_gzip' => '1',
+    'perf_net' => '1',
+    'perf_proto' => '1',
+    'perf_admin_only' => '0',
     'lightbox_enable' => '1',
     'code_copy_enable' => '1',
     'likes_enable' => '1',

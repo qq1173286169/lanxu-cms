@@ -164,7 +164,7 @@
       case 'image': var ii = document.getElementById('editorImageInput'); if (ii) ii.click(); break;
       case 'file': var mi = document.getElementById('editorMediaInput'); if (mi) mi.click(); break;
       case 'media': pickFromLibrary(); break;
-      case 'video': insertVideo(); break;
+      case 'video': var vi = document.getElementById('editorVideoInput'); if (vi) vi.click(); break;
       case 'table': insertTable(); break;
       case 'callout':
         insertHtml('<div class="callout">💡 这里写提示内容，比如「注意」「小结」「推荐」。</div><p><br></p>');
@@ -302,6 +302,21 @@
       var f = imgInput.files && imgInput.files[0];
       imgInput.value = '';
       uploadAndInsert(f, true);
+    });
+  }
+  var videoInput = document.getElementById('editorVideoInput');
+  if (videoInput) {
+    videoInput.addEventListener('change', function () {
+      var f = videoInput.files && videoInput.files[0];
+      videoInput.value = '';
+      if (!f) return;
+      var label = document.getElementById('draftState');
+      if (label) label.textContent = '正在上传视频 ' + f.name + ' …';
+      window.uploadFile(f, function (res) {
+        if (label) label.textContent = '草稿每 15 秒自动保存，误关闭也能恢复';
+        if (!res || !res.ok) { alert((res && res.msg) || '上传失败'); return; }
+        insertHtml('<p><video src="' + esc(res.url) + '" controls playsinline preload="metadata"></video></p><p><br></p>');
+      });
     });
   }
   var mediaInput = document.getElementById('editorMediaInput');
