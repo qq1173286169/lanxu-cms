@@ -131,6 +131,7 @@ $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
             <button type="button" data-cmd="quote">“ ”</button>
             <button type="button" data-cmd="pre">&lt;/&gt;</button>
             <button type="button" data-cmd="link">🔗</button>
+            <button type="button" data-cmd="anchor" title="<?php echo t('插入页内锚点链接：可跳到本文任意 H2/H3 标题'); ?>">#↗</button>
             <button type="button" data-cmd="image"><?php echo t('图片'); ?></button>
             <button type="button" data-cmd="table"><?php echo t('表格'); ?></button>
             <button type="button" data-cmd="hr">—</button>
@@ -204,9 +205,15 @@ $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
           <label class="f"><?php echo t('分类'); ?></label>
           <select name="category_id">
             <option value="0"><?php echo t('未分类'); ?></option>
-            <?php foreach ($cats as $c): ?>
-              <option value="<?php echo (int)$c['id']; ?>" <?php echo (int)$post['category_id'] === (int)$c['id'] ? 'selected' : ''; ?>><?php echo e($c['name']); ?></option>
-            <?php endforeach; ?>
+            <?php
+            // 二级分类缩进显示，父分类加粗，选起来不会搞混
+            foreach ($cats as $c) { if ((int)$c['parent_id'] !== 0) continue;
+                $kids = category_children($c['id']); ?>
+              <option value="<?php echo (int)$c['id']; ?>" <?php echo (int)$post['category_id'] === (int)$c['id'] ? 'selected' : ''; ?>>▸ <?php echo e($c['name']); ?></option>
+              <?php foreach ($kids as $k): ?>
+                <option value="<?php echo (int)$k['id']; ?>" <?php echo (int)$post['category_id'] === (int)$k['id'] ? 'selected' : ''; ?>>　　└ <?php echo e($k['name']); ?></option>
+              <?php endforeach; ?>
+            <?php } ?>
           </select>
         </div>
         <div class="field">

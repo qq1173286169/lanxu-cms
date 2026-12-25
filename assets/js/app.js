@@ -170,7 +170,9 @@
         li.className = h.tagName === 'H2' ? 'lv-2' : 'lv-3';
         var a = document.createElement('a');
         a.href = '#' + h.id;
-        a.textContent = h.textContent.replace(/^#\s*/, '');
+        var __clone = h.cloneNode(true);
+        Array.prototype.forEach.call(__clone.querySelectorAll('.h-anchor'), function (x) { x.remove(); });
+        a.textContent = __clone.textContent.replace(/^#\s*/, '').trim();
         li.appendChild(a);
         list.appendChild(li);
         items.push(a);
@@ -288,4 +290,36 @@
         .catch(function () { location.reload(); });
     });
   }
+})();
+
+/* v1.0.5：点击标题后的 # 复制本节链接 */
+(function () {
+  function toast(msg) {
+    var el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el.__t);
+    el.__t = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.h-anchor');
+    if (!a) return;
+    e.preventDefault();
+    var url = location.origin + location.pathname + a.getAttribute('href');
+    var done = function () { toast('已复制本节链接'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, function () { location.hash = a.getAttribute('href'); });
+    } else {
+      var t = document.createElement('textarea');
+      t.value = url; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (err) { location.hash = a.getAttribute('href'); }
+      t.remove();
+    }
+    history.replaceState(null, '', a.getAttribute('href'));
+  });
 })();

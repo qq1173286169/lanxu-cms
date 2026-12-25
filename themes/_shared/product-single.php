@@ -12,6 +12,7 @@ foreach (preg_split('/[\r\n]+/', (string)$post['gallery']) as $__g) {
     }
 }
 $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $post['content']);
+$__content = add_heading_anchors($__content);
 ?>
 <div class="breadcrumb">
   <a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a><span>/</span>

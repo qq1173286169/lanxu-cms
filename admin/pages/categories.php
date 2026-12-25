@@ -37,7 +37,9 @@ if (get_val('action') === 'delete' && isset($_GET['_token']) && hash_equals(Secu
     $cid = (int)get_val('id');
     DB::run('UPDATE ' . DB::table('posts') . ' SET category_id=0 WHERE category_id=?', array($cid));
     DB::delete('categories', 'id=?', array($cid));
-    audit('删除分类', '分类 ID：' . $cid . '，其下文章转为未分类', 'category#' . $cid);
+    // 父分类被删时，子分类自动升为顶级，避免出现找不到父级的孤儿子分类
+    DB::run('UPDATE ' . DB::table('categories') . ' SET parent_id=0 WHERE parent_id=?', array($cid));
+    audit('删除分类', '分类 ID：' . $cid . '，其下文章转为未分类，子分类已提升为顶级', 'category#' . $cid);
     Cache::flush();
     flash('success', t('分类已删除'));
     redirect('/admin/index.php?p=categories');
@@ -52,10 +54,16 @@ $cats = DB::all('SELECT c.*, (SELECT COUNT(*) FROM ' . DB::table('posts') . ' p 
       <table class="data">
         <thead><tr><th><?php echo t('名称'); ?></th><th><?php echo t('别名'); ?></th><th><?php echo t('文章'); ?></th><th><?php echo t('排序'); ?></th><th><?php echo t('操作'); ?></th></tr></thead>
         <tbody>
-        <?php foreach ($cats as $c): ?>
+        <?php
+        // 树形排序：父分类在前，紧跟其子分类，一眼看清层级
+        $tree = array();
+        foreach ($cats as $c) { if ((int)$c['parent_id'] === 0) { $tree[] = $c; foreach ($cats as $k) { if ((int)$k['parent_id'] === (int)$c['id']) { $tree[] = $k; } } } }
+        foreach ($cats as $c) { $orphan = (int)$c['parent_id'] !== 0; if ($orphan) { $found = false; foreach ($tree as $x) { if ((int)$x['id'] === (int)$c['id']) { $found = true; break; } } if (!$found) { $tree[] = $c; } } }
+        ?>
+        <?php foreach ($tree as $c): ?>
           <tr>
-            <td><strong><?php echo e($c['name']); ?></strong><?php if ($c['parent_id']): ?><span class="pill"><?php echo t('子分类'); ?></span><?php endif; ?><div class="muted"><?php echo e($c['description']); ?></div></td>
-            <td><code>/category/<?php echo e($c['slug']); ?></code></td>
+            <td><?php if ($c['parent_id']): ?><span class="muted" style="margin-right:6px">└─</span><?php endif; ?><strong><?php echo e($c['name']); ?></strong><?php if ($c['parent_id']): ?><span class="pill"><?php echo t('子分类'); ?></span><?php endif; ?><div class="muted"><?php echo e($c['description']); ?></div></td>
+            <td><code><?php echo e(str_replace(site_url(''), '', category_url($c))); ?></code></td>
             <td><?php echo (int)$c['cnt']; ?></td>
             <td><?php echo (int)$c['sort']; ?></td>
             <td>
@@ -84,9 +92,12 @@ $cats = DB::all('SELECT c.*, (SELECT COUNT(*) FROM ' . DB::table('posts') . ' p 
         <div class="field"><label class="f"><?php echo t('父分类'); ?></label>
           <select name="parent_id">
             <option value="0"><?php echo t('顶级分类'); ?></option>
-            <?php foreach ($cats as $c): if ($editing && (int)$c['id'] === (int)$editing['id']) continue; ?>
+            <?php foreach ($cats as $c): if ((int)$c['parent_id'] !== 0) continue; if ($editing && (int)$c['id'] === (int)$editing['id']) continue; ?>
               <option value="<?php echo (int)$c['id']; ?>" <?php echo $editing && (int)$editing['parent_id'] === (int)$c['id'] ? 'selected' : ''; ?>><?php echo e($c['name']); ?></option>
             <?php endforeach; ?>
+            <?php if ($editing && (int)$editing['parent_id'] !== 0): ?>
+              <option value="<?php echo (int)$editing['parent_id']; ?>" selected><?php echo e(($p = category_by_id((int)$editing['parent_id'])) ? $p['name'] : t('当前父分类')); ?></option>
+            <?php endif; ?>
           </select>
         </div>
         <div class="field"><label class="f"><?php echo t('排序'); ?></label><input type="number" name="sort" value="<?php echo $editing ? (int)$editing['sort'] : 0; ?>"></div>

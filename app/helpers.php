@@ -326,8 +326,69 @@ function post_url($post)
 
 function category_url($cat)
 {
-    $slug = is_array($cat) ? $cat['slug'] : $cat;
-    return site_url('/category/' . $slug);
+    if (!is_array($cat)) {
+        static $memo = array();
+        $slug = $cat;
+        if (!isset($memo[$slug])) {
+            $memo[$slug] = DB::one('SELECT id, slug, parent_id FROM ' . DB::table('categories') . ' WHERE slug=? LIMIT 1', array($slug));
+        }
+        $cat = $memo[$slug];
+        if (!$cat) {
+            return site_url('/category/' . $slug);
+        }
+    }
+    // 二级分类：URL 带上父级别名，形如 /category/parent/child，便于识别层级与 SEO
+    if (!empty($cat['parent_id'])) {
+        $parent = category_by_id((int)$cat['parent_id']);
+        if ($parent) {
+            return site_url('/category/' . $parent['slug'] . '/' . $cat['slug']);
+        }
+    }
+    return site_url('/category/' . $cat['slug']);
+}
+
+/** 按 ID 取分类（请求级缓存，避免层级计算反复查库） */
+function category_by_id($id)
+{
+    static $map = null;
+    if ($map === null) {
+        $map = array();
+        foreach (get_categories() as $c) {
+            $map[(int)$c['id']] = $c;
+        }
+    }
+    return isset($map[(int)$id]) ? $map[(int)$id] : null;
+}
+
+/** 取父分类，没有则返回 null */
+function category_parent($cat)
+{
+    if (empty($cat['parent_id'])) {
+        return null;
+    }
+    return category_by_id((int)$cat['parent_id']);
+}
+
+/** 取子分类列表（只支持两级，够用且不会让导航失控） */
+function category_children($id)
+{
+    $out = array();
+    foreach (get_categories() as $c) {
+        if ((int)$c['parent_id'] === (int)$id) {
+            $out[] = $c;
+        }
+    }
+    return $out;
+}
+
+/** 父分类页要连带子分类的文章：返回本级 + 所有子级 ID */
+function category_ids($cat)
+{
+    $ids = array((int)$cat['id']);
+    foreach (category_children($cat['id']) as $c) {
+        $ids[] = (int)$c['id'];
+    }
+    return $ids;
 }
 
 function tag_url($tag)
@@ -414,8 +475,14 @@ function get_posts($args = array())
         $params[] = $a['status'];
     }
     if ($a['category'] !== '') {
-        $where[] = 'p.category_id=?';
-        $params[] = (int)$a['category'];
+        if (is_array($a['category'])) {
+            $in = array_map('intval', $a['category']);
+            $where[] = 'p.category_id IN (' . implode(',', array_fill(0, count($in), '?')) . ')';
+            $params = array_merge($params, $in);
+        } else {
+            $where[] = 'p.category_id=?';
+            $params[] = (int)$a['category'];
+        }
     }
     if ($a['tag'] !== '') {
         $where[] = 'p.id IN (SELECT pt.post_id FROM ' . DB::table('post_tags') . ' pt LEFT JOIN ' . DB::table('tags') . ' t ON t.id=pt.tag_id WHERE t.slug=?)';
@@ -452,8 +519,14 @@ function count_posts($args = array())
         $params[] = $a['status'];
     }
     if ($a['category'] !== '') {
-        $where[] = 'p.category_id=?';
-        $params[] = (int)$a['category'];
+        if (is_array($a['category'])) {
+            $in = array_map('intval', $a['category']);
+            $where[] = 'p.category_id IN (' . implode(',', array_fill(0, count($in), '?')) . ')';
+            $params = array_merge($params, $in);
+        } else {
+            $where[] = 'p.category_id=?';
+            $params[] = (int)$a['category'];
+        }
     }
     if ($a['tag'] !== '') {
         $where[] = 'p.id IN (SELECT pt.post_id FROM ' . DB::table('post_tags') . ' pt LEFT JOIN ' . DB::table('tags') . ' t ON t.id=pt.tag_id WHERE t.slug=?)';
@@ -741,7 +814,8 @@ function render_menu()
     $items[] = array('name' => t('首页'), 'url' => site_url('/'));
     foreach (nav_categories() as $c) {
         if ((int)$c['parent_id'] === 0) {
-            $items[] = array('name' => $c['name'], 'url' => category_url($c));
+            $kids = category_children($c['id']);
+            $items[] = array('name' => $c['name'], 'url' => category_url($c), 'children' => $kids);
         }
     }
     $items[] = array('name' => t('产品中心'), 'url' => site_url('/products'));
@@ -763,9 +837,54 @@ function render_menu()
     foreach ($items as $it) {
         $p = parse_url($it['url'], PHP_URL_PATH);
         $active = ($p && strpos($path, $p) === 0) ? ' active' : '';
-        $html .= '<li class="nav-item' . $active . '"><a href="' . e($it['url']) . '">' . e($it['name']) . '</a></li>';
+        $sub = '';
+        if (!empty($it['children'])) {
+            $sub = '<ul class="nav-sub">';
+            foreach ($it['children'] as $kid) {
+                $sub .= '<li><a href="' . e(category_url($kid)) . '">' . e($kid['name']) . '</a></li>';
+            }
+            $sub .= '</ul>';
+            $active .= ' has-sub';
+        }
+        $html .= '<li class="nav-item' . $active . '"><a href="' . e($it['url']) . '">' . e($it['name']) . '</a>' . $sub . '</li>';
     }
     return $html;
+}
+
+/** 给正文标题加锚点 id 与可复制的 # 链接（TOC 与分享定位都依赖它） */
+function add_heading_anchors($html)
+{
+    if ($html === '' || strpos($html, '<h') === false) {
+        return $html;
+    }
+    $used = array();
+    $out = preg_replace_callback('#<h([234])([^>]*)>(.*?)</h\1>#is', function ($m) use (&$used) {
+        $level = $m[1];
+        $attrs = $m[2];
+        $inner = $m[3];
+        // 已有 id 就沿用，避免二次渲染改变锚点
+        if (preg_match("~id=([\"'])([^\"']+)\1~i", $attrs, $im)) {
+            return $m[0];
+        }
+        $text = trim(preg_replace('/<[^>]+>/', '', $inner));
+        $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
+        $slug = preg_replace('/[\x{3000}\s]+/u', '-', $text);
+        $slug = preg_replace('/[^\p{Han}\p{L}\p{N}\-_]/u', '', $slug);
+        $slug = trim($slug, '-');
+        if ($slug === '') {
+            $slug = 'sec';
+        }
+        $slug = mb_substr($slug, 0, 40, 'UTF-8');
+        $base = $slug;
+        $i = 2;
+        while (isset($used[$slug])) {
+            $slug = $base . '-' . $i++;
+        }
+        $used[$slug] = true;
+        return '<h' . $level . $attrs . ' id="' . $slug . '">' . $inner
+            . '<a class="h-anchor" href="#' . $slug . '" aria-label="' . e(t('本节链接')) . '" title="' . e(t('复制本节链接')) . '">#</a></h' . $level . '>';
+    }, $html);
+    return $out === null ? $html : $out;
 }
 
 function sanitize_output($buffer)

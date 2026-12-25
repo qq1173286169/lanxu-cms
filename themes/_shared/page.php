@@ -2,6 +2,7 @@
 /** 独立页面（通用） */
 theme_include('header');
 $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $post['content']);
+$__content = add_heading_anchors($__content);
 ?>
 <div class="layout">
   <div>

@@ -496,8 +496,15 @@ if ($uri === '/products') {
     theme_view('product-list', array('posts' => $list, 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/products')));
     exit;
 }
-if (preg_match('#^/category/([^/]+)$#', $uri, $m)) {
-    $cat = DB::one('SELECT * FROM ' . DB::table('categories') . ' WHERE slug=? LIMIT 1', array($m[1]));
+if (preg_match('#^/category/([^/]+)(?:/([^/]+))?$#', $uri, $m)) {
+    if (!empty($m[2])) {
+        // 二级分类：/category/父别名/子别名，父级必须匹配，避免同名子分类串行
+        $cat = DB::one('SELECT c.* FROM ' . DB::table('categories') . ' c
+                        LEFT JOIN ' . DB::table('categories') . ' p ON p.id=c.parent_id
+                        WHERE c.slug=? AND p.slug=? LIMIT 1', array($m[2], $m[1]));
+    } else {
+        $cat = DB::one('SELECT * FROM ' . DB::table('categories') . ' WHERE slug=? LIMIT 1', array($m[1]));
+    }
     if (!$cat) {
         http_response_code(404);
         Seo::title(t('分类不存在'));
@@ -505,8 +512,10 @@ if (preg_match('#^/category/([^/]+)$#', $uri, $m)) {
         exit;
     }
     $per = (int)opt('posts_per_page', 10);
-    $total = count_posts(array('category' => $cat['id']));
-    $list = get_posts(array('category' => $cat['id'], 'limit' => $per, 'offset' => ($page - 1) * $per));
+    // 父分类页把子分类文章也带出来，访客点大分类不会看到空列表
+    $catIds = category_ids($cat);
+    $total = count_posts(array('category' => $catIds));
+    $list = get_posts(array('category' => $catIds, 'limit' => $per, 'offset' => ($page - 1) * $per));
     Seo::title($cat['seo_title'] !== '' ? $cat['seo_title'] : $cat['name']);
     Seo::$desc = $cat['seo_description'] !== '' ? $cat['seo_description'] : ($cat['description'] ? $cat['description'] : opt('site_description'));
     Seo::$keywords = $cat['seo_keywords'];
@@ -515,7 +524,8 @@ if (preg_match('#^/category/([^/]+)$#', $uri, $m)) {
         Seo::$canonical = '';
         Seo::$noindex = false;
     }
-    theme_view('archive', array('posts' => $list, 'title' => $cat['name'], 'desc' => $cat['description'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => category_url($cat), 'kind' => 'category'));
+    theme_view('archive', array('posts' => $list, 'title' => $cat['name'], 'desc' => $cat['description'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => category_url($cat), 'kind' => 'category',
+        'cat' => $cat, 'parent' => category_parent($cat), 'children' => category_children($cat['id'])));
     exit;
 }
 if (preg_match('#^/tag/([^/]+)$#', $uri, $m)) {

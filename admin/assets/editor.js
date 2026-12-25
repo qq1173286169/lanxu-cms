@@ -41,6 +41,12 @@
         var url = prompt('请输入链接地址（含 https://）', 'https://');
         if (url) exec('createLink', url);
         break;
+      case 'anchor':
+        var target = prompt('输入要跳转的标题名或锚点 ID（如「安装步骤」或 install）', '');
+        if (!target) break;
+        var label = prompt('链接显示文字', target) || target;
+        exec('insertHTML', '<a href="#' + target.replace(/^#/, '') + '">' + label + '</a>');
+        break;
       case 'image':
         document.getElementById('editorImageInput').click();
         break;
