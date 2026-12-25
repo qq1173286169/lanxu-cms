@@ -675,7 +675,7 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_text('upload_exts', t('允许的扩展名'), t('英文逗号分隔；php、phtml 等危险类型始终被拦截'), 'text'); ?>
           <div class="form-row">
             <?php sf_text('image_quality', t('图片压缩质量'), t('40-100，建议 80-85'), 'number'); ?>
-            <div class="field"><label class="f"><?php echo t('WebP 转换'); ?></label><label class="check" style="margin-top:8px"><input type="checkbox" name="image_webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><?php echo t('上传时自动转 WebP'); ?></span></label></div>
+            <div class="field"><label class="f"><?php echo t('WebP 转换'); ?></label><label class="check" style="margin-top:8px"><input type="checkbox" name="image_webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><?php echo t('上传时自动转 WebP'); ?></span></label><div class="hint"><?php echo t('开启后自动保留原图，前台用 picture 输出：新浏览器读 WebP，旧浏览器读 JPG/PNG；附件库里原图和 WebP 都能看到。'); ?></div></div>
           <?php $__img = Image::info(); ?>
           <div class="notice" style="margin-top:16px">
             <strong><?php echo t('无损压缩引擎'); ?>：</strong>

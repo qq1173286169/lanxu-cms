@@ -51,9 +51,12 @@ location ~* ^/uploads/.*\.(php|phtml|phar|jsp|asp|aspx|sh|cgi)$ { deny all; }
 location ^~ /uploads/ { add_header X-Content-Type-Options nosniff; }
 ```
 
-## 三、图片压缩对比
-- 上传时若开启「保留原图副本」，原图存为 `xxx.orig.jpg`，数据库记录 `orig_size` 与 `backup`。
+## 三、图片压缩、原图与 WebP 回退
+- 上传时若开启「保留原图副本」，原图存为 `xxx.orig.jpg`，数据库记录 `orig_size` 与 `backup`；原图同步到对象存储时再记录 `backup_url`。
+- 只要开启「自动转换为 WebP」，即使没勾「保留原图副本」也会强制保留原图：附件库与文章编辑页同时显示「原图」「WebP」两张缩略图，都可点开、复制链接。
+- 前台正文、封面、产品图与文章卡片输出 `<picture>`：支持 WebP 的浏览器读 WebP，旧浏览器或不支持 WebP 的客户端自动读原图 JPG/PNG。
 - 附件管理卡片显示「原 1.2 MB → 省 860 KB（70%）」，点「对比」并排看原图与优化后。
+- 删除附件、删除文章清理附件、清理未关联附件、数据库优化清理孤儿附件，都会同时删除本地 / 远端的当前图与原图。
 - 压缩后如果文件异常（0 字节 / 打不开），自动用备份覆盖回去；压缩后反而变大也会回滚。
 - 同一张图只压一次（`attachments.optimized = 1`）。
 

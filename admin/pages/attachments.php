@@ -66,11 +66,8 @@ if (is_post()) {
     if (post_val('act') === 'clean_orphan') {
         $rows = DB::all('SELECT * FROM ' . DB::table('attachments') . ' WHERE post_id=0 AND created_at < ?', array(date('Y-m-d H:i:s', time() - 86400 * (int)post_val('days', 30))));
         foreach ($rows as $r) {
-            $abs = ROOT . $r['path'];
-            if (is_file($abs)) {
-                @unlink($abs);
-            }
-            DB::delete('attachments', 'id=?', array($r['id']));
+            // 统一走 Uploader::delete：当前图 + 原图 + 远端副本一起清理
+            Uploader::delete((int)$r['id']);
         }
         audit('清理未关联附件', '共清理 ' . count($rows) . ' 个文件', 'attachment');
         flash('success', t('已清理 %d 个未关联附件', array(count($rows))));
@@ -90,10 +87,7 @@ if (get_val('action') === 'compare') {
     $curAbs = ROOT . $a['path'];
     $curSize = is_file($curAbs) ? (int)filesize($curAbs) : (int)$a['size'];
     $origSize = !empty($a['orig_size']) ? (int)$a['orig_size'] : $curSize;
-    $backupUrl = '';
-    if (!empty($a['backup']) && is_file(ROOT . $a['backup'])) {
-        $backupUrl = upload_url($a['backup']);
-    }
+    $backupUrl = Uploader::originalUrl($a);
     $diff = $origSize - $curSize;
     $pct = $origSize > 0 ? round($diff / $origSize * 100, 1) : 0;
     $isImg = in_array($a['ext'], array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), true);
@@ -190,29 +184,45 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px">
         <?php foreach ($rows as $a): ?>
+          <?php
+          $__curUrl = !empty($a['url']) ? (string)$a['url'] : upload_url($a['path']);
+          $__origUrl = Uploader::originalUrl($a);
+          $__pair = strtolower((string)$a['ext']) === 'webp' && $__origUrl !== '' && !preg_match('/\.webp$/i', (string)parse_url($__origUrl, PHP_URL_PATH));
+          ?>
           <div style="border:1px solid #eef2f8;border-radius:10px;overflow:hidden;background:#fbfcfe">
-            <a href="<?php echo e(upload_url($a['path'])); ?>" target="_blank" style="display:block;height:110px;background:#f1f5fb">
-              <?php if (in_array($a['ext'], array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), true)): ?>
-                <img src="<?php echo e(upload_url($a['path'])); ?>" alt="" style="width:100%;height:100%;object-fit:cover">
-              <?php else: ?>
-                <div style="display:grid;place-items:center;height:100%;color:#8b97a8;font-size:12px"><?php echo e(strtoupper($a['ext'])); ?></div>
+            <div style="display:grid;grid-template-columns:<?php echo $__pair ? '1fr 1fr' : '1fr'; ?>;gap:2px;height:110px;background:#f1f5fb">
+              <a href="<?php echo e($__curUrl); ?>" target="_blank" title="<?php echo t('打开当前文件'); ?>" style="position:relative;display:block;min-width:0;background:#f1f5fb">
+                <?php if (in_array($a['ext'], array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), true)): ?>
+                  <img src="<?php echo e($__curUrl); ?>" alt="" style="width:100%;height:100%;object-fit:cover">
+                <?php else: ?>
+                  <div style="display:grid;place-items:center;height:100%;color:#8b97a8;font-size:12px"><?php echo e(strtoupper($a['ext'])); ?></div>
+                <?php endif; ?>
+                <?php if ($__pair): ?><span style="position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:8px;background:rgba(15,23,42,.72);color:#fff;font-size:10px">WebP</span><?php endif; ?>
+              </a>
+              <?php if ($__pair): ?>
+                <a href="<?php echo e($__origUrl); ?>" target="_blank" title="<?php echo t('打开原图'); ?>" style="position:relative;display:block;min-width:0;background:#f1f5fb">
+                  <img src="<?php echo e($__origUrl); ?>" alt="" style="width:100%;height:100%;object-fit:cover">
+                  <span style="position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:8px;background:rgba(15,23,42,.72);color:#fff;font-size:10px"><?php echo t('原图'); ?></span>
+                </a>
               <?php endif; ?>
-            </a>
+            </div>
             <div style="padding:8px 10px;font-size:11.5px;line-height:1.5">
               <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="<?php echo e($a['name']); ?>"><?php echo e($a['name']); ?></div>
               <div class="muted"><?php echo Uploader::humanSize($a['size']); ?><?php if ($a['width']): ?> · <?php echo (int)$a['width']; ?>×<?php echo (int)$a['height']; ?><?php endif; ?></div>
               <?php
-              $__orig = !empty($a['orig_size']) ? (int)$a['orig_size'] : (int)$a['size'];
-              $__diff = $__orig - (int)$a['size'];
+              $__origSize = !empty($a['orig_size']) ? (int)$a['orig_size'] : (int)$a['size'];
+              $__diff = $__origSize - (int)$a['size'];
               ?>
               <?php if ($__diff > 0): ?>
-                <div style="color:#0e7d55;font-size:11px"><?php echo t('原 %s → 省 %s（%d%%）', array(Uploader::humanSize($__orig), Uploader::humanSize($__diff), $__orig > 0 ? round($__diff / $__orig * 100) : 0)); ?></div>
+                <div style="color:#0e7d55;font-size:11px"><?php echo t('原 %s → 省 %s（%d%%）', array(Uploader::humanSize($__origSize), Uploader::humanSize($__diff), $__origSize > 0 ? round($__diff / $__origSize * 100) : 0)); ?></div>
               <?php endif; ?>
+              <?php if ($__pair): ?><div class="muted" style="font-size:10.5px"><?php echo t('原图 + WebP 都已保留'); ?></div><?php endif; ?>
               <div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><?php echo $a['title'] ? e($a['title']) : '<span style="color:#c2410c">' . t('未关联') . '</span>'; ?></div>
-              <div style="display:flex;justify-content:space-between;margin-top:6px">
-                <button class="btn small" type="button" onclick="navigator.clipboard.writeText('<?php echo e(upload_url($a['path'])); ?>');this.textContent='已复制'"><?php echo t('复制链接'); ?></button>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
+                <button class="btn small" type="button" onclick="navigator.clipboard.writeText('<?php echo e($__curUrl); ?>');this.textContent='已复制'"><?php echo $__pair ? t('复制 WebP') : t('复制链接'); ?></button>
+                <?php if ($__pair): ?><button class="btn small" type="button" onclick="navigator.clipboard.writeText('<?php echo e($__origUrl); ?>');this.textContent='已复制'"><?php echo t('复制原图'); ?></button><?php endif; ?>
                 <a class="btn small" href="<?php echo e(admin_url('p=attachments&action=compare&id=' . $a['id'])); ?>"><?php echo t('对比'); ?></a>
-                <a class="btn small danger" href="<?php echo e(admin_url('p=attachments&action=delete&id=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo t('删除后文件不可恢复，确定？'); ?>">×</a>
+                <a class="btn small danger" href="<?php echo e(admin_url('p=attachments&action=delete&id=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo $__pair ? t('删除会同时删除原图和 WebP，确定？') : t('删除后文件不可恢复，确定？'); ?>">×</a>
               </div>
             </div>
           </div>
@@ -259,8 +269,8 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
         <input type="hidden" name="act" value="save_setting">
         <label class="check"><input type="checkbox" name="keep" value="1" <?php echo opt_bool('keep_attachment_on_post_delete') ? 'checked' : ''; ?>><span><strong><?php echo t('保留附件（推荐）'); ?></strong><div class="hint"><?php echo t('删除文章时附件保留在附件库，转为「未关联」，可复用到其他文章。'); ?></div></span></label>
         <label class="check"><input type="checkbox" name="optimize" value="1" <?php echo opt_bool('img_optimize', true) ? 'checked' : ''; ?>><span><strong><?php echo t('无损压缩图片（推荐）'); ?></strong><div class="hint"><?php echo t('只剥元数据、重打包像素流，画面不糊；压缩过的文件会打标记，绝不会重复压第二次。'); ?></div></span></label>
-        <label class="check"><input type="checkbox" name="keep_original" value="1" <?php echo opt_bool('img_keep_original', true) ? 'checked' : ''; ?>><span><strong><?php echo t('保留原图副本（可对比）'); ?></strong><div class="hint"><?php echo t('每张图额外占一份原始体积，方便后台「对比」查看压缩前后；删除附件时会一并删除备份。'); ?></div></span></label>
-        <label class="check"><input type="checkbox" name="webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><strong><?php echo t('自动转换为 WebP'); ?></strong><div class="hint"><?php echo t('上传 JPG/PNG 时自动转 WebP，体积平均减少 25%-60%，显著提升图片响应速度。需 GD 支持。'); ?></div></span></label>
+        <label class="check"><input type="checkbox" name="keep_original" value="1" <?php echo opt_bool('img_keep_original', true) ? 'checked' : ''; ?>><span><strong><?php echo t('保留原图副本（可对比）'); ?></strong><div class="hint"><?php echo t('每张图额外占一份原始体积，后台可同时看到原图和当前图；删除附件时两份一起删除。开启 WebP 时即使这里不勾也会自动保留原图，供旧浏览器回退。'); ?></div></span></label>
+        <label class="check"><input type="checkbox" name="webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><strong><?php echo t('自动转换为 WebP'); ?></strong><div class="hint"><?php echo t('上传 JPG/PNG 时自动生成 WebP，并保留原图；前台用 picture 输出，新浏览器读 WebP，旧浏览器自动读 JPG/PNG。需 GD 支持。'); ?></div></span></label>
         <div class="form-row">
           <div class="field"><label class="f"><?php echo t('图片最大宽度（px）'); ?></label><input type="number" name="max_width" value="<?php echo (int)opt('image_max_width', 1600); ?>"></div>
           <div class="field"><label class="f"><?php echo t('压缩质量（40-100）'); ?></label><input type="number" name="quality" value="<?php echo (int)opt('image_quality', 82); ?>"></div>

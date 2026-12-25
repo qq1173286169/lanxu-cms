@@ -7,6 +7,7 @@ theme_include('header');
 
 $__content = $post['content'];
 $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $__content);
+$__content = image_fallback_html($__content);
 $__content = add_heading_anchors($__content);
 $__content = highlight_code_blocks($__content);
 $__cat = $post['category_name'] ? array('name' => $post['category_name'], 'slug' => $post['category_slug']) : null;
@@ -55,7 +56,7 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
           <span>💬 <?php echo $__commentCount; ?></span>
         </div>
         <?php if ($post['cover'] && !lite_active()): ?>
-          <figure class="article-cover"><img src="<?php echo e(upload_url($post['cover'])); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high" decoding="async"></figure>
+          <figure class="article-cover"><?php echo image_fallback_html('<img src="' . e(upload_url($post['cover'])) . '" alt="' . e($post['title']) . '" fetchpriority="high" decoding="async">'); ?></figure>
         <?php endif; ?>
       </header>
 

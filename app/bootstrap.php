@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.6.2');
+define('APP_VERSION', '1.6.3');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -95,7 +95,7 @@ $__schema = isset($OPTIONS['db_schema']) ? $OPTIONS['db_schema'] : '';
 if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_table('sms_codes')
     || !has_col('posts', 'stock') || !has_col('posts', 'sku') || !has_col('posts', 'password')
     || !has_col('users', 'phone') || !has_col('orders', 'post_id') || !has_col('orders', 'pay_method')
-    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup')
+    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup') || !has_col('attachments', 'backup_url')
     || !has_col('links', 'backlink'))) {
     try {
         $__defaults = include ROOT . '/app/defaults.php';
@@ -131,8 +131,12 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             // 某些只读账号没 ALTER 权限，忽略即可，不影响使用
         }
 
-        // attachments 增加原始大小与备份路径：后台可对比压缩前后体积
-        foreach (array('orig_size' => "int(11) unsigned NOT NULL DEFAULT 0", 'backup' => "varchar(255) DEFAULT ''") as $__c => $__def) {
+        // attachments 增加原始大小、备份路径与原图远端地址：后台可对比，也能在对象存储下打开原图
+        foreach (array(
+            'orig_size' => "int(11) unsigned NOT NULL DEFAULT 0",
+            'backup' => "varchar(255) DEFAULT ''",
+            'backup_url' => "varchar(255) DEFAULT ''",
+        ) as $__c => $__def) {
             try {
                 $__has = DB::all('SHOW COLUMNS FROM ' . DB::raw('attachments') . " LIKE '" . $__c . "'");
                 if (empty($__has)) {

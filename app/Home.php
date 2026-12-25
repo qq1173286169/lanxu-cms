@@ -105,7 +105,7 @@ class Home
         $html = '<div class="hero">';
         $html .= '<a class="hero-main" href="' . e(post_url($main)) . '">';
         if ($main['cover'] && !lite_active()) {
-            $html .= '<img src="' . e(upload_url($main['cover'])) . '" alt="' . e($main['title']) . '" fetchpriority="high" decoding="async">';
+            $html .= image_fallback_html('<img src="' . e(upload_url($main['cover'])) . '" alt="' . e($main['title']) . '" fetchpriority="high" decoding="async">');
         }
         $html .= '<span class="mask"><span class="tagline">' . e($main['category_name'] ? $main['category_name'] : t('推荐阅读')) . '</span>';
         $html .= '<h2>' . e($main['title']) . '</h2><p>' . e(excerpt($main, 80)) . '</p></span></a>';
@@ -113,7 +113,7 @@ class Home
         foreach (array_slice($hero, 1, 2) as $m) {
             $html .= '<a class="hero-mini" href="' . e(post_url($m)) . '">';
             if ($m['cover'] && !lite_active()) {
-                $html .= '<img src="' . e(upload_url($m['cover'])) . '" alt="' . e($m['title']) . '" loading="lazy" decoding="async">';
+                $html .= image_fallback_html('<img src="' . e(upload_url($m['cover'])) . '" alt="' . e($m['title']) . '" loading="lazy" decoding="async">');
             }
             $html .= '<span class="mask"><h3>' . e($m['title']) . '</h3></span></a>';
         }

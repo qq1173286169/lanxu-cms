@@ -434,6 +434,15 @@ class DbTool
                 }
                 if (class_exists('Storage') && Storage::enabled()) {
                     Storage::delete(ltrim($a['path'], '/'));
+                    if (!empty($a['backup'])) {
+                        Storage::delete(ltrim($a['backup'], '/'));
+                    }
+                }
+                if (!empty($a['backup'])) {
+                    $backupAbs = ROOT . '/' . ltrim($a['backup'], '/');
+                    if (is_file($backupAbs)) {
+                        @unlink($backupAbs);
+                    }
                 }
                 DB::delete('attachments', 'id=?', array($a['id']));
                 $n++;

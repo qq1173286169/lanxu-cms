@@ -115,13 +115,18 @@ $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
 // 媒体库最近 60 张图片，供编辑器「媒体库」直接插入
 $__mediaRows = array();
 try {
-    $__mediaRows = DB::all("SELECT name, url FROM " . DB::table('attachments') . " WHERE (mime LIKE 'image/%' OR ext IN ('jpg','jpeg','png','gif','webp','svg')) ORDER BY id DESC LIMIT 60");
+    $__mediaRows = DB::all("SELECT * FROM " . DB::table('attachments') . " WHERE (mime LIKE 'image/%' OR ext IN ('jpg','jpeg','png','gif','webp','svg')) ORDER BY id DESC LIMIT 60");
 } catch (Exception $e) {
     $__mediaRows = array();
 }
 $__mediaJson = array();
 foreach ($__mediaRows as $__m) {
     $__mediaJson[] = array('name' => (string)$__m['name'], 'url' => upload_url($__m['url']));
+    // WebP 附件同时把原图放进媒体库，旧浏览器 / 需要原图时可以直接选
+    $__orig = (strtolower((string)$__m['ext']) === 'webp') ? Uploader::originalUrl($__m) : '';
+    if ($__orig !== '') {
+        $__mediaJson[] = array('name' => (string)$__m['name'] . ' · ' . t('原图'), 'url' => $__orig);
+    }
 }
 ?>
 <script>window.__mediaList = <?php echo json_encode($__mediaJson, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
@@ -425,13 +430,35 @@ foreach ($__mediaRows as $__m) {
         <div class="card-head"><h2><?php echo t('本文章附件'); ?></h2><span class="pill"><?php echo count($atts); ?></span></div>
         <?php if (!$atts): ?><div class="hint"><?php echo t('暂无附件。编辑器内上传的图片会自动记录到附件库。'); ?></div><?php endif; ?>
         <?php foreach ($atts as $a): ?>
-          <div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed #f0f3f8">
-            <?php if (in_array($a['ext'], array('jpg', 'jpeg', 'png', 'gif', 'webp'), true)): ?><img class="thumb" src="<?php echo e(upload_url($a['path'])); ?>" alt=""><?php else: ?><span class="thumb" style="display:grid;place-items:center"><?php echo e($a['ext']); ?></span><?php endif; ?>
+          <?php
+          $__cur = !empty($a['url']) ? (string)$a['url'] : upload_url($a['path']);
+          $__orig = Uploader::originalUrl($a);
+          $__pair = strtolower((string)$a['ext']) === 'webp' && $__orig !== '' && !preg_match('/\.webp$/i', (string)parse_url($__orig, PHP_URL_PATH));
+          ?>
+          <div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed #f0f3f8">
+            <div style="display:flex;gap:8px;flex:0 0 auto">
+              <?php if ($__pair): ?>
+                <div style="text-align:center">
+                  <a href="<?php echo e($__orig); ?>" target="_blank" rel="noopener" title="<?php echo t('打开原图'); ?>"><img class="thumb" src="<?php echo e($__orig); ?>" alt=""></a>
+                  <div class="muted" style="font-size:10px;margin-top:2px"><?php echo t('原图'); ?><?php if (!empty($a['orig_size'])): ?> · <?php echo Uploader::humanSize($a['orig_size']); ?><?php endif; ?></div>
+                </div>
+                <div style="text-align:center">
+                  <a href="<?php echo e($__cur); ?>" target="_blank" rel="noopener" title="<?php echo t('打开 WebP'); ?>"><img class="thumb" src="<?php echo e($__cur); ?>" alt=""></a>
+                  <div class="muted" style="font-size:10px;margin-top:2px">WebP · <?php echo Uploader::humanSize($a['size']); ?></div>
+                </div>
+              <?php else: ?>
+                <div style="text-align:center">
+                  <?php if (Uploader::isImageRow($a)): ?><a href="<?php echo e($__cur); ?>" target="_blank" rel="noopener"><img class="thumb" src="<?php echo e($__cur); ?>" alt=""></a><?php else: ?><span class="thumb" style="display:grid;place-items:center"><?php echo e($a['ext']); ?></span><?php endif; ?>
+                  <div class="muted" style="font-size:10px;margin-top:2px"><?php echo Uploader::humanSize($a['size']); ?></div>
+                </div>
+              <?php endif; ?>
+            </div>
             <div style="min-width:0;flex:1">
               <div style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><?php echo e($a['name']); ?></div>
               <div class="muted"><?php echo Uploader::humanSize($a['size']); ?> · <?php echo e($a['width'] . '×' . $a['height']); ?></div>
+              <?php if ($__pair): ?><div class="hint" style="font-size:11px;margin-top:2px"><?php echo t('原图与 WebP 都已保留；旧浏览器自动读取原图。'); ?></div><?php endif; ?>
             </div>
-            <a class="btn small danger" href="<?php echo e(admin_url('p=post-edit&id=' . $id . '&action=delatt&aid=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo t('删除该附件文件？'); ?>">×</a>
+            <a class="btn small danger" href="<?php echo e(admin_url('p=post-edit&id=' . $id . '&action=delatt&aid=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo $__pair ? t('删除该附件会同时删除原图和 WebP，确定？') : t('删除该附件文件？'); ?>">×</a>
           </div>
         <?php endforeach; ?>
       </div>

@@ -307,6 +307,79 @@ function upload_url($path)
     return site_url($path);
 }
 
+/**
+ * 给正文 / 封面里的 WebP 图片补上原图回退：
+ * 新浏览器读取 <source type="image/webp">，旧浏览器或不支持 WebP 的客户端直接读取 <img> 原图。
+ * 只处理附件表里确实保留过原图的图片，外部图片和普通 JPG/PNG 原样返回。
+ */
+function image_fallback_html($html)
+{
+    $html = (string)$html;
+    if ($html === '' || stripos($html, '<img') === false) {
+        return $html;
+    }
+    static $map = null;
+    if ($map === null) {
+        $map = array();
+        try {
+            $cols = 'path,url,backup,ext';
+            if (has_col('attachments', 'backup_url')) {
+                $cols .= ',backup_url';
+            }
+            $rows = DB::all('SELECT ' . $cols . ' FROM ' . DB::table('attachments') . " WHERE ext='webp' AND backup<>''");
+            foreach ((array)$rows as $r) {
+                $orig = '';
+                if (!empty($r['backup_url'])) {
+                    $orig = (string)$r['backup_url'];
+                } elseif (!empty($r['backup']) && is_file(ROOT . $r['backup'])) {
+                    $orig = upload_url($r['backup']);
+                }
+                if ($orig === '') {
+                    continue;
+                }
+                $origPath = parse_url($orig, PHP_URL_PATH);
+                if (is_string($origPath) && strtolower(pathinfo($origPath, PATHINFO_EXTENSION)) === 'webp') {
+                    continue;
+                }
+                $webp = !empty($r['url']) ? (string)$r['url'] : upload_url($r['path']);
+                $item = array('webp' => $webp, 'orig' => $orig);
+                $path = '/' . ltrim((string)$r['path'], '/');
+                $map[$path] = $item;
+                $map['b:' . basename($path)] = $item;
+            }
+        } catch (Throwable $e) {
+            $map = array();
+        }
+    }
+    if (!$map) {
+        return $html;
+    }
+    return preg_replace_callback('#<img\b[^>]*>#i', function ($m) use ($map) {
+        $tag = $m[0];
+        if (!preg_match('#\bsrc\s*=\s*(["\'])(.*?)\1#i', $tag, $sm)) {
+            return $tag;
+        }
+        $src = html_entity_decode(trim($sm[2]), ENT_QUOTES, 'UTF-8');
+        if ($src === '' || stripos($src, 'data:') === 0) {
+            return $tag;
+        }
+        $path = parse_url($src, PHP_URL_PATH);
+        if (!is_string($path) || $path === '') {
+            $path = $src;
+        }
+        $path = '/' . ltrim($path, '/');
+        $item = isset($map[$path]) ? $map[$path] : (isset($map['b:' . basename($path)]) ? $map['b:' . basename($path)] : null);
+        if (!$item || empty($item['webp']) || empty($item['orig'])) {
+            return $tag;
+        }
+        // 保留 alt / class / width / height / loading 等属性，只替换图片地址
+        $attrs = preg_replace('#\s+(src|srcset|sizes)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $tag);
+        $attrs = preg_replace('#^<img\b#i', '', $attrs);
+        $attrs = preg_replace('#\s*/?>$#', '', $attrs);
+        return '<picture><source srcset="' . e($item['webp']) . '" type="image/webp"><img src="' . e($item['orig']) . '"' . $attrs . '></picture>';
+    }, $html);
+}
+
 function admin_url($p = '')
 {
     // 后台入口可自定义（默认 admin）；自定义后由程序生成 admin-xxxx.php 作为入口

@@ -16,6 +16,7 @@ foreach (preg_split('/[\r\n]+/', (string)$post['gallery']) as $__g) {
     }
 }
 $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $post['content']);
+$__content = image_fallback_html($__content);
 $__content = add_heading_anchors($__content);
 $__content = highlight_code_blocks($__content);
 ?>
@@ -33,11 +34,11 @@ $__content = highlight_code_blocks($__content);
     <?php if (lite_active()): ?>
       <div class="lite-media-placeholder"><span>省流模式</span><small>产品图片已隐藏，关闭省流后恢复</small></div>
     <?php else: ?>
-      <img src="<?php echo e(!empty($__gallery) ? upload_url($__gallery[0]) : asset('/assets/img/placeholder.svg')); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high" decoding="async">
+      <?php echo image_fallback_html('<img src="' . e(!empty($__gallery) ? upload_url($__gallery[0]) : asset('/assets/img/placeholder.svg')) . '" alt="' . e($post['title']) . '" fetchpriority="high" decoding="async">'); ?>
       <?php if (count($__gallery) > 1): ?>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px">
           <?php foreach (array_slice($__gallery, 1, 8) as $__gi): ?>
-            <img src="<?php echo e(upload_url($__gi)); ?>" alt="" loading="lazy" style="border-radius:8px;aspect-ratio:1;object-fit:cover">
+            <?php echo image_fallback_html('<img src="' . e(upload_url($__gi)) . '" alt="" loading="lazy" style="border-radius:8px;aspect-ratio:1;object-fit:cover">'); ?>
           <?php endforeach; ?>
         </div>
       <?php endif; ?>

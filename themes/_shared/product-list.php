@@ -14,7 +14,7 @@ theme_include('header');
     <div class="product-grid">
       <?php foreach ($posts as $__pr): ?>
         <a class="product-card" href="<?php echo e(post_url($__pr)); ?>">
-          <div class="pic"><img src="<?php echo e($__pr['cover'] ? upload_url($__pr['cover']) : asset('/assets/img/placeholder.svg')); ?>" alt="<?php echo e($__pr['title']); ?>" loading="lazy"></div>
+          <div class="pic"><?php echo image_fallback_html('<img src="' . e($__pr['cover'] ? upload_url($__pr['cover']) : asset('/assets/img/placeholder.svg')) . '" alt="' . e($__pr['title']) . '" loading="lazy">'); ?></div>
           <div class="body">
             <h3><?php echo e($__pr['title']); ?></h3>
             <p><?php echo e(excerpt($__pr, 60)); ?></p>

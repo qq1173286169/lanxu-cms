@@ -11,7 +11,7 @@ $__hl = isset($hl) ? $hl : '';
     <?php if (lite_active()): ?>
       <span class="thumb-ph" aria-hidden="true"><?php echo e(mb_substr($p['title'], 0, 1)); ?></span>
     <?php else: ?>
-      <img src="<?php echo e($__cover); ?>" alt="<?php echo e($p['title']); ?>" loading="lazy" decoding="async">
+      <?php echo image_fallback_html('<img src="' . e($__cover) . '" alt="' . e($p['title']) . '" loading="lazy" decoding="async">'); ?>
     <?php endif; ?>
   </a>
   <div class="body">

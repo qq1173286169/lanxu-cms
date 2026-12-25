@@ -86,14 +86,20 @@ class Uploader
         $width = 0;
         $height = 0;
         $origSize = (int)@filesize($target);
+        $originalMime = $mime;
         $backupRel = '';
+        $backupUrl = '';
         $isImage = in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp'), true);
+        // 只要可能转 WebP，就必须留一份原图：新浏览器用 WebP，旧浏览器 / 不支持 WebP 的客户端回退原图
+        $willWebp = $isImage && $ext !== 'gif' && $ext !== 'webp' && opt_bool('image_webp');
+        $keepOriginal = opt_bool('img_keep_original', true) || $willWebp;
         if ($isImage) {
-            // 保留原图副本：压缩后可能缩小或转 WebP，后台要能对比原图，也方便出问题时回滚
-            if (opt_bool('img_keep_original', true) && in_array($ext, array('jpg', 'jpeg', 'png', 'webp'), true) && $origSize > 0) {
+            // 保留原图副本：压缩后可能缩小或转 WebP，后台要能对比原图，也方便回滚与旧浏览器回退
+            if ($keepOriginal && in_array($ext, array('jpg', 'jpeg', 'png', 'webp'), true) && $origSize > 0) {
                 $backupAbs = $absDir . '/' . pathinfo($filename, PATHINFO_FILENAME) . '.orig.' . $ext;
                 if (@copy($target, $backupAbs)) {
                     $backupRel = $dir . '/' . pathinfo($backupAbs, PATHINFO_BASENAME);
+                    $backupUrl = upload_url($backupRel);
                 }
             }
             $info = @getimagesize($target);
@@ -116,12 +122,13 @@ class Uploader
                         $height = (int)$info2[1];
                     }
                 }
-                if (opt_bool('image_webp') && $ext !== 'webp') {
+                if ($willWebp) {
                     $webp = self::toWebp($target, $quality);
                     if ($webp) {
                         @unlink($target);
                         $target = $webp;
                         $ext = 'webp';
+                        $mime = 'image/webp';
                         $filename = pathinfo($target, PATHINFO_BASENAME);
                     }
                 }
@@ -143,6 +150,21 @@ class Uploader
             }
         }
         $rel = $dir . '/' . $filename;
+        clearstatcache(true, $target);
+        $finalSize = is_file($target) ? (int)filesize($target) : 0;
+        // 原图也同步到对象存储，保证后台无论看本地还是远端都能打开“原图”
+        if ($backupRel !== '' && Storage::enabled()) {
+            $backupAbs = ROOT . $backupRel;
+            if (is_file($backupAbs)) {
+                $bUp = Storage::put($backupAbs, ltrim($backupRel, '/'), $originalMime !== '' ? $originalMime : 'application/octet-stream');
+                if ($bUp[0]) {
+                    $backupUrl = $bUp[1];
+                } else {
+                    $backupUrl = site_url($backupRel);
+                    audit('原图远端备份失败', $backupRel . '：' . $bUp[1], 'attachment');
+                }
+            }
+        }
         // 对象存储：上传到远端后按设置决定是否删除本地副本
         $publicUrl = site_url($rel);
         $remoteUsed = 0;
@@ -162,7 +184,7 @@ class Uploader
         $data = array(
             'post_id' => (int)$postId, 'user_id' => (int)$userId, 'path' => $rel, 'url' => $publicUrl,
             'name' => mb_substr($name, 0, 200), 'mime' => $mime, 'ext' => $ext,
-            'size' => filesize($target), 'width' => $width, 'height' => $height,
+            'size' => $finalSize, 'width' => $width, 'height' => $height,
             'created_at' => date('Y-m-d H:i:s'),
         );
         if (has_col('attachments', 'optimized')) {
@@ -175,13 +197,16 @@ class Uploader
         if (has_col('attachments', 'backup')) {
             $data['backup'] = $backupRel;
         }
+        if (has_col('attachments', 'backup_url')) {
+            $data['backup_url'] = $backupUrl;
+        }
         if (has_col('attachments', 'driver')) {
             $data['driver'] = $remoteUsed ? Storage::driver() : 'local';
         }
         $id = DB::insert('attachments', $data);
-        $sizeKb = is_file($target) ? round(filesize($target) / 1024, 1) : 0;
+        $sizeKb = round($finalSize / 1024, 1);
         audit('上传附件', '文件：' . $name . '（' . $sizeKb . ' KB，' . ($remoteUsed ? Storage::label() : t('本地服务器')) . '）', 'attachment#' . $id);
-        return array('ok' => true, 'id' => $id, 'path' => $rel, 'url' => $publicUrl, 'msg' => t('上传成功'));
+        return array('ok' => true, 'id' => $id, 'path' => $rel, 'url' => $publicUrl, 'orig_url' => $backupUrl, 'msg' => t('上传成功'));
     }
 
     /** 仅等比缩小到指定宽度（不做无损处理，无损走 Image::optimizeFile） */
@@ -266,6 +291,34 @@ class Uploader
         return $ok ? $new : null;
     }
 
+    /** 附件是否是可预览图片 */
+    public static function isImageRow($a)
+    {
+        $ext = isset($a['ext']) ? strtolower((string)$a['ext']) : '';
+        return in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), true);
+    }
+
+    /** 原图可访问 URL：优先数据库里的远端地址，其次本地备份 */
+    public static function originalUrl($a)
+    {
+        if (!is_array($a)) {
+            return '';
+        }
+        if (!empty($a['backup_url'])) {
+            return (string)$a['backup_url'];
+        }
+        if (!empty($a['backup']) && is_file(ROOT . $a['backup'])) {
+            return upload_url($a['backup']);
+        }
+        return '';
+    }
+
+    /** 附件是否有“原图 + 当前图”两套文件 */
+    public static function hasOriginal($a)
+    {
+        return self::originalUrl($a) !== '';
+    }
+
     public static function delete($id, $removeFile = true)
     {
         $row = DB::one('SELECT * FROM ' . DB::table('attachments') . ' WHERE id=?', array($id));
@@ -284,6 +337,10 @@ class Uploader
             // 本地已删的远端副本也要清理，避免对象存储里越堆越多
             if (Storage::enabled()) {
                 Storage::delete(ltrim($row['path'], '/'));
+                // 原图副本在远端也有一份时同步删除，避免只删 WebP 留下孤儿原图
+                if (!empty($row['backup'])) {
+                    Storage::delete(ltrim($row['backup'], '/'));
+                }
             }
         }
         DB::delete('attachments', 'id=?', array($id));
@@ -310,6 +367,12 @@ class Uploader
             }
             if (!empty($r['backup']) && is_file(ROOT . $r['backup'])) {
                 @unlink(ROOT . $r['backup']);
+            }
+            if (Storage::enabled()) {
+                Storage::delete(ltrim($r['path'], '/'));
+                if (!empty($r['backup'])) {
+                    Storage::delete(ltrim($r['backup'], '/'));
+                }
             }
         }
         DB::delete('attachments', 'post_id=?', array($postId));
