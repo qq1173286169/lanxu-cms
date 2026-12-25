@@ -3,10 +3,16 @@
 theme_include('header');
 $cur = opt('shop_currency', '¥');
 $__viewToken = isset($_GET['token']) ? (string)$_GET['token'] : '';
+$__orderTitles = array(
+    'pending' => t('订单已提交'), 'paid' => t('订单已付款'), 'shipped' => t('订单已发货'),
+    'done' => t('订单已完成'), 'cancelled' => t('订单已取消'),
+);
+$__orderTitle = isset($__orderTitles[$order['status']]) ? $__orderTitles[$order['status']] : t('订单详情');
+$__statusPill = $order['status'] === 'pending' ? 'orange' : ($order['status'] === 'cancelled' ? '' : 'green');
 ?>
 <div class="auth-wrap" style="max-width:720px">
   <div class="auth-card" style="text-align:left">
-    <h1 style="font-size:22px"><?php echo t('订单已提交'); ?></h1>
+    <h1 style="font-size:22px"><?php echo e($__orderTitle); ?></h1>
     <p class="sub"><?php echo t('请记下订单号，方便后续查询进度。'); ?></p>
     <div class="order-card">
       <div class="order-row"><span><?php echo t('订单号'); ?></span><strong><code><?php echo e($order['order_no']); ?></code></strong></div>
@@ -23,7 +29,7 @@ $__viewToken = isset($_GET['token']) ? (string)$_GET['token'] : '';
       <?php elseif (in_array($order['status'], array('paid', 'shipped'), true)): ?>
         <div class="order-row"><span><?php echo t('物流'); ?></span><span class="hint"><?php echo t('站长正在安排发货，发货后这里会显示物流公司和运单号。'); ?></span></div>
       <?php endif; ?>
-      <div class="order-row"><span><?php echo t('状态'); ?></span><span class="pill orange"><?php echo e(Shop::statusLabel($order['status'])); ?></span></div>
+      <div class="order-row"><span><?php echo t('状态'); ?></span><span class="pill <?php echo e($__statusPill); ?>"><?php echo e(Shop::statusLabel($order['status'])); ?></span></div>
       <div class="order-row"><span><?php echo t('下单时间'); ?></span><span><?php echo e($order['created_at']); ?></span></div>
     </div>
     <?php if ($order['status'] === 'pending' && Shop::enabled()): ?>
