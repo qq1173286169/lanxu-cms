@@ -90,6 +90,9 @@ class Seo
         $desc = self::$desc !== '' ? self::$desc : opt('site_description', '');
         $kw = self::$keywords !== '' ? self::$keywords : opt('site_keywords', '');
         $canonical = self::$canonical !== '' ? self::$canonical : current_url();
+        if (function_exists('url_encode_path')) {
+            $canonical = url_encode_path($canonical);
+        }
         $img = self::$image !== '' ? upload_url(self::$image) : (opt('site_logo') ? upload_url(opt('site_logo')) : '');
         $out = '';
         $out .= '<title>' . e($title) . '</title>' . "\n";
@@ -178,7 +181,8 @@ class Sitemap
         $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $out .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
         foreach (self::entries() as $r) {
-            $out .= '  <url><loc>' . htmlspecialchars($r['loc'], ENT_XML1) . '</loc>';
+            $__loc = function_exists('url_encode_path') ? url_encode_path($r['loc']) : $r['loc'];
+            $out .= '  <url><loc>' . htmlspecialchars($__loc, ENT_XML1) . '</loc>';
             $out .= '<lastmod>' . $r['lastmod'] . '</lastmod>';
             $out .= '<changefreq>' . $r['freq'] . '</changefreq><priority>' . $r['pri'] . '</priority></url>' . "\n";
         }

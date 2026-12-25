@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '16',
+    'static_version' => '17',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -52,6 +52,8 @@ return array(
 
     // SEO
     'seo_title_tpl' => '{title} - {site}',
+    'permalink_structure' => 'postname',
+    'permalink_suffix' => '',
     'seo_home_title' => '',
     'seo_home_desc' => '',
     'seo_home_keywords' => '',

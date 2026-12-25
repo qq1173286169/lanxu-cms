@@ -63,7 +63,7 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
               <td><code><?php echo e($o['order_no']); ?></code></td>
               <td>
                 <?php if ((int)$o['post_id'] > 0): ?>
-                  <a href="<?php echo e(site_url('/post/' . $o['post_id'])); ?>" target="_blank"><?php echo e($o['title']); ?></a>
+                  <a href="<?php echo e(post_url(array('id' => $o['post_id'], 'slug' => isset($o['slug']) ? $o['slug'] : '', 'type' => 'post'))); ?>" target="_blank"><?php echo e($o['title']); ?></a>
                 <?php else: ?><?php echo e($o['title']); ?><?php endif; ?>
                 <div class="hint">× <?php echo (int)$o['qty']; ?></div>
               </td>

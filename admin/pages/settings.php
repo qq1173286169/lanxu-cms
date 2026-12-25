@@ -32,7 +32,7 @@ $fieldsMap = array(
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
         'avatar_show', 'avatar_local_cache', 'avatar_source', 'gravatar_mirror'),
-    'rewrite' => array('url_rewrite'),
+    'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
@@ -165,6 +165,12 @@ if (is_post() && post_val('act') === 'save') {
             }
             if ($k === 'grayscale_mode' && !in_array($new, array('off', 'on', 'auto'), true)) {
                 $new = 'off';
+            }
+            if ($k === 'permalink_structure' && !in_array($new, array('postname', 'numeric', 'id_slug', 'date'), true)) {
+                $new = 'postname';
+            }
+            if ($k === 'permalink_suffix' && !in_array($new, array('', '.html', '.htm'), true)) {
+                $new = '';
             }
             if ($k === 'review_action' && !in_array($new, array('replace', 'hold', 'block'), true)) {
                 $new = 'hold';
@@ -744,6 +750,49 @@ FLUSH PRIVILEGES;</pre>
           <div class="hint" style="margin-top:10px;line-height:1.9">
             <?php echo t('关闭开关只是让链接带上 index.php，并不会修改数据库，可随时再打开。若开启后前台出现 404，说明服务器还没配置下面的规则。'); ?>
           </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('固定链接结构（文章地址）'); ?></h2>
+            <span class="pill green"><?php echo t('当前：'); ?><?php echo e(post_permalink_path(array('id' => 42, 'slug' => 'hello-world', 'type' => 'post', 'published_at' => date('Y-m-d H:i:s')))); ?></span>
+          </div>
+          <?php sf_select('permalink_structure', t('文章链接结构'), array(
+              'postname' => '文章名：/post/hello-world（推荐，SEO 友好）',
+              'numeric' => '纯数字 ID：/post/42（最短，改标题不变链接）',
+              'id_slug' => 'ID + 文章名：/post/42-hello-world（兼顾稳定与可读）',
+              'date' => '日期 + 文章名：/post/2026/12/hello-world（老博客风格）',
+          ), t('对应 WordPress 的「固定链接」设置。切换后前台链接立即变化，老地址会自动 301 跳转到新地址，不会掉收录。')); ?>
+          <?php sf_select('permalink_suffix', t('链接后缀'), array(
+              '' => '无后缀：/post/hello-world（默认）',
+              '.html' => '.html：/post/hello-world.html（伪静态更像静态页）',
+              '.htm' => '.htm：/post/hello-world.htm',
+          ), t('页面、产品页也会一起使用该后缀；分类、标签、归档地址不受影响。')); ?>
+          <div class="hint" style="line-height:1.9;margin-top:6px">
+            <strong><?php echo t('实时预览：'); ?></strong><code id="permPreview"><?php echo e(post_permalink_path(array('id' => 42, 'slug' => 'hello-world', 'type' => 'post', 'published_at' => date('Y-m-d H:i:s')))); ?></code>
+            <br><?php echo t('下方 Nginx / Apache 规则是「全部交给 index.php」的通用写法，切换结构或后缀都不需要改服务器配置。'); ?>
+            <br><?php echo t('文章、页面、产品、sitemap、RSS 会同步使用新地址；已收录的旧地址收到访问时自动 301 到新地址。'); ?>
+          </div>
+          <script>
+          (function () {
+            var sel = document.querySelector('[name=permalink_structure]');
+            var suf = document.querySelector('[name=permalink_suffix]');
+            var out = document.getElementById('permPreview');
+            if (!sel || !suf || !out) return;
+            function calc() {
+              var d = new Date();
+              var ym = d.getFullYear() + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+              var p;
+              if (sel.value === 'numeric') p = '/post/42';
+              else if (sel.value === 'id_slug') p = '/post/42-hello-world';
+              else if (sel.value === 'date') p = '/post/' + ym + '/hello-world';
+              else p = '/post/hello-world';
+              out.textContent = p + (suf.value || '');
+            }
+            sel.addEventListener('change', calc);
+            suf.addEventListener('change', calc);
+            calc();
+          })();
+          </script>
         </div>
 
         <div class="card" style="box-shadow:none">

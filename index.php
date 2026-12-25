@@ -1107,16 +1107,51 @@ if (preg_match('#^/order/([A-Za-z0-9]+)$#', $uri, $m)) {
 }
 
 /* ---------------- 文章详情 ---------------- */
-if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#', $uri, $m) || preg_match('#^/product/([^/]+)$#', $uri, $m)) {
-    $post = find_post($m[1]);
-    if (!$post || $post['status'] !== 'publish') {
+$__perm = strip_permalink_suffix($uri);
+$__permMatched = false;
+$post = null;
+if (preg_match('#^/post/(\d{4})/(\d{1,2})/([^/]+)$#', $__perm, $m)) {
+    // 日期结构：/post/2026/12/hello
+    $__permMatched = true;
+    $post = find_post($m[3], 'post');
+    if ($post && substr((string)$post['published_at'], 0, 7) !== sprintf('%04d-%02d', (int)$m[1], (int)$m[2])) {
         $post = null;
     }
-    if ($post) {
-        $seg = explode('/', trim($m[0], '/'));
-        $expect = $seg[0] === 'page' ? 'page' : ($seg[0] === 'product' ? 'product' : 'post');
-        if ($post['type'] !== $expect) {
-            $post = null;
+} elseif (preg_match('#^/post/(\d+)-([^/]+)$#', $__perm, $m)) {
+    // ID-别名结构：/post/12-hello
+    $__permMatched = true;
+    $post = find_post_by_id((int)$m[1]);
+    if ($post && ($post['type'] !== 'post' || $post['slug'] !== $m[2])) {
+        $post = null;
+    }
+} elseif (preg_match('#^/post/(\d+)$#', $__perm, $m)) {
+    // 纯数字结构：/post/12
+    $__permMatched = true;
+    $post = find_post_by_id((int)$m[1]);
+    if ($post && $post['type'] !== 'post') {
+        $post = null;
+    }
+} elseif (preg_match('#^/post/([^/]+)$#', $__perm, $m)) {
+    // 别名结构：/post/hello（换成其他结构后老链接依然能访问）
+    $__permMatched = true;
+    $post = find_post($m[1], 'post');
+} elseif (preg_match('#^/page/([^/]+)$#', $__perm, $m)) {
+    $__permMatched = true;
+    $post = find_post($m[1], 'page');
+} elseif (preg_match('#^/product/([^/]+)$#', $__perm, $m)) {
+    $__permMatched = true;
+    $post = find_post($m[1], 'product');
+}
+
+if ($__permMatched) {
+    if (!$post || $post['status'] !== 'publish') {
+        $post = null;
+    } elseif ($post) {
+        // 固定链接规范化：结构/后缀/别名有变化时 301 到唯一地址，避免同一篇文章多个 URL
+        $__canon = post_permalink_path($post);
+        if ($uri !== $__canon) {
+            header('Location: ' . site_url($__canon), true, 301);
+            exit;
         }
     }
     if (!$post) {

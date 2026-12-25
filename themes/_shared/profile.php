@@ -61,7 +61,7 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
         <?php if (!$comments): ?><p class="pmuted"><?php echo t('还没有发表过评论'); ?></p><?php endif; ?>
         <?php foreach (array_slice($comments, 0, 5) as $c): ?>
           <div class="pitem">
-            <div class="pmeta"><a href="<?php echo e(site_url('/post/' . $c['slug'])); ?>"><?php echo e($c['title']); ?></a><span><?php echo human_time($c['created_at']); ?></span></div>
+            <div class="pmeta"><a href="<?php echo e(post_url(array('id' => $c['post_id'], 'slug' => $c['slug'], 'type' => 'post', 'published_at' => isset($c['published_at']) ? $c['published_at'] : ''))); ?>"><?php echo e($c['title']); ?></a><span><?php echo human_time($c['created_at']); ?></span></div>
             <div><?php echo e(mb_substr($c['content'], 0, 120)); ?></div>
           </div>
         <?php endforeach; ?>
@@ -112,7 +112,7 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
         <?php foreach ($comments as $c): ?>
           <div class="pitem">
             <div class="pmeta">
-              <a href="<?php echo e(site_url('/post/' . $c['slug'])); ?>"><?php echo e($c['title']); ?></a>
+              <a href="<?php echo e(post_url(array('id' => $c['post_id'], 'slug' => $c['slug'], 'type' => 'post', 'published_at' => isset($c['published_at']) ? $c['published_at'] : ''))); ?>"><?php echo e($c['title']); ?></a>
               <span><?php echo human_time($c['created_at']); ?></span>
               <span><?php echo $c['status'] === 'approved' ? '<span style="color:#0e9f6e">' . t('已展示') . '</span>' : ($c['status'] === 'pending' ? '<span style="color:#d97706">' . t('审核中') . '</span>' : '<span style="color:#e02424">' . t('已屏蔽') . '</span>'); ?></span>
             </div>

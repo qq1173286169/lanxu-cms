@@ -342,17 +342,97 @@ function unique_slug($slug, $table = 'posts', $id = 0)
     }
 }
 
-function post_url($post)
+/* ---------------- 固定链接（伪静态地址） ---------------- */
+
+/** 文章链接结构：postname（文章名）/ numeric（纯数字ID）/ id_slug（ID-文章名）/ date（年月/文章名） */
+function permalink_structure()
 {
-    $slug = is_array($post) ? $post['slug'] : $post;
-    $type = is_array($post) ? $post['type'] : 'post';
+    $s = (string)opt('permalink_structure', 'postname');
+    return in_array($s, array('postname', 'numeric', 'id_slug', 'date'), true) ? $s : 'postname';
+}
+
+/** 链接后缀：空 / .html / .htm */
+function permalink_suffix()
+{
+    $s = (string)opt('permalink_suffix', '');
+    return in_array($s, array('', '.html', '.htm'), true) ? $s : '';
+}
+
+/** 去掉链接后缀（.html / .htm），路由解析用 */
+function strip_permalink_suffix($path)
+{
+    return preg_replace('#\.(html|htm)$#i', '', (string)$path);
+}
+
+/**
+ * 文章相对链接（不含域名），数字ID、ID-别名、日期等结构都在这里统一生成
+ * $post 可以是数组（需要 id / slug / type / published_at）或仅 slug 字符串
+ */
+function post_permalink_path($post)
+{
+    $slug = is_array($post) ? (string)$post['slug'] : (string)$post;
+    $type = is_array($post) ? (string)$post['type'] : 'post';
+    $id = is_array($post) && isset($post['id']) ? (int)$post['id'] : 0;
+    $suffix = permalink_suffix();
+    if ($slug === '') {
+        // 别名为空的历史文章：用 ID 兜底，避免生成 /post/6- 这种坏链接
+        $slug = $id > 0 ? 'post-' . $id : 'post';
+    }
+
     if ($type === 'page') {
-        return site_url('/page/' . $slug);
+        return '/page/' . $slug . $suffix;
     }
     if ($type === 'product') {
-        return site_url('/product/' . $slug);
+        return '/product/' . $slug . $suffix;
     }
-    return site_url('/post/' . $slug);
+
+    $s = permalink_structure();
+    if ($s === 'numeric' && $id > 0) {
+        $path = '/post/' . $id;
+    } elseif ($s === 'id_slug' && $id > 0) {
+        $path = '/post/' . $id . '-' . $slug;
+    } elseif ($s === 'date') {
+        $ts = is_array($post) && !empty($post['published_at']) ? strtotime($post['published_at']) : time();
+        $path = '/post/' . date('Y', $ts) . '/' . date('m', $ts) . '/' . $slug;
+    } else {
+        $path = '/post/' . $slug;
+    }
+    return $path . $suffix;
+}
+
+function post_url($post)
+{
+    return site_url(post_permalink_path($post));
+}
+
+/** 把 URL 路径里的中文等字符做百分号编码（sitemap / canonical 用，兼容性更好） */
+function url_encode_path($url)
+{
+    $parts = parse_url((string)$url);
+    if (!$parts) {
+        return (string)$url;
+    }
+    $path = isset($parts['path']) ? $parts['path'] : '/';
+    $segs = array_map('rawurlencode', explode('/', $path));
+    $path = implode('/', $segs);
+    $out = (isset($parts['scheme']) ? $parts['scheme'] . '://' : '')
+        . (isset($parts['host']) ? $parts['host'] : '')
+        . (isset($parts['port']) ? ':' . $parts['port'] : '')
+        . $path;
+    if (isset($parts['query'])) {
+        $out .= '?' . $parts['query'];
+    }
+    return $out;
+}
+
+/** 按 ID 取文章（固定链接用数字 ID 时） */
+function find_post_by_id($id)
+{
+    return DB::one('SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar
+        FROM ' . DB::table('posts') . ' p
+        LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+        LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
+        WHERE p.id=? LIMIT 1', array((int)$id));
 }
 
 function category_url($cat)

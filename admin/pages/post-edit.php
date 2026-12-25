@@ -263,7 +263,7 @@ foreach ($__mediaRows as $__m) {
         <div style="border:1px solid #e8ecf2;border-radius:10px;padding:14px 16px;background:#fbfcfe">
           <div style="font-size:12px;color:#7b8797;margin-bottom:6px"><?php echo t('搜索结果预览'); ?></div>
           <div style="color:#1a0dab;font-size:16px;line-height:1.4"><?php echo e($previewTitle); ?></div>
-          <div style="color:#0b7b3e;font-size:12.5px"><?php echo e(rtrim(opt('site_url'), '/') . '/post/' . $previewSlug); ?></div>
+          <div style="color:#0b7b3e;font-size:12.5px"><?php echo e(post_url(array('id' => isset($post['id']) ? $post['id'] : 0, 'slug' => $previewSlug, 'type' => 'post', 'published_at' => isset($post['published_at']) ? $post['published_at'] : ''))); ?></div>
           <div style="color:#4d5156;font-size:12.5px;line-height:1.6"><?php echo e(mb_substr($previewDesc, 0, 160)); ?></div>
         </div>
       </div>
