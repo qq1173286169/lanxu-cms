@@ -26,7 +26,7 @@ $logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
       <input type="text" name="account" required autofocus placeholder="<?php echo t('请输入管理员账号'); ?>">
       <label><?php echo t('登录密码'); ?></label>
       <input type="password" name="password" required placeholder="<?php echo t('请输入密码'); ?>">
-      <?php echo Security::captchaHtml(); ?>
+      <?php echo Security::captchaHtml('math'); ?>
       <button class="btn primary block" type="submit"><?php echo t('登录'); ?></button>
     </form>
     <?php if (OAuth::enabled('qq') || OAuth::enabled('wechat') || OAuth::enabled('weibo')): ?>
@@ -43,5 +43,19 @@ $logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
     </div>
   </div>
 </div>
+<script>
+(function () {
+  var b = document.getElementById('captchaRefresh');
+  if (!b) return;
+  b.addEventListener('click', function () {
+    fetch(b.getAttribute('data-url') + '?math=1', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) {
+      var q = document.getElementById('captchaQ');
+      var i = document.getElementById('captchaInput');
+      if (q && d && d.q) q.textContent = d.q;
+      if (i) { i.value = ''; i.focus(); }
+    }).catch(function () { location.reload(); });
+  });
+})();
+</script>
 </body>
 </html>

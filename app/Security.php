@@ -404,12 +404,15 @@ class Security
         return '';
     }
 
-    /** 输出验证码表单片段（未启用时返回空串） */
-    public static function captchaHtml()
+    /** 输出验证码表单片段（未启用时返回空串）；$forceType='math' 用于后台登录，不依赖前端脚本 */
+    public static function captchaHtml($forceType = '')
     {
         $type = self::captchaType();
         if ($type === 'off') {
             return '';
+        }
+        if ($forceType === 'math') {
+            $type = 'math';
         }
         if ($type === 'slider') {
             return self::sliderHtml();
@@ -437,13 +440,20 @@ class Security
             . '</div>';
     }
 
-    /** 校验验证码（一次性，10 分钟内有效） */
-    public static function captchaCheck($input)
+    /** 校验验证码（一次性，10 分钟内有效）；$forceType='math' 用于后台登录 */
+    public static function captchaCheck($input, $forceType = '')
     {
-        if (self::captchaType() === 'slider') {
+        $type = self::captchaType();
+        if ($type === 'off') {
+            return true;
+        }
+        if ($forceType === 'math') {
+            $type = 'math';
+        }
+        if ($type === 'slider') {
             return self::sliderCheck(isset($_POST['slide_x']) ? $_POST['slide_x'] : 0);
         }
-        if (self::captchaType() === 'image') {
+        if ($type === 'image') {
             $c = isset($_SESSION['_capimg']) ? $_SESSION['_capimg'] : null;
             unset($_SESSION['_capimg']);
             if (!$c || time() - (int)$c['t'] > 600) {

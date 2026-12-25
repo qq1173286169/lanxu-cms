@@ -42,7 +42,7 @@ if (!Auth::isAdmin()) {
             $error = t('表单已过期，请刷新后重试');
         } elseif (Security::throttle('admin_login', 30, 600) === false) {
             $error = t('尝试过于频繁，请 10 分钟后再试');
-        } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
+        } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'), 'math')) {
             $error = t('安全验证未通过，请重新计算');
         } else {
             $res = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : false);

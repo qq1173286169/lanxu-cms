@@ -1179,8 +1179,8 @@ if ($uri === '/api/captcha') {
     if (!opt_bool('login_captcha', true)) {
         json_out(array('ok' => false, 'msg' => 'disabled'));
     }
-    // 图形验证码：直接输出 PNG；算术题：返回新的题面 JSON
-    if (get_val('img') === '1' || Security::captchaType() === 'image') {
+    // 图形验证码：直接输出 PNG；算术题：返回新的题面 JSON。math=1 供后台登录强制取算术题
+    if (get_val('math') !== '1' && (get_val('img') === '1' || Security::captchaType() === 'image')) {
         // 图片是二进制，必须丢掉页面缓冲，否则会被 sanitize_output 当成 HTML 处理导致图片损坏
         while (ob_get_level() > 0) {
             ob_end_clean();

@@ -1277,7 +1277,7 @@ FLUSH PRIVILEGES;</pre>
               'math' => t('算术题（零依赖，最省资源）'),
               'off' => t('关闭（不推荐，易被撞库）'),
           ), t('三种方式都自带服务端校验与 10 分钟有效期；滑动解锁不需要第三方服务，图形字符不区分大小写，服务器缺 GD 时会自动退回算术题。'), 'prov-select', 'data-group="captcha"'); ?>
-          <div class="hint"><?php echo t('后台登录同样受此设置影响；如果你把自己锁在外面，可在数据库 options 表把 login_captcha 改回 0 应急。'); ?></div>
+          <div class="hint"><?php echo t('此设置作用于前台登录、注册与找回密码；后台登录固定使用算术题，不依赖前端脚本，避免后台登录页滑块拖不动导致进不去。若仍把自己锁在外面，可在数据库 options 表把 login_captcha 改回 0 应急。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none" id="captchaGalleryCard">
