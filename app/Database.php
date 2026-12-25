@@ -20,6 +20,8 @@ class DB
                 PDO::ATTR_EMULATE_PREPARES => false,
                 PDO::ATTR_STRINGIFY_FETCHES => false,
                 PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4, sql_mode='NO_ENGINE_SUBSTITUTION'",
+                // 强制缓冲查询：避免「其他未缓冲查询仍活动」导致后续 SHOW/ALTER 失败（维护页、迁移常见）
+                PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
             ));
         } catch (PDOException $e) {
             self::$error = $e->getMessage();

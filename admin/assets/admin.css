@@ -250,3 +250,10 @@ body.editor-lock{overflow:hidden}
   .editor-area{padding:14px 12px;min-height:320px;word-break:break-word}
   .editor-area table{display:block;overflow-x:auto}
 }
+
+/* v1.2.0 后台在线客服气泡 */
+.cmsg{display:flex;flex-direction:column;margin-bottom:10px;align-items:flex-start}
+.cmsg.me{align-items:flex-end}
+.cmsg .bubble{max-width:70%;padding:8px 12px;border-radius:12px;font-size:13px;line-height:1.7;background:#fff;box-shadow:0 1px 2px rgba(17,24,39,.06);white-space:pre-wrap;word-break:break-word}
+.cmsg.me .bubble{background:#2563eb;color:#fff}
+.cmsg .t{font-size:11px;color:#93a0b1;margin-top:3px}

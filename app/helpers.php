@@ -116,10 +116,30 @@ function url($path = '')
     return site_url($path);
 }
 
+/**
+ * 是否处于省流模式（极速副本）
+ * 三个来源：后台总开关、浏览器 Save-Data 头、用户手动选择的 Cookie
+ */
+function lite_active()
+{
+    if (!opt_bool('lite_enable', true)) {
+        return false;
+    }
+    if (isset($_COOKIE['moyu_lite']) && $_COOKIE['moyu_lite'] === '1') {
+        return true;
+    }
+    // 手机开了「省流量」时浏览器会带 Save-Data: on，直接尊重用户的选择
+    if (isset($_SERVER['HTTP_SAVE_DATA']) && strtolower((string)$_SERVER['HTTP_SAVE_DATA']) === 'on') {
+        return true;
+    }
+    return false;
+}
+
 function asset($path)
 {
     $path = '/' . ltrim($path, '/');
-    $ver = opt('static_version', '1');
+    // 版本号 + 程序版本一起参与，升级后浏览器一定拿到新文件
+    $ver = opt('static_version', '1') . '-' . APP_VERSION;
     $url = $path . (strpos($path, '?') === false ? '?' : '&') . 'v=' . rawurlencode($ver);
     if (opt_bool('cdn_enable') && trim(opt('cdn_domain')) !== '') {
         // 后台默认不走 CDN：否则登录页样式/脚本取不到，直接白屏或 500，这是最常见的坑
@@ -129,7 +149,7 @@ function asset($path)
             return $cdn . $url;
         }
     }
-    return site_url($path);
+    return site_url($url);
 }
 
 function upload_url($path)

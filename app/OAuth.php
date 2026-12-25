@@ -5,23 +5,23 @@
  */
 class OAuth
 {
-    public static $providers = array('qq', 'wechat', 'weibo');
+    public static $providers = array('qq', 'wechat', 'weibo', 'gitee');
 
     public static function enabled($p)
     {
-        $map = array('qq' => 'oauth_qq_enable', 'wechat' => 'oauth_wechat_enable', 'weibo' => 'oauth_weibo_enable');
+        $map = array('qq' => 'oauth_qq_enable', 'wechat' => 'oauth_wechat_enable', 'weibo' => 'oauth_weibo_enable', 'gitee' => 'oauth_gitee_enable');
         return isset($map[$p]) && opt_bool($map[$p]) && self::appId($p) !== '' && self::appSecret($p) !== '';
     }
 
     public static function appId($p)
     {
-        $map = array('qq' => 'oauth_qq_appid', 'wechat' => 'oauth_wechat_appid', 'weibo' => 'oauth_weibo_appkey');
+        $map = array('qq' => 'oauth_qq_appid', 'wechat' => 'oauth_wechat_appid', 'weibo' => 'oauth_weibo_appkey', 'gitee' => 'oauth_gitee_appid');
         return trim(opt(isset($map[$p]) ? $map[$p] : ''));
     }
 
     public static function appSecret($p)
     {
-        $map = array('qq' => 'oauth_qq_appkey', 'wechat' => 'oauth_wechat_appsecret', 'weibo' => 'oauth_weibo_appsecret');
+        $map = array('qq' => 'oauth_qq_appkey', 'wechat' => 'oauth_wechat_appsecret', 'weibo' => 'oauth_weibo_appsecret', 'gitee' => 'oauth_gitee_appsecret');
         return trim(opt(isset($map[$p]) ? $map[$p] : ''));
     }
 
@@ -32,7 +32,7 @@ class OAuth
 
     public static function label($p)
     {
-        $map = array('qq' => 'QQ', 'wechat' => '微信', 'weibo' => '微博');
+        $map = array('qq' => 'QQ', 'wechat' => '微信', 'weibo' => '微博', 'gitee' => 'Gitee');
         return isset($map[$p]) ? $map[$p] : $p;
     }
 
@@ -51,6 +51,11 @@ class OAuth
         if ($p === 'wechat') {
             return 'https://open.weixin.qq.com/connect/qrconnect?appid=' . rawurlencode(self::appId('wechat'))
                 . '&redirect_uri=' . $cb . '&response_type=code&scope=snsapi_login&state=' . $state . '#wechat_redirect';
+        }
+        if ($p === 'gitee') {
+            // Gitee（码云）OAuth：scope=user_info 才能读昵称与头像
+            return 'https://gitee.com/oauth/authorize?client_id=' . rawurlencode(self::appId('gitee'))
+                . '&redirect_uri=' . $cb . '&response_type=code&scope=user_info&state=' . $state;
         }
         return 'https://api.weibo.com/oauth2/authorize?client_id=' . rawurlencode(self::appId('weibo'))
             . '&redirect_uri=' . $cb . '&response_type=code&state=' . $state;
@@ -131,6 +136,23 @@ class OAuth
             }
             $ui = self::json(self::http('https://api.weixin.qq.com/sns/userinfo?access_token=' . rawurlencode($tk['access_token']) . '&openid=' . rawurlencode($tk['openid']) . '&lang=zh_CN'));
             return array('ok' => true, 'openid' => $tk['openid'], 'unionid' => isset($tk['unionid']) ? $tk['unionid'] : '', 'nickname' => isset($ui['nickname']) ? $ui['nickname'] : '微信用户', 'avatar' => isset($ui['headimgurl']) ? $ui['headimgurl'] : '');
+        }
+        if ($p === 'gitee') {
+            $tk = self::json(self::http('https://gitee.com/oauth/token', array(
+                'grant_type' => 'authorization_code', 'code' => $code,
+                'client_id' => self::appId('gitee'), 'client_secret' => self::appSecret('gitee'),
+                'redirect_uri' => $cb,
+            )));
+            if (empty($tk['access_token'])) {
+                return array('ok' => false, 'msg' => 'Gitee 获取 access_token 失败：' . (isset($tk['error_description']) ? $tk['error_description'] : '未知错误'));
+            }
+            $ui = self::json(self::http('https://gitee.com/api/v5/user?access_token=' . rawurlencode($tk['access_token'])));
+            if (empty($ui['id'])) {
+                return array('ok' => false, 'msg' => 'Gitee 获取用户信息失败');
+            }
+            // Gitee 文档里头像字段是 avatar_url，登录名是 login
+            $nick = isset($ui['name']) && $ui['name'] !== '' ? $ui['name'] : (isset($ui['login']) ? $ui['login'] : 'Gitee 用户');
+            return array('ok' => true, 'openid' => (string)$ui['id'], 'unionid' => '', 'nickname' => $nick, 'avatar' => isset($ui['avatar_url']) ? $ui['avatar_url'] : '');
         }
         $tk = self::json(self::http('https://api.weibo.com/oauth2/access_token', array(
             'client_id' => self::appId('weibo'), 'client_secret' => self::appSecret('weibo'),

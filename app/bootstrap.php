@@ -3,8 +3,12 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.1.3');
+define('APP_VERSION', '1.2.1');
 define('APP_NAME', 'MoYu CMS');
+
+// 先挂上错误处理，后面任何文件出错都不会给访客一片空白
+require ROOT . '/app/ErrorHandler.php';
+ErrorHandler::register();
 
 if (!is_dir(ROOT . '/storage')) {
     @mkdir(ROOT . '/storage', 0755, true);
@@ -28,6 +32,8 @@ require ROOT . '/app/Storage.php';
 require ROOT . '/app/Sms.php';
 require ROOT . '/app/Shop.php';
 require ROOT . '/app/Home.php';
+require ROOT . '/app/DbTool.php';
+require ROOT . '/app/Chat.php';
 require ROOT . '/app/helpers.php';
 
 $configFile = ROOT . '/config/config.php';
@@ -82,7 +88,8 @@ foreach (DB::all('SELECT k,v FROM ' . DB::table('options')) as $r) {
 $__schema = isset($OPTIONS['db_schema']) ? $OPTIONS['db_schema'] : '';
 if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_table('sms_codes')
     || !has_col('posts', 'stock') || !has_col('posts', 'sku') || !has_col('posts', 'password')
-    || !has_col('users', 'phone') || !has_col('orders', 'post_id'))) {
+    || !has_col('users', 'phone') || !has_col('orders', 'post_id')
+    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup'))) {
     try {
         $__defaults = include ROOT . '/app/defaults.php';
         $__ins = DB::pdo()->prepare('INSERT IGNORE INTO ' . DB::table('options') . ' (`k`,`v`) VALUES (?,?)');
@@ -115,6 +122,18 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             }
         } catch (Exception $e) {
             // 某些只读账号没 ALTER 权限，忽略即可，不影响使用
+        }
+
+        // attachments 增加原始大小与备份路径：后台可对比压缩前后体积
+        foreach (array('orig_size' => "int(11) unsigned NOT NULL DEFAULT 0", 'backup' => "varchar(255) DEFAULT ''") as $__c => $__def) {
+            try {
+                $__has = DB::all('SHOW COLUMNS FROM ' . DB::raw('attachments') . " LIKE '" . $__c . "'");
+                if (empty($__has)) {
+                    DB::pdo()->exec('ALTER TABLE ' . DB::raw('attachments') . ' ADD `' . $__c . '` ' . $__def);
+                }
+            } catch (Exception $e) {
+                // 无 ALTER 权限时忽略，功能自动降级
+            }
         }
 
         // 新增表：邮箱验证码（注册 / 注销验证）

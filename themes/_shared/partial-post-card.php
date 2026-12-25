@@ -8,7 +8,11 @@ $__hl = isset($hl) ? $hl : '';
 ?>
 <article class="post-card">
   <a class="thumb" href="<?php echo e(post_url($p)); ?>" aria-hidden="true" tabindex="-1">
-    <img src="<?php echo e($__cover); ?>" alt="<?php echo e($p['title']); ?>" loading="lazy" decoding="async">
+    <?php if (lite_active()): ?>
+      <span class="thumb-ph" aria-hidden="true"><?php echo e(mb_substr($p['title'], 0, 1)); ?></span>
+    <?php else: ?>
+      <img src="<?php echo e($__cover); ?>" alt="<?php echo e($p['title']); ?>" loading="lazy" decoding="async">
+    <?php endif; ?>
   </a>
   <div class="body">
     <h3>

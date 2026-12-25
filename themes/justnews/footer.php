@@ -53,8 +53,5 @@
 <?php if (trim(opt('custom_js')) !== ''): ?>
 <script id="customJs"><?php echo opt('custom_js'); ?></script>
 <?php endif; ?>
-<?php if (opt_bool('pwa_enable')): ?>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('<?php echo e(site_url('/sw.js')); ?>').catch(function(){})})}</script>
-<?php endif; ?>
 </body>
 </html>

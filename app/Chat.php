@@ -1,0 +1,176 @@
+<?php
+/**
+ * 墨羽博客 - 在线客服
+ *
+ * 设计目标：
+ *   1. 访客不用注册也能聊，右下角气泡点开即用
+ *   2. 站长在后台「在线客服」页保持打开即算在线；前台据此判断显示"在线"还是"留言 + 邮件"
+ *   3. 真正的留言会写库，站长离线也不丢；同时可以发一封邮件到站长邮箱
+ *   4. 所有查询都走 PDO 预处理，消息内容一律去标签，避免 XSS 与注入
+ */
+class Chat
+{
+    private static $ready = false;
+
+    /** 建表（懒加载，只跑一次；已存在就跳过，不影响老站） */
+    public static function ensure()
+    {
+        if (self::$ready || !DB::pdo()) {
+            return self::$ready;
+        }
+        if (!has_table('chat_conversations')) {
+            try {
+                DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('chat_conversations') . ' (
+                    `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+                    `visitor` varchar(64) NOT NULL,
+                    `name` varchar(60) DEFAULT \'\',
+                    `contact` varchar(120) DEFAULT \'\',
+                    `user_id` int(11) unsigned NOT NULL DEFAULT 0,
+                    `ip` varchar(64) DEFAULT \'\',
+                    `ua` varchar(255) DEFAULT \'\',
+                    `last_at` datetime DEFAULT NULL,
+                    `created_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `uk_visitor` (`visitor`),
+                    KEY `idx_last` (`last_at`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+                DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('chat_messages') . ' (
+                    `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+                    `conv_id` int(11) unsigned NOT NULL,
+                    `sender` varchar(10) NOT NULL DEFAULT \'user\',
+                    `content` text,
+                    `read_admin` tinyint(1) NOT NULL DEFAULT 0,
+                    `read_user` tinyint(1) NOT NULL DEFAULT 0,
+                    `created_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_conv` (`conv_id`,`id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+            } catch (Exception $e) {
+                self::log('建表失败：' . $e->getMessage());
+                return false;
+            }
+        }
+        self::$ready = true;
+        return true;
+    }
+
+    /** 访客标识：优先 Cookie，退化为 session，保证同一浏览器始终是一个会话 */
+    public static function visitorKey()
+    {
+        if (!empty($_COOKIE['moyu_cid']) && preg_match('/^[a-f0-9]{32}$/', $_COOKIE['moyu_cid'])) {
+            return $_COOKIE['moyu_cid'];
+        }
+        $key = bin2hex(random_bytes(16));
+        setcookie('moyu_cid', $key, time() + 86400 * 180, '/', '', !empty($_SERVER['HTTPS']), true);
+        $_COOKIE['moyu_cid'] = $key;
+        return $key;
+    }
+
+    public static function conv($create = false)
+    {
+        if (!self::ensure()) {
+            return null;
+        }
+        $key = self::visitorKey();
+        $row = DB::one('SELECT * FROM ' . DB::table('chat_conversations') . ' WHERE visitor=? LIMIT 1', array($key));
+        if ($row) {
+            return $row;
+        }
+        if (!$create) {
+            return null;
+        }
+        $u = Auth::check() ? Auth::user() : null;
+        $id = DB::insert('chat_conversations', array(
+            'visitor' => $key,
+            'name' => $u ? ($u['nickname'] !== '' ? $u['nickname'] : $u['username']) : '',
+            'contact' => $u ? $u['email'] : '',
+            'user_id' => $u ? (int)$u['id'] : 0,
+            'ip' => Security::ip(),
+            'ua' => mb_substr(Security::ua(), 0, 255),
+            'last_at' => date('Y-m-d H:i:s'),
+            'created_at' => date('Y-m-d H:i:s'),
+        ));
+        return DB::one('SELECT * FROM ' . DB::table('chat_conversations') . ' WHERE id=?', array($id));
+    }
+
+    public static function addMessage($convId, $sender, $content)
+    {
+        $content = trim(strip_tags((string)$content));
+        $content = mb_substr($content, 0, 1000);
+        if ($content === '') {
+            return 0;
+        }
+        $id = DB::insert('chat_messages', array(
+            'conv_id' => (int)$convId,
+            'sender' => $sender === 'admin' ? 'admin' : 'user',
+            'content' => $content,
+            'read_admin' => $sender === 'admin' ? 1 : 0,
+            'read_user' => $sender === 'admin' ? 0 : 1,
+            'created_at' => date('Y-m-d H:i:s'),
+        ));
+        DB::run('UPDATE ' . DB::table('chat_conversations') . ' SET last_at=? WHERE id=?', array(date('Y-m-d H:i:s'), (int)$convId));
+        return $id;
+    }
+
+    public static function messages($convId, $since = 0)
+    {
+        return DB::all('SELECT id, sender, content, created_at FROM ' . DB::table('chat_messages') . '
+                         WHERE conv_id=? AND id>? ORDER BY id ASC LIMIT 100', array((int)$convId, (int)$since));
+    }
+
+    public static function unreadForAdmin()
+    {
+        if (!self::ensure()) {
+            return 0;
+        }
+        return (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('chat_messages') . ' WHERE sender=? AND read_admin=0', array('user'));
+    }
+
+    public static function markRead($convId, $who = 'admin')
+    {
+        $col = $who === 'admin' ? 'read_admin' : 'read_user';
+        DB::run('UPDATE ' . DB::table('chat_messages') . ' SET ' . $col . '=1 WHERE conv_id=? AND ' . $col . '=0', array((int)$convId));
+    }
+
+    /** 站长在线心跳（后台客服页轮询写入，不用数据库，避免每次轮询都写库） */
+    public static function adminOnline()
+    {
+        $f = ROOT . '/storage/cache/chat_admin_seen';
+        $t = is_file($f) ? (int)@file_get_contents($f) : 0;
+        return $t > time() - 70;
+    }
+
+    public static function touchAdmin()
+    {
+        $f = ROOT . '/storage/cache/chat_admin_seen';
+        @file_put_contents($f, (string)time(), LOCK_EX);
+    }
+
+    /** 微信/邮件都靠 SMTP：站长离线时把留言发到指定邮箱 */
+    public static function mailToAdmin($name, $contact, $content)
+    {
+        $to = trim((string)opt('chat_email', ''));
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            $to = trim((string)opt('mail_from', ''));
+        }
+        if ($to === '' || !Mailer::ready()) {
+            return array(false, t('站长还没有配置收件邮箱或 SMTP'));
+        }
+        $body = '<p style="line-height:1.9">' . t('来自在线客服的留言：') . '</p>'
+            . '<p style="line-height:1.9">' . t('称呼：') . e($name !== '' ? $name : t('访客')) . '<br>'
+            . t('联系方式：') . e($contact !== '' ? $contact : t('未填写')) . '<br>'
+            . t('时间：') . date('Y-m-d H:i:s') . '<br>'
+            . t('IP：') . e(Security::ip()) . '</p>'
+            . '<div style="padding:12px 14px;background:#f6f8fb;border-radius:10px;line-height:1.9">' . nl2br(e($content)) . '</div>';
+        return Mailer::send($to, '【' . opt('site_name', 'MoYu CMS') . '】' . t('新的客服留言'), Mailer::wrap(t('新的客服留言'), $body));
+    }
+
+    public static function log($msg)
+    {
+        $dir = ROOT . '/storage/logs';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        @file_put_contents($dir . '/chat.log', '[' . date('Y-m-d H:i:s') . '] ' . $msg . "\n", FILE_APPEND);
+    }
+}

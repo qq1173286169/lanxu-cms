@@ -35,6 +35,9 @@ $fieldsMap = array(
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
+        'pwa_update_tip', 'pwa_pull_refresh',
+    'oauth_gitee_enable', 'user_write_enable', 'user_write_audit', 'user_upload_enable',
+    'chat_enable', 'chat_offline_email', 'weaknet_enable', 'lite_enable', 'lite_auto',
         'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_proto', 'perf_admin_only'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
@@ -46,7 +49,8 @@ $fieldsMap = array(
         'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
     'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist'),
     'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
-        'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret', 'oauth_auto_register'),
+        'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret',
+        'oauth_gitee_enable', 'oauth_gitee_appid', 'oauth_gitee_appsecret', 'oauth_auto_register'),
     'mail' => array('mail_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
     'code' => array('custom_css', 'custom_js'),
     'push' => array('push_enable', 'push_on_publish', 'push_on_view', 'push_daily_limit',
@@ -66,6 +70,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
     'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_proto', 'perf_admin_only',
+    'pwa_update_tip', 'pwa_pull_refresh',
     'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
@@ -453,6 +458,26 @@ function sf_upload($key, $label, $hint = '')
           </div>
           <?php sf_upload('pwa_icon', t('应用图标'), t('建议 512×512 PNG，留白 10% 以适应圆形遮罩')); ?>
           <?php sf_text('pwa_offline_page', t('离线兜底页面'), t('默认 /offline.html，可自定义为独立页面'), 'text', '/offline.html'); ?>
+          <?php sf_check('pwa_update_tip', t('有新版本时提示刷新'), t('站点更新后，已安装的访客会看到「发现新版本，点此刷新」，点一下即切到新版；关闭则后台静默更新，下次打开生效')); ?>
+          <?php sf_check('pwa_pull_refresh', t('手机下拉刷新'), t('在页面顶部往下拉出现「松开刷新」，松手重新加载当前页；只想用浏览器自带刷新可关掉')); ?>
+
+          <div class="card-head" style="margin-top:18px"><h2><?php echo t('个人中心与用户投稿'); ?></h2></div>
+          <div class="card-head" style="margin-top:18px"><h2><?php echo t('弱网检测与省流模式'); ?></h2></div>
+          <?php sf_check('lite_enable', t('启用省流模式（极速副本）'), t('开启后：前台左下角出现「省流模式」开关；开启省流时不下载封面大图、关闭动画，弱网下打开明显更快。手机浏览器的「省流量」也会自动生效。')); ?>
+          <?php sf_check('weaknet_enable', t('弱网自动检测与提示'), t('检测到 2G / 高延迟（首字节超过 1.2 秒）时，弹一条提示让访客自己选择是否进入省流模式')); ?>
+          <?php sf_check('lite_auto', t('弱网时自动进入省流模式'), t('勾选后不再询问，检测到弱网直接切到极速副本；建议保持关闭，把选择权交给访客')); ?>
+                    <?php sf_check('user_write_enable', t('允许注册用户在前台写文章'), t('关闭后只有管理员能在后台发布，个人中心不再显示「写文章」')); ?>
+          <?php sf_check('user_write_audit', t('用户投稿需要审核'), t('开启：用户点发布后进入待审队列（后台文章状态为待审核），审核通过才在前台可见')); ?>
+          <?php sf_check('user_upload_enable', t('允许注册用户上传附件'), t('关闭后前台投稿编辑器与头像上传都不可用，仅管理员可上传')); ?>
+
+          <div class="card-head" style="margin-top:18px"><h2><?php echo t('在线客服'); ?></h2></div>
+          <?php sf_check('chat_enable', t('开启右下角在线客服'), t('访客点右下角气泡即可对话；站长在后台「在线客服」页保持打开即算在线')); ?>
+          <?php sf_check('chat_offline_email', t('站长离线时允许邮件留言'), t('访客留言会写库，并尝试发送到下面填写的收件邮箱（需已配置 SMTP）')); ?>
+          <div class="form-row">
+            <?php sf_text('chat_email', t('接收留言的邮箱'), '', 'email', ''); ?>
+            <?php sf_text('chat_worktime', t('显示的服务时间'), '', 'text', '每天 9:00 - 22:00'); ?>
+          </div>
+          <?php sf_text('chat_welcome', t('欢迎语'), '', 'text', '你好，请问有什么可以帮你？'); ?>
           <div class="hint">
             <?php echo t('生成文件：'); ?><a href="<?php echo e(site_url('/manifest.webmanifest')); ?>" target="_blank">manifest.webmanifest</a> ·
             <a href="<?php echo e(site_url('/sw.js')); ?>" target="_blank">sw.js</a> ·
@@ -610,6 +635,19 @@ FLUSH PRIVILEGES;</pre>
             <?php sf_text('oauth_weibo_appsecret', 'App Secret', '', 'password'); ?>
           </div>
           <div class="hint"><?php echo t('授权回调页：'); ?><br><code><?php echo e(OAuth::callbackUrl('weibo')); ?></code></div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>Gitee（码云）</h2></div>
+          <?php sf_check('oauth_gitee_enable', t('启用 Gitee 登录')); ?>
+          <div class="form-row">
+            <?php sf_text('oauth_gitee_appid', 'Client ID'); ?>
+            <?php sf_text('oauth_gitee_appsecret', 'Client Secret', '', 'password'); ?>
+          </div>
+          <div class="hint">
+            <?php echo t('申请地址：'); ?><a href="https://gitee.com/oauth/applications" target="_blank" rel="noopener">gitee.com/oauth/applications</a><br>
+            <?php echo t('回调地址填：'); ?><code><?php echo e(OAuth::callbackUrl('gitee')); ?></code><br>
+            <?php echo t('权限勾选 user_info（只读用户信息）；Client ID/Secret 分别对应上面两个输入框。'); ?>
+          </div>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('通用'); ?></h2></div>

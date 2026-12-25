@@ -26,7 +26,9 @@ class Seo
     {
         $site = opt('site_name', 'MoYu CMS');
         $tpl = opt('seo_title_tpl', '{title} - {site}');
-        $title = self::$title !== '' ? str_replace(array('{title}', '{site}'), array(self::$title, $site), $tpl) : $site . ' - ' . opt('site_subtitle', '');
+        $__t = trim((string)self::$title);
+        $__sub = trim((string)opt('site_subtitle', ''));
+        $title = $__t !== '' ? str_replace(array('{title}', '{site}'), array($__t, $site), $tpl) : ($__sub !== '' ? $site . ' - ' . $__sub : $site);
         $desc = self::$desc !== '' ? self::$desc : opt('site_description', '');
         $kw = self::$keywords !== '' ? self::$keywords : opt('site_keywords', '');
         $canonical = self::$canonical !== '' ? self::$canonical : current_url();

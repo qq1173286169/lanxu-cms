@@ -56,6 +56,20 @@ class Image
      */
     public static function optimizeFile($path)
     {
+        try {
+            return self::doOptimize($path);
+        } catch (Exception $e) {
+            self::log('优化失败：' . $path . '：' . $e->getMessage());
+            return null;
+        } catch (Error $e) {
+            // 缺少扩展/内存不足等致命错误也不能把上传搞挂
+            self::log('优化失败：' . $path . '：' . $e->getMessage());
+            return null;
+        }
+    }
+
+    private static function doOptimize($path)
+    {
         if (!is_file($path) || !is_readable($path) || filesize($path) < 512) {
             return null;
         }
@@ -92,25 +106,47 @@ class Image
             clearstatcache(true, $path);
             $after = $before;
         }
+        // 优化后必须还是一张能打开的图，否则立刻用原文件覆盖回去（绝不把图弄坏）
+        if ($after <= 0 || @getimagesize($path) === false) {
+            file_put_contents($path, $orig);
+            clearstatcache(true, $path);
+            self::log('优化结果无效，已回滚：' . $path);
+            return null;
+        }
         $saved = max(0, $before - $after);
         if ($saved > 0) {
             self::addStat($saved);
         }
-        return array('before' => $before, 'after' => $after, 'saved' => $saved, 'note' => $note);
+        return array('before' => $before, 'after' => $after, 'saved' => $saved, 'note' => $note, 'percent' => $before > 0 ? round($saved / $before * 100, 1) : 0);
     }
 
-    /** 累计节省统计（写 options，量大时才写，避免每次上传都多两条 SQL） */
+    /** 累计节省统计（写 options 表的 k/v 两列；任何异常都吞掉，统计失败不能影响上传） */
     private static function addStat($saved)
     {
         if ($saved < 1024) {
             return;
         }
-        $total = (int)opt('img_stat_saved', 0) + $saved;
-        $count = (int)opt('img_stat_count', 0) + 1;
-        DB::update('options', array('value' => (string)$total), 'name=:w_n', array('w_n' => 'img_stat_saved'));
-        DB::update('options', array('value' => (string)$count), 'name=:w_n', array('w_n' => 'img_stat_count'));
-        $GLOBALS['OPTIONS']['img_stat_saved'] = (string)$total;
-        $GLOBALS['OPTIONS']['img_stat_count'] = (string)$count;
+        try {
+            $total = (int)opt('img_stat_saved', 0) + $saved;
+            $count = (int)opt('img_stat_count', 0) + 1;
+            DB::run('UPDATE ' . DB::table('options') . ' SET v=? WHERE k=?', array((string)$total, 'img_stat_saved'));
+            DB::run('UPDATE ' . DB::table('options') . ' SET v=? WHERE k=?', array((string)$count, 'img_stat_count'));
+            $GLOBALS['OPTIONS']['img_stat_saved'] = (string)$total;
+            $GLOBALS['OPTIONS']['img_stat_count'] = (string)$count;
+        } catch (Exception $e) {
+            // 忽略：只影响统计数字
+        } catch (Error $e) {
+            // 同上
+        }
+    }
+
+    private static function log($msg)
+    {
+        $dir = ROOT . '/storage/logs';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        @file_put_contents($dir . '/image.log', '[' . date('Y-m-d H:i:s') . '] ' . $msg . "\n", FILE_APPEND);
     }
 
     /* ---------------- JPEG：剥元数据，像素不动 ---------------- */

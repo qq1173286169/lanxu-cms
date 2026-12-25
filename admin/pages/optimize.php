@@ -1,223 +1,117 @@
 <?php
-/** 数据库一键优化 */
+/** 数据库一键优化（依赖 app/DbTool.php，所有操作都有异常兜底，不会 500） */
 if (!Auth::isSuper()) {
     echo '<div class="card"><div class="toast error">' . t('仅超级管理员可执行数据库优化。') . '</div></div>';
     return;
 }
 
-$tables = array();
-$rows = DB::all('SHOW TABLE STATUS');
-foreach ($rows as $r) {
-    if (strpos($r['Name'], DB::$prefix) === 0) {
-        $r['overhead'] = (int)$r['Data_free'];
-        $tables[] = $r;
-    }
+$tables = DbTool::tables();
+$sum = DbTool::summary($tables);
+$missing = DbTool::missingIndexes();
+$redundant = DbTool::redundantIndexes();
+$server = DbTool::serverInfo();
+$cleanDays = (int)post_val('days', 30);
+if ($cleanDays < 1) {
+    $cleanDays = 30;
 }
-$totalSize = 0;
-$totalOverhead = 0;
-$totalRows = 0;
-foreach ($tables as $t) {
-    $totalSize += (int)$t['Data_length'] + (int)$t['Index_length'];
-    $totalOverhead += $t['overhead'];
-    $totalRows += (int)$t['Rows'];
+$cleanCounts = DbTool::cleanCounts($cleanDays);
+$cleanTotal = 0;
+foreach ($cleanCounts as $c) {
+    $cleanTotal += (int)$c;
 }
 
+/* ---------------- 提交处理：所有动作都在渲染前分发 ---------------- */
 if (is_post() && post_val('act') !== '') {
     $act = strtoupper(post_val('act'));
-    if (!in_array($act, array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR'), true)) {
+    $allowed = array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR', 'FIXINDEX', 'CLEANUP');
+    if (!in_array($act, $allowed, true)) {
         flash('error', t('不支持的操作'));
         redirect('/admin/index.php?p=optimize');
     }
-    $targets = array();
-    foreach ($tables as $t) {
-        $targets[] = '`' . $t['Name'] . '`';
-    }
-    if (!$targets) {
-        flash('error', t('没有可操作的数据表'));
-        redirect('/admin/index.php?p=optimize');
-    }
-    $start = microtime(true);
-    $okCount = 0;
-    $err = '';
-    foreach ($targets as $tb) {
-        try {
-            DB::run($act . ' TABLE ' . $tb);
-            $okCount++;
-        } catch (Exception $e) {
-            $err .= $tb . ': ' . $e->getMessage() . ' ';
-        }
-    }
-    $cost = round((microtime(true) - $start) * 1000);
-    audit('数据库优化', $act . ' 数据表 ' . $okCount . ' 个，耗时 ' . $cost . 'ms' . ($err ? '；异常：' . $err : ''), 'database');
-    flash($err ? 'error' : 'success', $act . ' ' . t('完成，共 %d 张表，耗时 %d ms', array($okCount, $cost)) . ($err ? '；' . $err : ''));
-    redirect('/admin/index.php?p=optimize');
-}
 
-/* 一键补齐缺失索引（只增不减，不动业务数据） */
-if (is_post() && post_val('act') === 'FIXINDEX') {
-    $added = 0;
-    $failed = '';
-    foreach (moyu_missing_indexes() as $idx) {
-        try {
-            $cols = '`' . implode('`,`', $idx['cols']) . '`';
-            DB::run('ALTER TABLE `' . $idx['table'] . '` ADD INDEX `' . $idx['name'] . '` (' . $cols . ')');
-            $added++;
-        } catch (Exception $e) {
-            $failed .= $idx['table'] . '.' . $idx['name'] . ' ';
-        }
-    }
-    audit('补齐数据库索引', '新增索引 ' . $added . ' 个' . ($failed ? '；失败：' . $failed : ''), 'database');
-    flash($failed ? 'error' : 'success', t('已新增 %d 个索引', array($added)) . ($failed ? '；失败：' . $failed : ''));
-    redirect('/admin/index.php?p=optimize');
-}
-
-/* 清理冗余数据：过期登录失败记录、孤儿附件、缓存文件 */
-if (is_post() && post_val('act') === 'CLEANUP') {
-    $days = max(1, (int)post_val('days', 30));
-    $before = date('Y-m-d H:i:s', time() - $days * 86400);
-    $st = DB::run('DELETE FROM ' . DB::table('login_attempts') . ' WHERE created_at < ?', array($before));
-    $n1 = $st ? $st->rowCount() : 0;
-    $n2 = 0;
-    $orphans = DB::all('SELECT * FROM ' . DB::table('attachments') . ' WHERE post_id=0 AND created_at < ?', array($before));
-    foreach ($orphans as $a) {
-        $f = ROOT . '/uploads/' . $a['path'];
-        if (is_file($f)) {
-            @unlink($f);
-        }
-        DB::delete('attachments', 'id=?', array($a['id']));
-        $n2++;
-    }
-    Cache::flush();
-    audit('清理冗余数据', '登录记录 ' . $n1 . ' 条；孤儿附件 ' . $n2 . ' 个（早于 ' . $days . ' 天）', 'database');
-    flash('success', t('已清理登录失败记录 %d 条、孤儿附件 %d 个，并清空缓存', array($n1, $n2)));
-    redirect('/admin/index.php?p=optimize');
-}
-
-/**
- * 期望存在的索引（按字段组合判断，不按索引名）
- * 好处：即使已有索引被改名（如 uk_slug），也不会重复创建
- */
-function moyu_expected_indexes()
-{
-    return array(
-        'posts' => array(
-            array('idx_type_status', array('type', 'status')),
-            array('idx_category', array('category_id')),
-            array('idx_published', array('published_at')),
-        ),
-        'comments' => array(array('idx_post_status', array('post_id', 'status'))),
-        'post_tags' => array(
-            array('idx_post', array('post_id')),
-            array('idx_tag', array('tag_id')),
-        ),
-        'attachments' => array(array('idx_post', array('post_id'))),
-        'audit_logs' => array(
-            array('idx_created', array('created_at')),
-            array('idx_ip', array('ip')),
-        ),
-        'login_attempts' => array(array('idx_ip_time', array('ip', 'created_at'))),
-        'tags' => array(array('idx_slug', array('slug'))),
-        'categories' => array(array('idx_slug', array('slug'))),
-    );
-}
-
-/**
- * 读取某张表已有的索引字段组合，返回 array('a,b' => true)
- */
-function moyu_index_combos($realTable)
-{
-    $rows = DB::all('SHOW INDEX FROM `' . $realTable . '`');
-    $tmp = array();
-    foreach ($rows as $r) {
-        $tmp[$r['Key_name']][(int)$r['Seq_in_index']] = $r['Column_name'];
-    }
-    $out = array();
-    foreach ($tmp as $cols) {
-        ksort($cols);
-        $out[implode(',', $cols)] = true;
-    }
-    return $out;
-}
-
-/**
- * 返回缺失索引：array( array('table'=>, 'name'=>, 'cols'=>array()), ... )
- */
-function moyu_missing_indexes()
-{
-    $missing = array();
-    foreach (moyu_expected_indexes() as $tb => $list) {
-        $real = DB::raw($tb);
-        $combos = moyu_index_combos($real);
-        foreach ($list as $item) {
-            if (!isset($combos[implode(',', $item[1])])) {
-                $missing[] = array('table' => $real, 'name' => $item[0], 'cols' => $item[1]);
+    if (in_array($act, array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR'), true)) {
+        $onlyFrag = $act === 'OPTIMIZE' && post_val('only_fragmented') === '1';
+        $res = DbTool::maintain($act, $onlyFrag, $tables);
+        $msg = t('%s 完成：成功 %d 张，失败 %d 张，耗时 %d ms', array($act, $res['ok'], $res['fail'], $res['ms']));
+        $failDetail = array();
+        foreach ($res['results'] as $r) {
+            if (!$r['ok']) {
+                $failDetail[] = $r['table'] . '：' . $r['msg'];
             }
         }
+        audit('数据库维护', $act . ' 成功 ' . $res['ok'] . ' 张、失败 ' . $res['fail'] . ' 张', 'database');
+        flash($res['fail'] ? 'error' : 'success', $msg . ($failDetail ? '；' . implode('；', array_slice($failDetail, 0, 5)) : ''));
+        redirect(admin_url('p=optimize'));
     }
-    return $missing;
-}
 
-/* 统计缺失索引与可清理数据量（按字段组合判断，不依赖索引名） */
-$missingIdx = array();
-foreach (moyu_missing_indexes() as $idx) {
-    $missingIdx[] = str_replace(DB::$prefix, '', $idx['table']) . '(' . implode(',', $idx['cols']) . ')';
-}
-$oldAttempts = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('login_attempts') . ' WHERE created_at < ?', array(date('Y-m-d H:i:s', time() - 30 * 86400)));
-$orphans = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WHERE post_id=0');
+    if ($act === 'FIXINDEX') {
+        $res = DbTool::addIndexes($missing);
+        audit('补齐数据库索引', '新增 ' . $res['ok'] . ' 个' . ($res['errors'] ? '；失败：' . implode('、', $res['errors']) : ''), 'database');
+        flash($res['errors'] ? 'error' : 'success', t('已新增 %d 个索引', array($res['ok'])) . ($res['errors'] ? '；失败：' . implode('、', $res['errors']) : ''));
+        redirect(admin_url('p=optimize'));
+    }
 
-$noPk = array();
-foreach ($tables as $t) {
-    $idx = DB::all('SHOW INDEX FROM `' . str_replace('`','',$t['Name']) . '`');
-    $has = false;
-    foreach ($idx as $i) {
-        if ($i['Key_name'] === 'PRIMARY') {
-            $has = true;
-            break;
+    if ($act === 'CLEANUP') {
+        $keys = isset($_POST['clean']) && is_array($_POST['clean']) ? array_map('strval', $_POST['clean']) : array();
+        if (!$keys) {
+            flash('error', t('请至少勾选一项要清理的内容'));
+            redirect(admin_url('p=optimize'));
         }
-    }
-    if (!$has) {
-        $noPk[] = $t['Name'];
-    }
-}
-$fragmented = array();
-foreach ($tables as $t) {
-    if ($t['overhead'] > 1024 * 1024) {
-        $fragmented[] = $t['Name'];
+        $done = DbTool::clean($cleanDays, $keys);
+        $labels = DbTool::cleanOptions();
+        $parts = array();
+        $total = 0;
+        foreach ($done as $k => $n) {
+            $parts[] = (isset($labels[$k]) ? $labels[$k] : $k) . ' ' . (int)$n;
+            $total += (int)$n;
+        }
+        audit('清理冗余数据', '保留近 ' . $cleanDays . ' 天；' . implode('，', $parts), 'database');
+        flash('success', t('清理完成，共处理 %d 项：', array($total)) . implode('，', $parts));
+        redirect(admin_url('p=optimize'));
     }
 }
 ?>
+<div class="notice" style="margin-bottom:14px">
+  <?php echo t('这里的操作都安全：OPTIMIZE 只重建表回收碎片、不删数据；清理只删过期与无主数据。执行前仍建议先备份数据库。'); ?>
+</div>
+
 <div class="grid-cards">
-  <div class="stat"><div class="bar"></div><div class="label"><?php echo t('数据表数量'); ?></div><div class="num"><?php echo count($tables); ?></div><div class="hint"><?php echo t('前缀'); ?> <?php echo e(DB::$prefix); ?></div></div>
-  <div class="stat green"><div class="bar"></div><div class="label"><?php echo t('数据 + 索引大小'); ?></div><div class="num"><?php echo Uploader::humanSize($totalSize); ?></div><div class="hint"><?php echo t('约 %s 行', array(number_format($totalRows))); ?></div></div>
-  <div class="stat orange"><div class="bar"></div><div class="label"><?php echo t('碎片空间'); ?></div><div class="num"><?php echo Uploader::humanSize($totalOverhead); ?></div><div class="hint"><?php echo $totalOverhead > 1048576 ? t('建议执行 OPTIMIZE') : t('空间健康'); ?></div></div>
-  <div class="stat purple"><div class="bar"></div><div class="label"><?php echo t('无主键表'); ?></div><div class="num"><?php echo count($noPk); ?></div><div class="hint"><?php echo t('无主键会影响主从同步性能'); ?></div></div>
+  <div class="stat"><div class="bar"></div><div class="label"><?php echo t('数据表数量'); ?></div><div class="num"><?php echo (int)$sum['count']; ?></div><div class="hint"><?php echo t('前缀'); ?> <?php echo e(DB::$prefix); ?></div></div>
+  <div class="stat green"><div class="bar"></div><div class="label"><?php echo t('数据 + 索引大小'); ?></div><div class="num"><?php echo Uploader::humanSize($sum['size']); ?></div><div class="hint"><?php echo t('约 %s 行', array(number_format($sum['rows']))); ?></div></div>
+  <div class="stat orange"><div class="bar"></div><div class="label"><?php echo t('碎片空间'); ?></div><div class="num"><?php echo Uploader::humanSize($sum['overhead']); ?></div><div class="hint"><?php echo $sum['overhead'] > 1048576 ? t('建议执行 OPTIMIZE') : t('空间健康'); ?></div></div>
+  <div class="stat purple"><div class="bar"></div><div class="label"><?php echo t('可清理项'); ?></div><div class="num"><?php echo (int)$cleanTotal; ?></div><div class="hint"><?php echo t('过期 / 无主数据'); ?></div></div>
 </div>
 
 <div class="card">
-  <div class="card-head"><h2><?php echo t('一键优化'); ?></h2><span class="hint"><?php echo t('OPTIMIZE 会重建表并回收碎片，期间该表只读，建议低峰执行'); ?></span></div>
+  <div class="card-head"><h2><?php echo t('一键优化'); ?></h2><span class="hint"><?php echo t('逐表执行，单表失败不影响其他表'); ?></span></div>
   <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     <?php echo Security::csrfField(); ?>
-    <button class="btn primary" name="act" value="OPTIMIZE" type="submit" data-confirm="<?php echo t('将对所有数据表执行 OPTIMIZE，大表可能需要数十秒，确定继续？'); ?>">⚡ <?php echo t('一键优化所有表'); ?></button>
+    <label class="check" style="margin:0"><input type="checkbox" name="only_fragmented" value="1" checked><span><?php echo t('只优化有碎片的表（更快）'); ?></span></label>
+    <button class="btn primary" name="act" value="OPTIMIZE" type="submit" data-confirm="<?php echo t('将执行 OPTIMIZE 重建表并回收碎片，期间该表只读，建议低峰执行。继续？'); ?>">⚡ <?php echo t('开始优化'); ?></button>
     <button class="btn" name="act" value="ANALYZE" type="submit"><?php echo t('更新统计信息'); ?></button>
     <button class="btn" name="act" value="CHECK" type="submit"><?php echo t('检查表'); ?></button>
-    <button class="btn" name="act" value="REPAIR" type="submit" data-confirm="<?php echo t('REPAIR 仅对 MyISAM 有效，InnoDB 会提示不支持，继续？'); ?>"><?php echo t('修复表'); ?></button>
+    <button class="btn" name="act" value="REPAIR" type="submit" data-confirm="<?php echo t('REPAIR 只对 MyISAM 表有效，InnoDB 会被自动跳过。继续？'); ?>"><?php echo t('修复表'); ?></button>
   </form>
-  <div class="hint" style="margin-top:12px">
-    <?php if ($fragmented): ?>
-      <?php echo t('检测到碎片超过 1MB 的表：'); ?><?php echo e(implode(', ', $fragmented)); ?>
+  <div class="hint" style="margin-top:12px;line-height:1.9">
+    <?php if ($sum['fragmented']): ?>
+      <?php echo t('碎片超过 1MB 的表：'); ?><?php echo e(implode('、', $sum['fragmented'])); ?><br>
     <?php else: ?>
-      <?php echo t('当前没有明显碎片，无需频繁优化。'); ?>
+      <?php echo t('当前没有明显碎片，无需频繁优化；每月一次足够。'); ?><br>
     <?php endif; ?>
-    <?php if ($noPk): ?><br><?php echo t('缺少主键：'); ?><?php echo e(implode(', ', $noPk)); ?><?php endif; ?>
+    <?php echo t('OPTIMIZE 按表逐个执行并记录耗时，几十万行的大表可能各需数秒到数十秒。'); ?>
   </div>
 </div>
 
 <div class="two-col">
   <div class="card">
-    <div class="card-head"><h2><?php echo t('索引体检'); ?></h2><span class="pill <?php echo $missingIdx ? 'orange' : 'green'; ?>"><?php echo $missingIdx ? count($missingIdx) . ' 个缺失' : '完整'; ?></span></div>
-    <p class="hint" style="margin-top:0"><?php echo t('缺索引会让列表页、后台筛选、审计查询变慢（数据量大时尤其明显）。补齐只增不改，安全可重复执行。'); ?></p>
-    <?php if ($missingIdx): ?>
-      <div class="hint" style="margin:8px 0;line-height:1.9"><?php echo e(implode('、', $missingIdx)); ?></div>
+    <div class="card-head"><h2><?php echo t('索引体检'); ?></h2><span class="pill <?php echo $missing ? 'orange' : 'green'; ?>"><?php echo $missing ? count($missing) . ' 个缺失' : '完整'; ?></span></div>
+    <p class="hint" style="margin-top:0"><?php echo t('按「字段组合」判断而不是按索引名，改过名的索引不会重复创建；补齐只增不改，可重复执行。'); ?></p>
+    <?php if ($missing): ?>
+      <div class="hint" style="margin:8px 0;line-height:1.9">
+        <?php foreach ($missing as $m): ?>
+          <div>· <?php echo e($m['short']); ?>（<?php echo e(implode(', ', $m['cols'])); ?>）</div>
+        <?php endforeach; ?>
+      </div>
       <form method="post">
         <?php echo Security::csrfField(); ?>
         <button class="btn primary" name="act" value="FIXINDEX" type="submit"><?php echo t('一键补齐索引'); ?></button>
@@ -225,61 +119,83 @@ foreach ($tables as $t) {
     <?php else: ?>
       <div class="hint" style="color:#0e7d55"><?php echo t('所有关键索引都在，无需处理。'); ?></div>
     <?php endif; ?>
+
+    <?php if ($redundant): ?>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)">
+        <div class="hint" style="margin:0 0 6px"><strong><?php echo t('冗余索引（可手工删除）'); ?></strong></div>
+        <div class="hint" style="line-height:1.9">
+          <?php foreach (array_slice($redundant, 0, 8) as $r): ?>
+            <div>· <?php echo e($r['table']); ?>：<?php echo e($r['name']); ?>（<?php echo e($r['cols']); ?>）已被 <?php echo e($r['covered_by']); ?> 覆盖</div>
+          <?php endforeach; ?>
+        </div>
+        <div class="hint" style="margin-top:6px"><?php echo t('删除示例：ALTER TABLE 表名 DROP INDEX 索引名；冗余索引只浪费写入性能，不影响数据。'); ?></div>
+      </div>
+    <?php endif; ?>
   </div>
 
   <div class="card">
-    <div class="card-head"><h2><?php echo t('冗余数据清理'); ?></h2><span class="pill"><?php echo $oldAttempts + $orphans; ?> <?php echo t('项'); ?></span></div>
-    <p class="hint" style="margin-top:0"><?php echo t('清理两类「只增不减」的垃圾：30 天前的登录失败记录（%d 条）、未关联任何文章的孤儿附件（%d 个，会同时删除物理文件）。', array($oldAttempts, $orphans)); ?></p>
-    <form method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <div class="card-head"><h2><?php echo t('数据清理'); ?></h2><span class="pill"><?php echo (int)$cleanTotal; ?> <?php echo t('项'); ?></span></div>
+    <p class="hint" style="margin-top:0"><?php echo t('只删「过期 / 无主」数据，不动正常文章、评论与附件。附件会同时删除本地文件与对象存储副本。'); ?></p>
+    <form method="post">
       <?php echo Security::csrfField(); ?>
-      <label class="hint" style="margin:0"><?php echo t('保留近'); ?></label>
-      <input type="number" name="days" value="30" min="1" max="365" style="width:78px">
-      <label class="hint" style="margin:0"><?php echo t('天的数据'); ?></label>
-      <button class="btn" name="act" value="CLEANUP" type="submit" data-confirm="<?php echo t('将删除孤儿附件的物理文件，且不可恢复，确定继续？'); ?>"><?php echo t('执行清理'); ?></button>
+      <div class="form-row" style="grid-template-columns:1fr 1fr;gap:4px 14px;margin-bottom:8px">
+        <?php foreach (DbTool::cleanOptions() as $k => $label): $n = isset($cleanCounts[$k]) ? (int)$cleanCounts[$k] : 0; ?>
+          <label class="check"><input type="checkbox" name="clean[]" value="<?php echo e($k); ?>" <?php echo $n > 0 ? 'checked' : ''; ?>><span><?php echo e($label); ?> <em style="color:#93a0b1"><?php echo (int)$n; ?></em></span></label>
+        <?php endforeach; ?>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label class="hint" style="margin:0"><?php echo t('保留近'); ?></label>
+        <input type="number" name="days" value="<?php echo (int)$cleanDays; ?>" min="1" max="3650" style="width:82px">
+        <label class="hint" style="margin:0"><?php echo t('天的记录'); ?></label>
+        <button class="btn" name="act" value="CLEANUP" type="submit" data-confirm="<?php echo t('将删除勾选的数据，其中孤儿附件会同时删除文件且不可恢复。确定继续？'); ?>"><?php echo t('执行清理'); ?></button>
+      </div>
     </form>
-    <div class="hint" style="margin-top:8px"><?php echo t('提示：文章被删除后附件是否保留由「⑧ 安全与上传」中的开关决定，开启保留时这些附件会以孤儿形式存在。'); ?></div>
+    <div class="hint" style="margin-top:8px"><?php echo t('验证码按「已过期」判断，与保留天数无关；审计日志与推送日志按上面的天数处理。'); ?></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2><?php echo t('数据表状态'); ?></h2><span class="hint"><?php echo t('按占用空间从大到小'); ?></span></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th><?php echo t('表名'); ?></th><th><?php echo t('引擎'); ?></th><th><?php echo t('行数'); ?></th><th><?php echo t('数据'); ?></th><th><?php echo t('索引'); ?></th><th><?php echo t('碎片'); ?></th><th><?php echo t('主键'); ?></th><th><?php echo t('排序规则'); ?></th></tr></thead>
+      <tbody>
+      <?php foreach ($tables as $t): ?>
+        <tr>
+          <td><strong><?php echo e($t['short']); ?></strong><div class="muted"><?php echo e($t['name']); ?></div></td>
+          <td><?php echo e($t['engine'] !== '' ? $t['engine'] : '—'); ?></td>
+          <td><?php echo number_format((int)$t['rows']); ?></td>
+          <td><?php echo Uploader::humanSize($t['data']); ?></td>
+          <td><?php echo Uploader::humanSize($t['index']); ?></td>
+          <td><?php echo $t['overhead'] > 0 ? '<span class="pill orange">' . Uploader::humanSize($t['overhead']) . '</span>' : '—'; ?></td>
+          <td><?php echo in_array($t['short'], $sum['no_pk'], true) ? '<span class="pill orange">' . t('缺失') . '</span>' : '✓'; ?></td>
+          <td class="muted"><?php echo e($t['collation'] !== '' ? $t['collation'] : '—'); ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
   </div>
 </div>
 
 <div class="two-col">
   <div class="card">
-    <div class="card-head"><h2><?php echo t('数据表状态'); ?></h2></div>
-    <div class="table-wrap">
-      <table class="data">
-        <thead><tr><th><?php echo t('表名'); ?></th><th><?php echo t('引擎'); ?></th><th><?php echo t('行数'); ?></th><th><?php echo t('数据'); ?></th><th><?php echo t('索引'); ?></th><th><?php echo t('碎片'); ?></th><th><?php echo t('排序规则'); ?></th></tr></thead>
-        <tbody>
-        <?php foreach ($tables as $t): ?>
-          <tr>
-            <td><strong><?php echo e(str_replace(DB::$prefix, '', $t['Name'])); ?></strong><div class="muted"><?php echo e($t['Name']); ?></div></td>
-            <td><?php echo e($t['Engine']); ?></td>
-            <td><?php echo number_format((int)$t['Rows']); ?></td>
-            <td><?php echo Uploader::humanSize((int)$t['Data_length']); ?></td>
-            <td><?php echo Uploader::humanSize((int)$t['Index_length']); ?></td>
-            <td><?php echo $t['overhead'] > 0 ? '<span class="pill orange">' . Uploader::humanSize($t['overhead']) . '</span>' : '—'; ?></td>
-            <td class="muted"><?php echo e($t['Collation']); ?></td>
-          </tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
+    <div class="card-head"><h2><?php echo t('服务器状态'); ?></h2></div>
+    <div class="hint" style="line-height:2">
+      <div><?php echo t('MySQL 版本'); ?>：<strong><?php echo e($server['version']); ?></strong></div>
+      <div><?php echo t('字符集'); ?>：<strong><?php echo e($server['charset']); ?></strong></div>
+      <div><?php echo t('当前连接数'); ?>：<strong><?php echo e($server['connections']); ?></strong>（max <?php echo e($server['max_connections']); ?>）</div>
+      <div><?php echo t('已运行'); ?>：<strong><?php echo e($server['uptime']); ?></strong></div>
+      <div><?php echo t('慢查询日志'); ?>：<strong><?php echo e($server['slow_query']); ?></strong>（long_query_time <?php echo e($server['long_query_time']); ?>）</div>
+      <div>innodb_buffer_pool_size：<strong><?php echo e($server['buffer_pool']); ?></strong>，使用率 <?php echo e($server['buffer_used']); ?></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-head"><h2><?php echo t('性能与安全建议'); ?></h2></div>
+    <div class="card-head"><h2><?php echo t('优化建议'); ?></h2></div>
     <div class="hint" style="line-height:2">
-      <div>· <?php echo t('InnoDB 建议 innodb_buffer_pool_size 设为物理内存的 50%-70%。'); ?></div>
-      <div>· <?php echo t('开启 slow_query_log，long_query_time=1，定期分析慢查询。'); ?></div>
-      <div>· <?php echo t('文章表已建立 type+status、category_id、published_at 组合索引，避免在 WHERE 中对字段做函数运算。'); ?></div>
-      <div>· <?php echo t('评论表按 post_id+status 建索引，审核列表按 created_at 建索引。'); ?></div>
-      <div>· <?php echo t('审计日志增长较快，建议每季度清理 90 天前数据（见「安全审计」页）。'); ?></div>
-      <div>· <?php echo t('定期备份：mysqldump --single-transaction --routines --triggers。'); ?></div>
-    </div>
-    <div style="margin-top:14px;padding:12px;background:#f8fafc;border-radius:10px;font-size:12.5px">
-      <div><?php echo t('MySQL 版本'); ?>：<strong><?php echo e(DB::val('SELECT VERSION()')); ?></strong></div>
-      <div><?php echo t('字符集'); ?>：<strong><?php echo e(DB::val('SELECT @@character_set_database')); ?></strong></div>
-      <div><?php echo t('当前连接数'); ?>：<strong><?php echo e(DB::val('SELECT COUNT(*) FROM information_schema.PROCESSLIST')); ?></strong></div>
-      <?php $uptime = DB::one("SHOW GLOBAL STATUS LIKE 'Uptime'"); ?>
-      <div><?php echo t('已运行'); ?>：<strong><?php echo $uptime ? e(round((int)$uptime['Value'] / 3600, 1)) . ' ' . t('小时') : '—'; ?></strong></div>
+      <?php foreach (DbTool::suggestions($sum, $server, $missing, $redundant) as $tip): ?>
+        <div>· <?php echo e($tip); ?></div>
+      <?php endforeach; ?>
     </div>
   </div>
 </div>

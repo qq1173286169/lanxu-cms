@@ -833,3 +833,217 @@
   }
   renderDetail();
 })();
+
+/* ============================================================
+   PWA：注册 / 新版本刷新 / 下拉刷新 / 在线离线提示
+   ============================================================ */
+(function () {
+  if (document.body.getAttribute('data-pwa') === '0') return;
+  var manifest = document.querySelector('link[rel="manifest"]');
+  if (!manifest) return;
+  var tipOn = document.body.getAttribute('data-pwa-tip') !== '0';
+  var swUrl = manifest.getAttribute('href').replace(/manifest\.webmanifest.*$/, 'sw.js');
+  var canSw = 'serviceWorker' in navigator;
+
+  function bar(text, btnText, onClick, keep) {
+    var el = document.getElementById('pwaUpdateBar');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pwaUpdateBar';
+      el.className = 'pwa-update';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<span>' + text + '</span>';
+    if (btnText) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = btnText;
+      b.addEventListener('click', onClick);
+      el.appendChild(b);
+    }
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'close';
+    close.setAttribute('aria-label', '关闭');
+    close.textContent = '×';
+    close.addEventListener('click', function () { el.remove(); });
+    el.appendChild(close);
+    el.hidden = false;
+    if (!keep) { setTimeout(function () { if (el.parentNode) el.remove(); }, 8000); }
+  }
+
+  if (canSw) {
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (reloading) return;
+      // 新版本接管后自动刷新一次，保证看到的是最新页面
+      if (sessionStorage.getItem('moyu_sw_reloaded') === '1') {
+        sessionStorage.removeItem('moyu_sw_reloaded');
+        return;
+      }
+      reloading = true;
+      sessionStorage.setItem('moyu_sw_reloaded', '1');
+      location.reload();
+    });
+
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register(swUrl, { scope: swUrl.replace(/sw\.js.*$/, '') }).then(function (reg) {
+        // 每次打开检查一次更新；页面重新可见时也检查
+        reg.update().catch(function () {});
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) reg.update().catch(function () {});
+        });
+        setInterval(function () { reg.update().catch(function () {}); }, 60 * 60 * 1000);
+
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              if (!tipOn) { nw.postMessage('SKIP_WAITING'); return; }
+              bar('发现新版本，刷新后生效', '立即刷新', function () {
+                sessionStorage.removeItem('moyu_sw_reloaded');
+                nw.postMessage('SKIP_WAITING');
+                setTimeout(function () { location.reload(); }, 600);
+              }, true);
+            }
+          });
+        });
+      }).catch(function () {});
+    });
+  }
+
+  // 在线 / 离线提示
+  function netBar(online) {
+    if (online) {
+      var old = document.getElementById('pwaNetBar');
+      if (old) old.remove();
+      return;
+    }
+    var el = document.createElement('div');
+    el.id = 'pwaNetBar';
+    el.className = 'pwa-net';
+    el.textContent = '当前没有网络，显示的是缓存内容';
+    document.body.appendChild(el);
+  }
+  window.addEventListener('offline', function () { netBar(false); });
+  window.addEventListener('online', function () { netBar(true); bar('网络已恢复', '刷新', function () { location.reload(); }); });
+  if (!navigator.onLine) netBar(false);
+
+  // 移动端下拉刷新（在页面顶部往下拉）
+  (function () {
+    if (!('ontouchstart' in window)) return;
+    if (document.body.getAttribute('data-pull-refresh') === '0') return;
+    var startY = 0, pulling = false, el = null;
+    function indicator(on, text) {
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'pwa-pull';
+        document.body.appendChild(el);
+      }
+      el.textContent = text || '下拉刷新';
+      el.classList.toggle('on', !!on);
+    }
+    document.addEventListener('touchstart', function (e) {
+      if (window.scrollY > 4 || e.touches.length !== 1) { pulling = false; return; }
+      startY = e.touches[0].clientY;
+      pulling = true;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!pulling) return;
+      var dy = e.touches[0].clientY - startY;
+      if (dy > 12) { indicator(true, dy > 70 ? '松开刷新' : '下拉刷新'); }
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!pulling) return;
+      pulling = false;
+      var dy = (e.changedTouches[0].clientY - startY);
+      if (dy > 70) {
+        indicator(true, '正在刷新…');
+        setTimeout(function () { location.reload(); }, 150);
+      } else {
+        if (el) el.classList.remove('on');
+      }
+    }, { passive: true });
+  })();
+})();
+
+/* ================= v1.2.1 弱网检测 + 省流模式（极速副本） ================= */
+(function () {
+  var cfg = window.__MOYU_LITE__;
+  if (!cfg) return;
+  var sw = document.getElementById('liteSwitch');
+
+  function setLite(on, thenReload) {
+    fetch(cfg.api + '?on=' + (on ? '1' : '0'), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) {
+          if (thenReload) location.reload();
+          return;
+        }
+        if (thenReload) location.reload();
+      })
+      .catch(function () { if (thenReload) location.reload(); });
+  }
+
+  if (sw) {
+    sw.addEventListener('click', function () {
+      setLite(!cfg.on, true);
+    });
+  }
+
+  // 用户已经手动选过就永不再打扰
+  var decided = localStorage.getItem('moyu_lite_decided') === '1';
+  if (!cfg.weaknet || decided) return;
+
+  function showBar(slowText) {
+    if (document.getElementById('weaknetBar')) return;
+    var bar = document.createElement('div');
+    bar.className = 'weaknet-bar';
+    bar.id = 'weaknetBar';
+    bar.innerHTML = '<span class="wn-txt">' + slowText + '</span>' +
+      '<button type="button" class="wn-yes">' + '开启省流模式' + '</button>' +
+      '<button type="button" class="wn-no">' + '完整模式' + '</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('.wn-yes').addEventListener('click', function () {
+      localStorage.setItem('moyu_lite_decided', '1');
+      setLite(true, true);
+    });
+    bar.querySelector('.wn-no').addEventListener('click', function () {
+      localStorage.setItem('moyu_lite_decided', '1');
+      bar.remove();
+    });
+  }
+
+  function inspect(slow) {
+    if (!slow) return;
+    if (cfg.on) return;
+    if (cfg.auto) {
+      setLite(true, true);
+      return;
+    }
+    showBar('当前网络较慢，已为你准备好<b>省流副本</b>：不加载封面大图，打开更快。');
+  }
+
+  // 1) 浏览器网络信息（Chrome/Android 支持最好，不支持就走第 2 步实测）
+  var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+  var slow = false;
+  if (c.saveData === true) slow = true;
+  if (c.effectiveType && /(^|-)2g$/.test(c.effectiveType)) slow = true;
+  if (typeof c.rtt === 'number' && c.rtt >= 500) slow = true;
+  if (typeof c.downlink === 'number' && c.downlink > 0 && c.downlink < 0.6) slow = true;
+
+  // 2) 真实首字节探测：拿一个几 KB 的图标测一次往返，超过 1.2 秒即认定为弱网
+  if (!slow && cfg.probe) {
+    var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    fetch(cfg.probe + '?probe=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function () {
+        var ms = ((window.performance && performance.now) ? performance.now() : Date.now()) - t0;
+        if (ms > 1200) inspect(true);
+      })
+      .catch(function () { /* 探测失败不打扰用户 */ });
+    return;
+  }
+  inspect(slow);
+})();

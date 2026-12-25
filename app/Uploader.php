@@ -6,9 +6,32 @@ class Uploader
 {
     public static function allowedExts()
     {
-        $raw = opt('upload_exts', 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,doc,docx,xls,xlsx,ppt,pptx,txt');
+        $raw = opt('upload_exts', 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,7z,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,ogg,doc,docx,xls,xlsx,ppt,pptx,txt,md');
         $list = array_filter(array_map('trim', explode(',', strtolower($raw))));
+        // 危险后缀即使后台误填也永远不放行
+        $list = array_values(array_diff($list, self::blockedExts()));
         return $list ? $list : array('jpg', 'png', 'gif', 'webp');
+    }
+
+    /** 永久黑名单：可执行程序、安装包、脚本一律不允许上传 */
+    public static function blockedExts()
+    {
+        return array(
+            'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phar', 'pht', 'inc',
+            'htaccess', 'htpasswd', 'cgi', 'pl', 'py', 'rb', 'sh', 'bash', 'zsh', 'bat', 'cmd', 'ps1', 'vbs', 'vbe',
+            'exe', 'com', 'scr', 'pif', 'msi', 'msp', 'dll', 'sys', 'drv', 'cpl', 'ocx',
+            'apk', 'aab', 'ipa', 'dex', 'jar', 'class', 'so', 'dylib',
+            'asp', 'aspx', 'ashx', 'asmx', 'jsp', 'jspx', 'war', 'do', 'action',
+            'deb', 'rpm', 'dmg', 'pkg', 'iso', 'img', 'vhd', 'vhdx',
+            'lnk', 'url', 'reg', 'inf', 'hta',
+        );
+    }
+
+    /** 判断是否危险后缀（含 a.php.jpg 这类双后缀） */
+    public static function isBlockedExt($ext)
+    {
+        $ext = strtolower(trim($ext));
+        return $ext === '' || in_array($ext, self::blockedExts(), true);
     }
 
     public static function save($file, $postId = 0, $userId = 0)
@@ -22,18 +45,26 @@ class Uploader
         }
         $name = isset($file['name']) ? $file['name'] : 'file';
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (self::isBlockedExt($ext)) {
+            return array('ok' => false, 'msg' => t('出于安全考虑，%s 这类可执行文件 / 安装包不允许上传', array($ext === '' ? t('无后缀文件') : '.' . $ext)));
+        }
+        if (preg_match('/\.(php\d?|phtml|phar|apk|exe|dll|jar|sh)$/i', $name)) {
+            return array('ok' => false, 'msg' => t('文件名里包含危险后缀，已被拦截'));
+        }
         if (!in_array($ext, self::allowedExts(), true)) {
             return array('ok' => false, 'msg' => t('不允许的文件类型：%s', array($ext)));
-        }
-        if ($ext === 'php' || $ext === 'phtml' || $ext === 'phar' || $ext === 'htaccess') {
-            return array('ok' => false, 'msg' => t('危险文件类型已被拦截'));
         }
         $finfo = function_exists('finfo_open') ? finfo_open(FILEINFO_MIME_TYPE) : null;
         $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : (isset($file['type']) ? $file['type'] : '');
         if ($finfo) {
             finfo_close($finfo);
         }
-        $deny = array('text/x-php', 'application/x-php', 'application/x-httpd-php', 'text/html', 'application/x-sh');
+        $deny = array(
+            'text/x-php', 'application/x-php', 'application/x-httpd-php', 'text/html', 'application/x-sh',
+            'application/vnd.android.package-archive', 'application/x-msdownload', 'application/x-dosexec',
+            'application/java-archive', 'application/x-sharedlib', 'application/x-executable',
+            'application/x-msi', 'application/x-apple-diskimage', 'application/x-rpm', 'application/vnd.debian.binary-package',
+        );
         if (in_array($mime, $deny, true)) {
             return array('ok' => false, 'msg' => t('文件内容类型不被允许'));
         }
@@ -54,8 +85,17 @@ class Uploader
         @chmod($target, 0644);
         $width = 0;
         $height = 0;
+        $origSize = (int)@filesize($target);
+        $backupRel = '';
         $isImage = in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp'), true);
         if ($isImage) {
+            // 保留原图副本：压缩后可能缩小或转 WebP，后台要能对比原图，也方便出问题时回滚
+            if (opt_bool('img_keep_original', true) && in_array($ext, array('jpg', 'jpeg', 'png', 'webp'), true) && $origSize > 0) {
+                $backupAbs = $absDir . '/' . pathinfo($filename, PATHINFO_FILENAME) . '.orig.' . $ext;
+                if (@copy($target, $backupAbs)) {
+                    $backupRel = $dir . '/' . pathinfo($backupAbs, PATHINFO_BASENAME);
+                }
+            }
             $info = @getimagesize($target);
             if (!$info) {
                 @unlink($target);
@@ -88,8 +128,16 @@ class Uploader
                 // 无损压缩：后台开关控制；处理过就记标记，同一张图绝不压第二次
                 if (opt_bool('img_optimize', true)) {
                     $res = Image::optimizeFile($target);
-                    if ($res !== null) {
+                    if ($res !== null && (int)$res['saved'] > 0) {
                         $optimized = 1;
+                    }
+                }
+                // 压完发现文件异常（不存在 / 0 字节 / 打不开）→ 用备份原图恢复，宁可不压也不能弄丢图
+                clearstatcache(true, $target);
+                if (!is_file($target) || filesize($target) < 16 || @getimagesize($target) === false) {
+                    if ($backupRel !== '' && is_file(ROOT . $backupRel)) {
+                        @copy(ROOT . $backupRel, $target);
+                        $optimized = 0;
                     }
                 }
             }
@@ -119,6 +167,13 @@ class Uploader
         );
         if (has_col('attachments', 'optimized')) {
             $data['optimized'] = isset($optimized) ? (int)$optimized : 0;
+        }
+        // 原始大小与备份路径（用于后台"压缩对比"）
+        if (has_col('attachments', 'orig_size')) {
+            $data['orig_size'] = (int)$origSize;
+        }
+        if (has_col('attachments', 'backup')) {
+            $data['backup'] = $backupRel;
         }
         if (has_col('attachments', 'driver')) {
             $data['driver'] = $remoteUsed ? Storage::driver() : 'local';
@@ -222,6 +277,10 @@ class Uploader
             if (is_file($abs)) {
                 @unlink($abs);
             }
+            // 原图备份也一起删，不占额外空间
+            if (!empty($row['backup']) && is_file(ROOT . $row['backup'])) {
+                @unlink(ROOT . $row['backup']);
+            }
             // 本地已删的远端副本也要清理，避免对象存储里越堆越多
             if (Storage::enabled()) {
                 Storage::delete(ltrim($row['path'], '/'));
@@ -248,6 +307,9 @@ class Uploader
             $abs = ROOT . $r['path'];
             if (is_file($abs)) {
                 @unlink($abs);
+            }
+            if (!empty($r['backup']) && is_file(ROOT . $r['backup'])) {
+                @unlink(ROOT . $r['backup']);
             }
         }
         DB::delete('attachments', 'post_id=?', array($postId));

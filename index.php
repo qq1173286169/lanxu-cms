@@ -23,7 +23,7 @@ if ($uri === '') {
 $page = max(1, (int)get_val('page', 1));
 
 /* ---------------- 页面缓存 ---------------- */
-$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment');
+$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !in_array($uri, $authPaths, true)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
@@ -127,43 +127,150 @@ if ($uri === '/manifest.webmanifest') {
 if ($uri === '/sw.js') {
     header('Content-Type: application/javascript; charset=utf-8');
     header('Service-Worker-Allowed: /');
-    $ver = opt('static_version', '1');
-    $offline = site_url('/offline.html');
+    header('Cache-Control: no-cache, no-store, must-revalidate');
+    $ver = opt('static_version', '1') . '-' . APP_VERSION;
+    $offline = opt('pwa_offline_page', '/offline.html');
+    $offline = preg_match('#^https?://#i', $offline) ? $offline : site_url($offline);
     $basePath = rtrim((string)parse_url(site_url('/'), PHP_URL_PATH), '/');
-    echo "const CACHE='moyu-v{$ver}';\n";
-    echo "const OFFLINE='" . $offline . "';\n";
-    echo "const BASE='" . $basePath . "';\n";
-    echo "const PRECACHE=['" . site_url('/') . "','" . asset('/assets/css/app.css') . "','" . asset('/assets/js/app.js') . "','" . $offline . "'];\n";
+    echo "const CACHE = 'moyu-cache-" . $ver . "';\n";
+    echo "const IMG_CACHE = 'moyu-img-" . $ver . "';\n";
+    echo "const OFFLINE = '" . $offline . "';\n";
+    echo "const BASE = '" . $basePath . "';\n";
+    echo "const MAX_IMG = 200;\n";
+    echo "const PRECACHE = [\n"
+        . "  '" . site_url('/') . "',\n"
+        . "  '" . asset('/assets/css/app.css') . "',\n"
+        . "  '" . asset('/assets/js/app.js') . "',\n"
+        . "  '" . asset('/assets/img/avatar-default.png') . "',\n"
+        . "  '" . $offline . "'\n"
+        . "];\n";
     echo <<<'JS'
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PRECACHE).catch(()=>{})))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
-self.addEventListener('fetch',e=>{
-  const req=e.request; if(req.method!=='GET') return;
-  const url=new URL(req.url);
-  if(url.origin!==location.origin) return;
-  if(url.pathname.indexOf(BASE+'/admin')===0||url.pathname.indexOf(BASE+'/install')===0||url.pathname.indexOf(BASE+'/oauth')===0) return;
-  if(req.mode==='navigate'){
-    e.respondWith(fetch(req).then(r=>{const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp));return r;}).catch(()=>caches.match(req).then(r=>r||caches.match(OFFLINE))));
+/* MoYu CMS Service Worker
+   - 导航请求：先走网络，5 秒超时才用缓存，再不行给离线页（保证刷新总能出东西）
+   - 静态资源：stale-while-revalidate（先用缓存秒开，后台更新）
+   - 图片：cache-first，最多留 MAX_IMG 张
+   - 视频/音频与大文件：直接走网络（支持拖动进度、Range 请求）
+   - 后台 / 安装 / API / OAuth：完全不拦截 */
+self.addEventListener('install', function (e) {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return Promise.all(PRECACHE.map(function (u) {
+      return c.add(new Request(u, { cache: 'reload' })).catch(function () {});
+    }));
+  }));
+});
+
+self.addEventListener('activate', function (e) {
+  e.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) {
+        if (k !== CACHE && k !== IMG_CACHE) { return caches.delete(k); }
+      }));
+    }).then(function () { return self.clients.claim(); })
+  );
+});
+
+self.addEventListener('message', function (e) {
+  if (e.data === 'SKIP_WAITING') { self.skipWaiting(); }
+  if (e.data === 'CLEAR_CACHE') {
+    caches.keys().then(function (keys) {
+      keys.forEach(function (k) { caches.delete(k); });
+    }).then(function () {
+      if (e.source) { e.source.postMessage('CACHE_CLEARED'); }
+    });
+  }
+});
+
+function isAdmin(url) {
+  return url.pathname.indexOf(BASE + '/admin') === 0
+    || url.pathname === BASE + '/sw.js'
+    || url.pathname === BASE + '/manifest.webmanifest'
+    || url.pathname.indexOf(BASE + '/install') === 0
+    || url.pathname.indexOf(BASE + '/api/') === 0
+    || url.pathname.indexOf(BASE + '/oauth') === 0
+    || url.pathname.indexOf(BASE + '/login') === 0
+    || url.pathname.indexOf(BASE + '/register') === 0;
+}
+
+function isMedia(url) {
+  return /\.(mp4|webm|ogv|mov|m4v|mp3|m4a|wav|ogg|zip|rar|7z|pdf|docx?|xlsx?|pptx?)$/i.test(url.pathname);
+}
+
+function trimCache(name, max) {
+  caches.open(name).then(function (c) {
+    c.keys().then(function (keys) {
+      if (keys.length <= max) { return; }
+      keys.slice(0, keys.length - max).forEach(function (k) { c.delete(k); });
+    });
+  });
+}
+
+function timeout(ms) {
+  return new Promise(function (_, reject) {
+    setTimeout(reject, ms);
+  });
+}
+
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') { return; }
+  var url = new URL(req.url);
+  if (url.origin !== self.location.origin || isAdmin(url) || isMedia(url)) { return; }
+  // 视频/音频拖动进度会产生 Range 请求，必须交给浏览器
+  if (req.headers.get('range')) { return; }
+
+  // 页面：网络优先 + 超时兜底缓存 + 离线页
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      Promise.race([fetch(req), timeout(5000)]).then(function (res) {
+        if (res && res.ok && res.type === 'basic' && res.status !== 206) {
+          var cp = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, cp); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req, { ignoreSearch: true })
+          .then(function (hit) { return hit || caches.match(OFFLINE) || caches.match(BASE + '/'); })
+          .then(function (hit) {
+            if (hit) { return hit; }
+            return new Response('<h1>当前离线</h1><p>网络恢复后刷新即可。</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+          });
+      })
+    );
     return;
   }
-  if(/\.(css|js|png|jpg|jpeg|webp|svg|woff2?|gif|ico)$/.test(url.pathname)){
-    e.respondWith(caches.match(req).then(r=>{
-      const net=fetch(req).then(res=>{
-        const cp=res.clone();
-        caches.open(CACHE).then(c=>c.put(req,cp).then(()=>trim(c)));
+
+  // 图片：缓存优先
+  if (/\.(png|jpg|jpeg|webp|gif|svg|ico|avif)$/i.test(url.pathname)) {
+    e.respondWith(caches.match(req).then(function (hit) {
+      if (hit) { return hit; }
+      return fetch(req).then(function (res) {
+        if (res.ok) {
+          var cp = res.clone();
+          caches.open(IMG_CACHE).then(function (c) {
+            c.put(req, cp).then(function () { trimCache(IMG_CACHE, MAX_IMG); });
+          });
+        }
         return res;
-      }).catch(()=>r);
-      return r||net;
+      }).catch(function () { return hit; });
+    }));
+    return;
+  }
+
+  // CSS/JS/字体：先用缓存，再后台更新
+  if (/\.(css|js|woff2?|ttf|otf)$/i.test(url.pathname)) {
+    e.respondWith(caches.match(req).then(function (hit) {
+      var net = fetch(req).then(function (res) {
+        if (res.ok) {
+          var cp = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, cp); });
+        }
+        return res;
+      }).catch(function () { return hit; });
+      return hit || net;
     }));
   }
 });
-function trim(c){
-  c.keys().then(ks=>{
-    const keep=140;
-    if(ks.length<=keep) return;
-    ks.slice(0,ks.length-keep).forEach(k=>c.delete(k));
-  });
-}
 JS;
     exit;
 }
@@ -384,32 +491,343 @@ if ($uri === '/logout') {
     theme_view('logout', array('error' => $error));
     exit;
 }
+/* ---------------- 省流模式开关（极速副本） ---------------- */
+if ($uri === '/api/lite') {
+    if (!opt_bool('lite_enable', true)) {
+        json_out(array('ok' => false, 'msg' => t('本站未开启省流模式')));
+    }
+    $on = get_val('on') === '1';
+    setcookie('moyu_lite', $on ? '1' : '0', time() + 86400 * 30, '/', '', !empty($_SERVER['HTTPS']), false);
+    $_COOKIE['moyu_lite'] = $on ? '1' : '0';
+    json_out(array('ok' => true, 'lite' => $on, 'msg' => $on ? t('已开启省流模式') : t('已恢复完整模式')));
+}
+
+/* ---------------- 在线客服（访客端接口） ---------------- */
+if ($uri === '/api/chat') {
+    if (!opt_bool('chat_enable', true)) {
+        json_out(array('ok' => false, 'msg' => t('本站暂未开启在线客服')));
+    }
+    $act = is_post() ? post_val('act', 'send') : get_val('act', 'poll');
+    if (!in_array($act, array('poll', 'send', 'mail', 'open'), true)) {
+        json_out(array('ok' => false, 'msg' => t('未知操作')));
+    }
+    if ($act !== 'poll' && !Security::csrfCheck()) {
+        json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 419);
+    }
+    if (Security::throttle('chat', 40, 60) === false) {
+        json_out(array('ok' => false, 'msg' => t('发送太频繁了，请稍后再试')));
+    }
+    if (!Chat::ensure()) {
+        json_out(array('ok' => false, 'msg' => t('客服功能暂时不可用，请稍后再试')));
+    }
+
+    $online = Chat::adminOnline();
+
+    if ($act === 'open' || $act === 'poll') {
+        $conv = Chat::conv($act === 'open');
+        if (!$conv) {
+            json_out(array('ok' => true, 'online' => $online, 'messages' => array(), 'id' => 0));
+        }
+        $since = (int)get_val('since', 0);
+        $msgs = Chat::messages((int)$conv['id'], $since);
+        Chat::markRead((int)$conv['id'], 'user');
+        json_out(array('ok' => true, 'online' => $online, 'id' => (int)$conv['id'], 'messages' => $msgs));
+    }
+
+    if ($act === 'send') {
+        $content = trim((string)post_val('content'));
+        if (mb_strlen($content) < 1) {
+            json_out(array('ok' => false, 'msg' => t('说点什么吧')));
+        }
+        if (!mb_check_encoding($content, 'UTF-8')) {
+            json_out(array('ok' => false, 'msg' => t('内容编码异常，请重新输入')));
+        }
+        if (!Auth::check() && trim((string)opt('chat_captcha', '')) === '') {
+            // 访客无需验证码，但有频率限制与长度限制，避免被刷
+        }
+        $conv = Chat::conv(true);
+        if (!$conv) {
+            json_out(array('ok' => false, 'msg' => t('会话创建失败，请刷新页面重试')));
+        }
+        $name = mb_substr(trim((string)post_val('name')), 0, 60);
+        $contact = mb_substr(trim((string)post_val('contact')), 0, 120);
+        if ($name !== '' || $contact !== '') {
+            $upd = array();
+            if ($name !== '') {
+                $upd['name'] = $name;
+            }
+            if ($contact !== '') {
+                $upd['contact'] = $contact;
+            }
+            DB::update('chat_conversations', $upd, 'id=:w_id', array('w_id' => $conv['id']));
+        }
+        Chat::addMessage((int)$conv['id'], 'user', $content);
+        $uid = (int)$conv['user_id'];
+        if ($uid > 0) {
+            audit('客服留言', mb_substr($content, 0, 80), 'chat#' . $conv['id']);
+        }
+        json_out(array('ok' => true, 'online' => $online, 'msg' => $online ? t('已发送，站长马上回复') : t('已留言，站长上线后会看到')));
+    }
+
+    // 离线留言：写库 + 发邮件给站长
+    $name = mb_substr(trim((string)post_val('name')), 0, 60);
+    $contact = mb_substr(trim((string)post_val('contact')), 0, 120);
+    $content = trim((string)post_val('content'));
+    if ($content === '') {
+        json_out(array('ok' => false, 'msg' => t('请填写留言内容')));
+    }
+    $conv = Chat::conv(true);
+    if ($conv) {
+        Chat::addMessage((int)$conv['id'], 'user', $content);
+    }
+    $mailOk = false;
+    if (opt_bool('chat_offline_email', true)) {
+        $m = Chat::mailToAdmin($name, $contact, $content);
+        $mailOk = !empty($m[0]);
+    }
+    audit('客服离线留言', mb_substr($content, 0, 80), 'chat');
+    json_out(array('ok' => true, 'mail' => $mailOk, 'msg' => $mailOk ? t('留言已发送到站长邮箱，我们会尽快回复') : t('留言已记录，站长上线后会看到')));
+}
+
+/* ---------------- 前台上传接口（编辑器 / 头像共用） ---------------- */
+if ($uri === '/api/upload' && is_post()) {
+    if (!Auth::check()) {
+        json_out(array('ok' => false, 'msg' => t('请先登录')), 401);
+    }
+    $token = isset($_POST['_token']) ? (string)$_POST['_token'] : (isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? (string)$_SERVER['HTTP_X_CSRF_TOKEN'] : '');
+    if ($token === '' || !hash_equals(Security::csrfToken(), $token)) {
+        json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 419);
+    }
+    if (!opt_bool('user_upload_enable', true) && !Auth::isAdmin()) {
+        json_out(array('ok' => false, 'msg' => t('本站暂未开放用户上传')));
+    }
+    $pid = (int)post_val('post_id');
+    if ($pid > 0) {
+        $owner = DB::val('SELECT user_id FROM ' . DB::table('posts') . ' WHERE id=?', array($pid));
+        if ((int)$owner !== (int)Auth::user()['id'] && !Auth::isAdmin()) {
+            json_out(array('ok' => false, 'msg' => t('无权向该文章上传附件')));
+        }
+    }
+    try {
+        $res = Uploader::save(isset($_FILES['file']) ? $_FILES['file'] : array(), $pid, (int)Auth::user()['id']);
+    } catch (Exception $e) {
+        $res = array('ok' => false, 'msg' => t('上传失败：%s', array($e->getMessage())));
+    } catch (Error $e) {
+        $res = array('ok' => false, 'msg' => t('上传失败：%s', array($e->getMessage())));
+    }
+    json_out($res);
+}
+
+/* ---------------- 前台投稿（个人中心写文章） ---------------- */
+if ($uri === '/write') {
+    Auth::requireLogin();
+    $u = Auth::user();
+    if (!opt_bool('user_write_enable', true) && !Auth::isAdmin()) {
+        flash('error', t('本站暂未开放用户投稿，如需开通请联系站长'));
+        redirect('/profile');
+    }
+    $id = (int)get_val('id');
+    $post = $id ? DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE id=?', array($id)) : null;
+    if ($id && (!$post || ((int)$post['user_id'] !== (int)$u['id'] && !Auth::isAdmin()) || $post['type'] !== 'post')) {
+        flash('error', t('无权编辑这篇文章'));
+        redirect('/profile?tab=posts');
+    }
+    if (is_post()) {
+        if (!Security::csrfCheck()) {
+            flash('error', t('页面已过期，请刷新后重试'));
+            redirect('/write' . ($id ? '?id=' . $id : ''));
+        }
+        $title = mb_substr(trim(post_val('title')), 0, 200);
+        $content = Security::cleanHtml(isset($_POST['content']) ? (string)$_POST['content'] : '');
+        $status = post_val('status') === 'publish' ? 'publish' : 'draft';
+        if ($status === 'publish' && opt_bool('user_write_audit', true) && !Auth::isAdmin()) {
+            $status = 'pending'; // 开启投稿审核后，先进入待审队列，通过后前台可见
+        }
+        $err = '';
+        if ($title === '') {
+            $err = t('标题不能为空');
+        } elseif (trim(strip_tags($content)) === '') {
+            $err = t('正文不能为空');
+        }
+        if ($err !== '') {
+            flash('error', $err);
+        } else {
+            $slug = trim(post_val('slug'));
+            if ($slug === '') {
+                $slug = slugify($title, 'p' . date('ymdHis'));
+            }
+            $slug = unique_slug(slugify($slug), 'posts', $id);
+            $data = array(
+                'type' => 'post',
+                'title' => $title,
+                'slug' => $slug,
+                'summary' => mb_substr(trim(post_val('summary')), 0, 500),
+                'content' => $content,
+                'cover' => trim(post_val('cover')),
+                'category_id' => (int)post_val('category_id'),
+                'status' => $status,
+                'updated_at' => date('Y-m-d H:i:s'),
+            );
+            if ($id) {
+                DB::update('posts', $data, 'id=:w_id', array('w_id' => $id));
+                audit('投稿更新', '《' . $title . '》状态：' . $status, 'post#' . $id);
+            } else {
+                $data['user_id'] = (int)$u['id'];
+                $data['views'] = 0;
+                $data['likes'] = 0;
+                $data['allow_comment'] = 1;
+                $data['created_at'] = date('Y-m-d H:i:s');
+                $data['published_at'] = date('Y-m-d H:i:s');
+                $id = DB::insert('posts', $data);
+                audit('用户投稿', '《' . $title . '》状态：' . $status, 'post#' . $id);
+            }
+            save_post_tags($id, post_val('tags'));
+            Cache::flush();
+            flash('success', $status === 'pending' ? t('已提交，等待管理员审核后展示') : t('文章已保存'));
+            redirect('/profile?tab=posts');
+        }
+        // 校验失败：回填到表单
+        $post = array(
+            'id' => $id, 'title' => $title, 'slug' => post_val('slug'), 'summary' => post_val('summary'),
+            'content' => $content, 'cover' => post_val('cover'), 'category_id' => (int)post_val('category_id'),
+            'status' => $status,
+        );
+    }
+    $cats = get_categories();
+    $tagNames = array();
+    if (!empty($post['id'])) {
+        foreach (post_tags((int)$post['id']) as $tg) {
+            $tagNames[] = $tg['name'];
+        }
+    }
+    Seo::title(!empty($post['id']) ? t('编辑文章') : t('写文章'));
+    Seo::$noindex = true;
+    theme_view('write', array(
+        'post' => $post, 'cats' => $cats, 'tagNames' => $tagNames,
+        'audit' => opt_bool('user_write_audit', true) && !Auth::isAdmin(),
+    ));
+    exit;
+}
+
+/* ---------------- 个人中心 ---------------- */
 if ($uri === '/profile') {
     Auth::requireLogin();
     $u = Auth::user();
-    if (is_post() && Security::csrfCheck()) {
-        $data = array(
-            'nickname' => mb_substr(post_val('nickname'), 0, 60),
-            'email' => post_val('email'),
-            'bio' => mb_substr(post_val('bio'), 0, 255),
-        );
-        if (post_val('password') !== '') {
-            if (mb_strlen(post_val('password')) < 6) {
-                flash('error', t('密码至少 6 位'));
-                redirect('/profile');
-            }
-            $data['password'] = Security::hash(post_val('password'));
+    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'security', 'accounts'), true) ? get_val('tab') : 'overview';
+
+    if (is_post()) {
+        if (!Security::csrfCheck()) {
+            flash('error', t('页面已过期，请刷新后重试'));
+            redirect('/profile');
         }
-        DB::update('users', $data, 'id=:w_id', array('w_id' => $u['id']));
-        audit('修改个人资料', '昵称：' . $data['nickname'] . '；邮箱：' . $data['email'], 'user#' . $u['id']);
-        flash('success', t('资料已更新'));
-        redirect('/profile');
+        $act = post_val('act') === '' ? 'profile' : post_val('act');
+        $err = '';
+        $okMsg = '';
+
+        if ($act === 'profile') {
+            $data = array(
+                'nickname' => mb_substr(trim(post_val('nickname')), 0, 60),
+                'bio' => mb_substr(trim(post_val('bio')), 0, 255),
+            );
+            if ($data['nickname'] === '') {
+                $data['nickname'] = $u['username'];
+            }
+            if (!empty($_FILES['avatar']['name'])) {
+                try {
+                    $r = Uploader::save($_FILES['avatar'], 0, (int)$u['id']);
+                } catch (Exception $e) {
+                    $r = array('ok' => false, 'msg' => $e->getMessage());
+                } catch (Error $e) {
+                    $r = array('ok' => false, 'msg' => $e->getMessage());
+                }
+                if (!empty($r['ok'])) {
+                    $data['avatar'] = $r['url'];
+                } else {
+                    $err = t('头像上传失败：%s', array(isset($r['msg']) ? $r['msg'] : t('未知错误')));
+                }
+            }
+            $email = strtolower(trim(post_val('email')));
+            if ($err === '' && $email !== strtolower(trim((string)$u['email']))) {
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $err = t('邮箱格式不正确');
+                } elseif (!EmailCode::suffixAllowed($email)) {
+                    $err = t('本站只接受这些邮箱后缀：%s', array(EmailCode::suffixHint()));
+                } elseif ((int)DB::val('SELECT COUNT(*) FROM ' . DB::table('users') . ' WHERE email=? AND id<>?', array($email, $u['id'])) > 0) {
+                    $err = t('该邮箱已被其他账号使用');
+                } elseif (!EmailCode::verify($email, post_val('email_code'), 'email')) {
+                    $err = t('新邮箱验证码不正确或已过期');
+                } else {
+                    $data['email'] = $email;
+                }
+            }
+            if ($err === '') {
+                DB::update('users', $data, 'id=:w_id', array('w_id' => $u['id']));
+                audit('修改个人资料', '昵称：' . $data['nickname'], 'user#' . $u['id']);
+                $okMsg = t('资料已更新');
+            }
+        } elseif ($act === 'password') {
+            $old = (string)post_val('old_password');
+            $new = (string)post_val('new_password');
+            if (!Security::verify($old, $u['password'])) {
+                $err = t('当前密码不正确');
+            } elseif (mb_strlen($new) < 6) {
+                $err = t('新密码至少 6 位');
+            } elseif ($new !== (string)post_val('new_password2')) {
+                $err = t('两次输入的新密码不一致');
+            } else {
+                DB::update('users', array('password' => Security::hash($new)), 'id=:w_id', array('w_id' => $u['id']));
+                audit('修改密码', '用户 ' . $u['username'] . ' 修改了登录密码', 'user#' . $u['id']);
+                $okMsg = t('密码已更新，下次请用新密码登录');
+            }
+        } elseif ($act === 'unbind') {
+            $p = post_val('provider');
+            if (!in_array($p, OAuth::$providers, true)) {
+                $err = t('不支持的平台');
+            } else {
+                DB::delete('oauth_users', 'user_id=? AND provider=?', array($u['id'], $p));
+                audit('解绑第三方', OAuth::label($p), 'user#' . $u['id']);
+                $okMsg = t('已解绑 %s', array(OAuth::label($p)));
+            }
+        } elseif ($act === 'post_delete') {
+            $pid = (int)post_val('id');
+            $row = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE id=? AND user_id=?', array($pid, $u['id']));
+            if (!$row) {
+                $err = t('只能删除自己的文章');
+            } else {
+                Uploader::handlePostDelete($pid);
+                DB::delete('comments', 'post_id=?', array($pid));
+                DB::delete('post_tags', 'post_id=?', array($pid));
+                DB::delete('posts', 'id=?', array($pid));
+                audit('删除自己的文章', '《' . $row['title'] . '》', 'post#' . $pid);
+                Cache::flush();
+                $okMsg = t('文章已删除');
+            }
+        } else {
+            $err = t('未知操作');
+        }
+        flash($err !== '' ? 'error' : 'success', $err !== '' ? $err : $okMsg);
+        redirect('/profile?tab=' . $tab);
     }
+
+    $stats = array(
+        'published' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=? AND status=?', array($u['id'], 'post', 'publish')),
+        'draft' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=? AND status IN (?,?)', array($u['id'], 'post', 'draft', 'pending')),
+        'views' => (int)DB::val('SELECT COALESCE(SUM(views),0) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=?', array($u['id'], 'post')),
+        'likes' => (int)DB::val('SELECT COALESCE(SUM(likes),0) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=?', array($u['id'], 'post')),
+        'comments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE user_id=?', array($u['id'])),
+    );
+    $myPosts = DB::all('SELECT p.*, c.name AS cat_name, (SELECT COUNT(*) FROM ' . DB::table('comments') . ' cm WHERE cm.post_id=p.id) AS cmt
+                        FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+                        WHERE p.user_id=? AND p.type=? ORDER BY p.id DESC LIMIT 100', array($u['id'], 'post'));
     $comments = DB::all('SELECT c.*, p.title, p.slug FROM ' . DB::table('comments') . ' c LEFT JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id WHERE c.user_id=? ORDER BY c.id DESC LIMIT 50', array($u['id']));
     $bindings = DB::all('SELECT * FROM ' . DB::table('oauth_users') . ' WHERE user_id=?', array($u['id']));
     Seo::title(t('个人中心'));
     Seo::$noindex = true;
-    theme_view('profile', array('user' => $u, 'comments' => $comments, 'bindings' => $bindings));
+    theme_view('profile', array(
+        'user' => $u, 'tab' => $tab, 'stats' => $stats, 'myPosts' => $myPosts,
+        'comments' => $comments, 'bindings' => $bindings,
+        'writeEnable' => opt_bool('user_write_enable', true) || Auth::isAdmin(),
+    ));
     exit;
 }
 
@@ -538,7 +956,14 @@ if ($uri === '/api/emailcode' && is_post()) {
     if (!Security::csrfCheck()) {
         json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 403);
     }
-    $purpose = in_array(post_val('purpose'), array('logout', 'reset'), true) ? post_val('purpose') : 'register';
+    $purpose = in_array(post_val('purpose'), array('logout', 'reset', 'email'), true) ? post_val('purpose') : 'register';
+    if ($purpose === 'email') {
+        if (!Auth::check()) {
+            json_out(array('ok' => false, 'msg' => t('请先登录')), 403);
+        }
+        $res = EmailCode::issue(post_val('email'), 'email');
+        json_out(array('ok' => $res[0], 'msg' => $res[1]));
+    }
     if ($purpose === 'logout' && !Auth::check()) {
         json_out(array('ok' => false, 'msg' => t('请先登录')), 403);
     }
@@ -701,15 +1126,15 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
             });
         }
     }
-    Seo::title($post['seo_title'] !== '' ? $post['seo_title'] : $post['title']);
-    Seo::$desc = $post['seo_description'] !== '' ? $post['seo_description'] : excerpt($post, 160);
+    Seo::title((string)$post['seo_title'] !== '' ? $post['seo_title'] : $post['title']);
+    Seo::$desc = (string)$post['seo_description'] !== '' ? $post['seo_description'] : excerpt($post, 160);
     $tags = post_tags($post['id']);
     $kw = array();
     foreach ($tags as $tg) {
         $kw[] = $tg['name'];
     }
-    Seo::$keywords = $post['seo_keywords'] !== '' ? $post['seo_keywords'] : implode(',', $kw);
-    Seo::$canonical = $post['canonical'] !== '' ? $post['canonical'] : post_url($post);
+    Seo::$keywords = (string)$post['seo_keywords'] !== '' ? $post['seo_keywords'] : implode(',', $kw);
+    Seo::$canonical = (string)$post['canonical'] !== '' ? $post['canonical'] : post_url($post);
     Seo::$type = $post['type'] === 'post' ? 'article' : 'website';
     Seo::$image = $post['cover'];
     Seo::$published = $post['published_at'];
@@ -748,6 +1173,13 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
 
 /* ---------------- 归档 / 分类 / 标签 / 搜索 / 产品 ---------------- */
 /* ---------------- 归档 / 标签 / 友链 ---------------- */
+if ($uri === '/categories') {
+    Seo::title(t('全部分类'));
+    Seo::$desc = t('按分类浏览 %s 的全部内容', array(opt('site_name')));
+    theme_view('categories');
+    exit;
+}
+
 if ($uri === '/archives' && opt_bool('archives_enable', true)) {
     $rows = DB::all('SELECT id, title, slug, type, published_at FROM ' . DB::table('posts') . "
         WHERE status='publish' AND type='post' AND published_at IS NOT NULL ORDER BY published_at DESC LIMIT 500");
@@ -808,8 +1240,8 @@ if (preg_match('#^/category/([^/]+)(?:/([^/]+))?$#', $uri, $m)) {
     $catIds = category_ids($cat);
     $total = count_posts(array('category' => $catIds));
     $list = get_posts(array('category' => $catIds, 'limit' => $per, 'offset' => ($page - 1) * $per));
-    Seo::title($cat['seo_title'] !== '' ? $cat['seo_title'] : $cat['name']);
-    Seo::$desc = $cat['seo_description'] !== '' ? $cat['seo_description'] : ($cat['description'] ? $cat['description'] : opt('site_description'));
+    Seo::title((string)$cat['seo_title'] !== '' ? $cat['seo_title'] : $cat['name']);
+    Seo::$desc = (string)$cat['seo_description'] !== '' ? $cat['seo_description'] : ($cat['description'] ? $cat['description'] : opt('site_description'));
     Seo::$keywords = $cat['seo_keywords'];
     Seo::$canonical = category_url($cat);
     if ($page > 1) {

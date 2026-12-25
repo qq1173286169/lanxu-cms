@@ -1,72 +1,223 @@
 <?php
-/** 个人中心（通用） */
+/** 个人中心（通用模板）：概览 / 我的文章 / 我的评论 / 安全设置 / 第三方账号 */
 theme_include('header');
+$tab = isset($tab) ? $tab : 'overview';
+$stats = isset($stats) ? $stats : array('published' => 0, 'draft' => 0, 'views' => 0, 'likes' => 0, 'comments' => 0);
+$myPosts = isset($myPosts) ? $myPosts : array();
+$comments = isset($comments) ? $comments : array();
+$bindings = isset($bindings) ? $bindings : array();
+$writeEnable = isset($writeEnable) ? $writeEnable : false;
+$displayName = $user['nickname'] !== '' ? $user['nickname'] : $user['username'];
+$stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草稿', ''), 'pending' => array('待审核', 'orange'), 'private' => array('私密', ''));
 ?>
 <div class="profile-grid">
-  <div class="profile-side">
-    <img src="<?php echo e(avatar_url($user, 148)); ?>" alt="">
-    <h3><?php echo e($user['nickname'] ? $user['nickname'] : $user['username']); ?></h3>
+  <aside class="profile-side">
+    <img src="<?php echo e(avatar_url($user, 148)); ?>" alt="<?php echo e($displayName); ?>">
+    <h3><?php echo e($displayName); ?></h3>
     <p><?php echo e($user['bio'] !== '' ? $user['bio'] : t('这个人很懒，什么都没写')); ?></p>
-    <div style="font-size:12px;color:var(--muted)"><?php echo t('加入于 %s', array(date_fmt($user['created_at'], 'Y-m-d'))); ?></div>
+    <div class="pstats">
+      <div><strong><?php echo (int)$stats['published']; ?></strong><span><?php echo t('文章'); ?></span></div>
+      <div><strong><?php echo (int)$stats['views']; ?></strong><span><?php echo t('阅读'); ?></span></div>
+      <div><strong><?php echo (int)$stats['comments']; ?></strong><span><?php echo t('评论'); ?></span></div>
+    </div>
     <div class="links">
+      <?php if ($writeEnable): ?><a class="btn-primary" style="display:block;text-align:center;margin-bottom:8px" href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写文章'); ?></a><?php endif; ?>
       <a href="<?php echo e(site_url('/')); ?>">← <?php echo t('返回首页'); ?></a>
       <?php if (Auth::isAdmin()): ?><a href="<?php echo e(site_url('/admin/')); ?>"><?php echo t('进入后台'); ?> ↗</a><?php endif; ?>
-      <a href="<?php echo e(site_url('/profile')); ?>"><?php echo t('账号设置'); ?></a>
       <a href="<?php echo e(site_url('/logout')); ?>"><?php echo t('退出登录'); ?></a>
     </div>
-  </div>
+  </aside>
 
   <div>
-    <div class="card pad">
-      <div class="section-head"><h2><?php echo t('账号设置'); ?></h2></div>
-      <form method="post" action="<?php echo e(site_url('/profile')); ?>">
-        <?php echo Security::csrfField(); ?>
-        <div class="comment-form">
-          <div class="row" style="grid-template-columns:1fr 1fr">
-            <div><label><?php echo t('昵称'); ?></label><input type="text" name="nickname" value="<?php echo e($user['nickname']); ?>"></div>
-            <div><label><?php echo t('邮箱'); ?></label><input type="email" name="email" value="<?php echo e($user['email']); ?>"></div>
-          </div>
-          <label><?php echo t('个人简介'); ?></label>
-          <textarea name="bio" style="min-height:70px"><?php echo e($user['bio']); ?></textarea>
-          <label style="margin-top:12px"><?php echo t('新密码（留空不修改）'); ?></label>
-          <input type="password" name="password" placeholder="<?php echo t('至少 6 位'); ?>">
-          <div class="foot"><span class="hint"><?php echo t('修改邮箱后请使用新邮箱登录'); ?></span><button class="btn-primary" type="submit"><?php echo t('保存'); ?></button></div>
-        </div>
-      </form>
-    </div>
-
-    <div class="card pad" style="margin-top:18px">
-      <div class="section-head"><h2><?php echo t('我的评论'); ?></h2><span class="more"><?php echo count($comments); ?></span></div>
-      <?php if (!$comments): ?><p style="color:var(--muted);font-size:13px"><?php echo t('还没有发表过评论'); ?></p><?php endif; ?>
-      <?php foreach ($comments as $__c): ?>
-        <div style="padding:12px 0;border-bottom:1px dashed var(--line)">
-          <div style="font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap">
-            <a href="<?php echo e(site_url('/post/' . $__c['slug'])); ?>" style="color:var(--brand)"><?php echo e($__c['title']); ?></a>
-            <span><?php echo human_time($__c['created_at']); ?></span>
-            <span><?php echo $__c['status'] === 'approved' ? '<span style="color:#0e9f6e">' . t('已展示') . '</span>' : ($__c['status'] === 'pending' ? '<span style="color:#d97706">' . t('审核中') . '</span>' : '<span style="color:#e02424">' . t('已屏蔽') . '</span>'); ?></span>
-          </div>
-          <div style="font-size:13.5px;margin-top:4px"><?php echo e(mb_substr($__c['content'], 0, 160)); ?></div>
-        </div>
+    <nav class="ptabs">
+      <?php
+      $tabs = array('overview' => t('概览'), 'posts' => t('我的文章'), 'comments' => t('我的评论'), 'security' => t('安全设置'), 'accounts' => t('第三方账号'));
+      foreach ($tabs as $k => $label):
+          ?>
+        <a class="<?php echo $tab === $k ? 'on' : ''; ?>" href="<?php echo e(site_url('/profile?tab=' . $k)); ?>"><?php echo e($label); ?></a>
       <?php endforeach; ?>
-    </div>
+    </nav>
 
-    <div class="card pad" style="margin-top:18px">
-      <div class="section-head"><h2><?php echo t('第三方账号'); ?></h2></div>
-      <?php foreach (array('qq', 'wechat', 'weibo') as $__p): ?>
-        <?php
-        $__bound = null;
-        foreach ($bindings as $__b) {
-            if ($__b['provider'] === $__p) {
-                $__bound = $__b;
-            }
-        }
-        ?>
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line);font-size:13.5px">
-          <span><?php echo e(OAuth::label($__p)); ?> <?php if ($__bound): ?><span style="color:#0e9f6e;font-size:12px">· <?php echo t('已绑定'); ?> <?php echo e($__bound['nickname']); ?></span><?php endif; ?></span>
-          <?php if (!$__bound && OAuth::enabled($__p)): ?><a class="btn-ghost" style="padding:5px 12px;font-size:12px" href="<?php echo e(site_url('/oauth/' . $__p)); ?>"><?php echo t('去绑定'); ?></a><?php elseif (!$__bound): ?><span style="color:var(--muted);font-size:12px"><?php echo t('未启用'); ?></span><?php endif; ?>
+    <?php if ($tab === 'overview'): ?>
+      <div class="pcard-grid">
+        <div class="pc"><span><?php echo t('已发布'); ?></span><strong><?php echo (int)$stats['published']; ?></strong></div>
+        <div class="pc"><span><?php echo t('草稿 / 待审'); ?></span><strong><?php echo (int)$stats['draft']; ?></strong></div>
+        <div class="pc"><span><?php echo t('总阅读'); ?></span><strong><?php echo (int)$stats['views']; ?></strong></div>
+        <div class="pc"><span><?php echo t('获赞'); ?></span><strong><?php echo (int)$stats['likes']; ?></strong></div>
+      </div>
+
+      <div class="card pad" style="margin-top:16px">
+        <div class="section-head"><h2><?php echo t('快速开始'); ?></h2></div>
+        <div class="pquick">
+          <?php if ($writeEnable): ?><a href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写一篇新文章'); ?></a><?php endif; ?>
+          <a href="<?php echo e(site_url('/profile?tab=posts')); ?>">▤ <?php echo t('管理我的文章'); ?></a>
+          <a href="<?php echo e(site_url('/profile?tab=security')); ?>">🔒 <?php echo t('修改密码'); ?></a>
+          <a href="<?php echo e(site_url('/profile?tab=accounts')); ?>">🔗 <?php echo t('绑定第三方账号'); ?></a>
         </div>
-      <?php endforeach; ?>
-    </div>
+      </div>
+
+      <div class="card pad" style="margin-top:16px">
+        <div class="section-head"><h2><?php echo t('最近评论'); ?></h2><a class="more" href="<?php echo e(site_url('/profile?tab=comments')); ?>"><?php echo t('全部'); ?></a></div>
+        <?php if (!$comments): ?><p class="pmuted"><?php echo t('还没有发表过评论'); ?></p><?php endif; ?>
+        <?php foreach (array_slice($comments, 0, 5) as $c): ?>
+          <div class="pitem">
+            <div class="pmeta"><a href="<?php echo e(site_url('/post/' . $c['slug'])); ?>"><?php echo e($c['title']); ?></a><span><?php echo human_time($c['created_at']); ?></span></div>
+            <div><?php echo e(mb_substr($c['content'], 0, 120)); ?></div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+
+    <?php elseif ($tab === 'posts'): ?>
+      <div class="card pad">
+        <div class="section-head">
+          <h2><?php echo t('我的文章'); ?></h2>
+          <?php if ($writeEnable): ?><a class="btn-primary" style="padding:7px 16px;font-size:13px" href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写文章'); ?></a><?php endif; ?>
+        </div>
+        <?php if (!$myPosts): ?>
+          <p class="pmuted"><?php echo t('还没有文章，点右上角「写文章」开始第一篇。'); ?></p>
+        <?php else: ?>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th><?php echo t('标题'); ?></th><th><?php echo t('分类'); ?></th><th><?php echo t('状态'); ?></th><th><?php echo t('阅读'); ?></th><th><?php echo t('评论'); ?></th><th><?php echo t('时间'); ?></th><th><?php echo t('操作'); ?></th></tr></thead>
+              <tbody>
+                <?php foreach ($myPosts as $p): $st = isset($stMap[$p['status']]) ? $stMap[$p['status']] : array($p['status'], ''); ?>
+                  <tr>
+                    <td><strong><?php echo e($p['title']); ?></strong><div class="muted">/post/<?php echo e($p['slug']); ?></div></td>
+                    <td><?php echo e($p['cat_name'] !== null && $p['cat_name'] !== '' ? $p['cat_name'] : '—'); ?></td>
+                    <td><span class="pill <?php echo e($st[1]); ?>"><?php echo e(t($st[0])); ?></span></td>
+                    <td><?php echo (int)$p['views']; ?></td>
+                    <td><?php echo (int)$p['cmt']; ?></td>
+                    <td class="muted"><?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?></td>
+                    <td>
+                      <a class="btn ghost" style="padding:4px 10px;font-size:12px" href="<?php echo e(site_url('/write?id=' . $p['id'])); ?>"><?php echo t('编辑'); ?></a>
+                      <form method="post" action="<?php echo e(site_url('/profile?tab=posts')); ?>" style="display:inline">
+                        <?php echo Security::csrfField(); ?>
+                        <input type="hidden" name="act" value="post_delete">
+                        <input type="hidden" name="id" value="<?php echo (int)$p['id']; ?>">
+                        <button class="btn danger" style="padding:4px 10px;font-size:12px" type="submit" data-confirm="<?php echo t('删除后不可恢复，附件是否保留取决于后台设置。确定删除？'); ?>"><?php echo t('删除'); ?></button>
+                      </form>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php endif; ?>
+      </div>
+
+    <?php elseif ($tab === 'comments'): ?>
+      <div class="card pad">
+        <div class="section-head"><h2><?php echo t('我的评论'); ?></h2><span class="more"><?php echo count($comments); ?></span></div>
+        <?php if (!$comments): ?><p class="pmuted"><?php echo t('还没有发表过评论'); ?></p><?php endif; ?>
+        <?php foreach ($comments as $c): ?>
+          <div class="pitem">
+            <div class="pmeta">
+              <a href="<?php echo e(site_url('/post/' . $c['slug'])); ?>"><?php echo e($c['title']); ?></a>
+              <span><?php echo human_time($c['created_at']); ?></span>
+              <span><?php echo $c['status'] === 'approved' ? '<span style="color:#0e9f6e">' . t('已展示') . '</span>' : ($c['status'] === 'pending' ? '<span style="color:#d97706">' . t('审核中') . '</span>' : '<span style="color:#e02424">' . t('已屏蔽') . '</span>'); ?></span>
+            </div>
+            <div><?php echo e(mb_substr($c['content'], 0, 160)); ?></div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+
+    <?php elseif ($tab === 'security'): ?>
+      <div class="card pad">
+        <div class="section-head"><h2><?php echo t('基本资料'); ?></h2></div>
+        <form method="post" action="<?php echo e(site_url('/profile?tab=security')); ?>" enctype="multipart/form-data">
+          <?php echo Security::csrfField(); ?>
+          <input type="hidden" name="act" value="profile">
+          <div class="form-row">
+            <label><?php echo t('昵称'); ?><input type="text" name="nickname" value="<?php echo e($user['nickname']); ?>" maxlength="60"></label>
+            <label><?php echo t('头像'); ?><input type="file" name="avatar" accept="image/*"></label>
+          </div>
+          <label><?php echo t('个人简介'); ?><textarea name="bio" style="min-height:70px" maxlength="255"><?php echo e($user['bio']); ?></textarea></label>
+          <label><?php echo t('邮箱（登录账号）'); ?><input type="email" name="email" value="<?php echo e($user['email']); ?>" id="pEmail"></label>
+          <div class="inline-code">
+            <input type="text" name="email_code" placeholder="<?php echo t('改邮箱需填新邮箱收到的验证码'); ?>" maxlength="6" inputmode="numeric">
+            <button class="btn" type="button" id="pSendCode"><?php echo t('发送验证码'); ?></button>
+          </div>
+          <div class="hint"><?php echo t('不改邮箱可以留空验证码；邮箱后缀限制与注册一致：%s', array(EmailCode::suffixHint())); ?></div>
+          <div class="foot"><span class="hint"><?php echo t('昵称、简介会显示在文章与评论旁'); ?></span><button class="btn-primary" type="submit"><?php echo t('保存资料'); ?></button></div>
+        </form>
+      </div>
+
+      <div class="card pad" style="margin-top:16px">
+        <div class="section-head"><h2><?php echo t('修改密码'); ?></h2></div>
+        <form method="post" action="<?php echo e(site_url('/profile?tab=security')); ?>">
+          <?php echo Security::csrfField(); ?>
+          <input type="hidden" name="act" value="password">
+          <div class="form-row">
+            <label><?php echo t('当前密码'); ?><input type="password" name="old_password" required autocomplete="current-password"></label>
+            <label><?php echo t('新密码'); ?><input type="password" name="new_password" required minlength="6" autocomplete="new-password"></label>
+          </div>
+          <label><?php echo t('确认新密码'); ?><input type="password" name="new_password2" required minlength="6" autocomplete="new-password"></label>
+          <div class="foot"><span class="hint"><?php echo t('改完密码建议重新登录一次'); ?></span><button class="btn-primary" type="submit"><?php echo t('更新密码'); ?></button></div>
+        </form>
+      </div>
+
+    <?php else: ?>
+      <div class="card pad">
+        <div class="section-head"><h2><?php echo t('第三方账号'); ?></h2></div>
+        <p class="pmuted"><?php echo t('绑定后可以直接用第三方账号一键登录；解绑不影响本站密码登录。'); ?></p>
+        <?php foreach (OAuth::$providers as $p): ?>
+          <?php
+          $bound = null;
+          foreach ($bindings as $b) {
+              if ($b['provider'] === $p) {
+                  $bound = $b;
+              }
+          }
+          ?>
+          <div class="pbind">
+            <div>
+              <strong><?php echo e(OAuth::label($p)); ?></strong>
+              <?php if ($bound): ?><span class="pill green" style="margin-left:8px"><?php echo t('已绑定'); ?> · <?php echo e($bound['nickname']); ?></span><?php endif; ?>
+              <?php if (!OAuth::enabled($p)): ?><div class="hint"><?php echo t('后台未启用该平台'); ?></div><?php endif; ?>
+            </div>
+            <div>
+              <?php if ($bound): ?>
+                <form method="post" action="<?php echo e(site_url('/profile?tab=accounts')); ?>" style="display:inline">
+                  <?php echo Security::csrfField(); ?>
+                  <input type="hidden" name="act" value="unbind">
+                  <input type="hidden" name="provider" value="<?php echo e($p); ?>">
+                  <button class="btn ghost" type="submit" data-confirm="<?php echo t('解绑后将不能用该账号登录，确定？'); ?>"><?php echo t('解除绑定'); ?></button>
+                </form>
+              <?php elseif (OAuth::enabled($p)): ?>
+                <a class="btn-primary" style="padding:6px 14px;font-size:13px" href="<?php echo e(site_url('/oauth/' . $p)); ?>"><?php echo t('去绑定'); ?></a>
+              <?php else: ?>
+                <span class="hint"><?php echo t('未启用'); ?></span>
+              <?php endif; ?>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
   </div>
 </div>
+
+<script>
+(function () {
+  var btn = document.getElementById('pSendCode');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var mail = (document.getElementById('pEmail') || {}).value || '';
+    if (!mail) { alert('<?php echo t('请先填写新邮箱'); ?>'); return; }
+    btn.disabled = true;
+    var old = btn.textContent;
+    btn.textContent = '<?php echo t('发送中…'); ?>';
+    var fd = new FormData();
+    fd.append('purpose', 'email');
+    fd.append('email', mail);
+    fd.append('_token', '<?php echo Security::csrfToken(); ?>');
+    fetch('<?php echo site_url('/api/emailcode'); ?>', { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        alert(res.msg || (res.ok ? '<?php echo t('验证码已发送'); ?>' : '<?php echo t('发送失败'); ?>'));
+        btn.disabled = false; btn.textContent = old;
+      })
+      .catch(function () { alert('<?php echo t('网络错误，请稍后再试'); ?>'); btn.disabled = false; btn.textContent = old; });
+  });
+})();
+</script>
 <?php theme_include('footer'); ?>

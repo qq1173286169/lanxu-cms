@@ -104,7 +104,7 @@ class Home
         $main = $hero[0];
         $html = '<div class="hero">';
         $html .= '<a class="hero-main" href="' . e(post_url($main)) . '">';
-        if ($main['cover']) {
+        if ($main['cover'] && !lite_active()) {
             $html .= '<img src="' . e(upload_url($main['cover'])) . '" alt="' . e($main['title']) . '" fetchpriority="high">';
         }
         $html .= '<span class="mask"><span class="tagline">' . e($main['category_name'] ? $main['category_name'] : t('推荐阅读')) . '</span>';
@@ -112,7 +112,7 @@ class Home
         $html .= '<div class="hero-side">';
         foreach (array_slice($hero, 1, 2) as $m) {
             $html .= '<a class="hero-mini" href="' . e(post_url($m)) . '">';
-            if ($m['cover']) {
+            if ($m['cover'] && !lite_active()) {
                 $html .= '<img src="' . e(upload_url($m['cover'])) . '" alt="' . e($m['title']) . '" loading="lazy">';
             }
             $html .= '<span class="mask"><h3>' . e($m['title']) . '</h3></span></a>';
@@ -152,7 +152,9 @@ class Home
         $html .= '<div class="product-grid">';
         foreach ($rows as $p) {
             $html .= '<a class="product-card" href="' . e(post_url($p)) . '">';
-            $html .= '<div class="thumb"><img src="' . e($p['cover'] ? upload_url($p['cover']) : asset('/assets/img/placeholder.png')) . '" alt="' . e($p['title']) . '" loading="lazy"></div>';
+            $html .= '<div class="thumb">' . (lite_active()
+                ? '<span class="thumb-ph">' . e(mb_substr($p['title'], 0, 1)) . '</span>'
+                : '<img src="' . e($p['cover'] ? upload_url($p['cover']) : asset('/assets/img/placeholder.png')) . '" alt="' . e($p['title']) . '" loading="lazy">') . '</div>';
             $html .= '<h3>' . e($p['title']) . '</h3>';
             $html .= '<div class="price">' . ($p['price'] !== null && $p['price'] !== '' ? '¥' . number_format((float)$p['price'], 2) : t('价格面议')) . '</div>';
             $html .= '</a>';

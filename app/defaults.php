@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '12',
+    'static_version' => '14',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -87,6 +87,22 @@ return array(
     'pwa_bg_color' => '#ffffff',
     'pwa_icon' => '',
     'pwa_offline_page' => '/offline.html',
+    'pwa_update_tip' => '1',
+    // 个人中心投稿与上传（默认开启，审核开启时投稿进待审队列）
+    'user_write_enable' => '1',
+    'user_write_audit' => '1',
+    'user_upload_enable' => '1',
+    // 弱网检测与省流模式（极速副本）
+    'weaknet_enable' => '1',
+    'lite_enable' => '1',
+    'lite_auto' => '0',
+    // 在线客服
+    'chat_enable' => '1',
+    'chat_offline_email' => '1',
+    'chat_email' => '',
+    'chat_welcome' => '你好，请问有什么可以帮你？',
+    'chat_worktime' => '每天 9:00 - 22:00',
+    'pwa_pull_refresh' => '1',
     'pwa_bar' => '1',
 
     // 安全
@@ -114,6 +130,8 @@ return array(
     // 图片无损压缩：开了才处理，处理过的记标记，绝不再压缩第二次
     'img_optimize' => '1',
     'img_strip_meta' => '1',
+    // 保留原图副本，后台可做压缩前后对比
+    'img_keep_original' => '1',
     'img_optimize_level' => '9',
     'img_engine' => 'auto',
     'img_stat_saved' => '0',

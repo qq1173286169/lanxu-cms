@@ -5,9 +5,20 @@ $__darkLogo = opt('site_logo_dark') ? upload_url(opt('site_logo_dark')) : $__log
 $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/assets/img/favicon.svg');
 ?>
 <!doctype html>
-<html lang="<?php echo locale() === 'en' ? 'en' : 'zh-CN'; ?>" data-darkmode="<?php echo e(opt('dark_mode', 'auto')); ?>" class="no-theme<?php echo grayscale_active() ? ' is-grayscale' : ''; ?>">
+<html lang="<?php echo locale() === 'en' ? 'en' : 'zh-CN'; ?>" data-darkmode="<?php echo e(opt('dark_mode', 'auto')); ?>" class="no-theme<?php echo grayscale_active() ? ' is-grayscale' : ''; ?><?php echo lite_active() ? ' lite-mode' : ''; ?>">
 <head>
 <meta charset="utf-8">
+<?php
+// 资源预连接：提前握手，静态资源与图片能快 100~300ms（HTTP/2、HTTP/3 同样受益）
+$__cdn = opt_bool('cdn_enable') ? rtrim(trim((string)opt('cdn_domain')), '/') : '';
+$__hintHosts = array_filter(array($__cdn, site_url('/')));
+foreach ($__hintHosts as $__h):
+    $__hh = parse_url($__h, PHP_URL_HOST);
+    if (!$__hh) { continue; }
+?>
+<link rel="preconnect" href="<?php echo e((strpos($__h, 'http') === 0 ? $__h : 'https://' . $__h)); ?>" crossorigin>
+<link rel="dns-prefetch" href="//<?php echo e($__hh); ?>">
+<?php endforeach; ?>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <?php echo Seo::render(); ?>
 <meta name="theme-color" content="<?php echo e(theme_color()); ?>">

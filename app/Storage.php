@@ -76,9 +76,8 @@ class Storage
         if (!is_file($absFile)) {
             return array(false, t('本地文件不存在'));
         }
-        $body = file_get_contents($absFile);
-        if ($body === false) {
-            return array(false, t('读取文件失败'));
+        if (!is_readable($absFile)) {
+            return array(false, t('文件不可读，请检查目录权限'));
         }
         if ($mime === '') {
             $mime = 'application/octet-stream';
@@ -86,16 +85,16 @@ class Storage
         $drv = self::driver();
         switch ($drv) {
             case 's3':
-                $res = self::putS3($key, $body, $mime);
+                $res = self::putS3($key, $absFile, $mime);
                 break;
             case 'oss':
-                $res = self::putOss($key, $body, $mime);
+                $res = self::putOss($key, $absFile, $mime);
                 break;
             case 'cos':
-                $res = self::putCos($key, $body, $mime);
+                $res = self::putCos($key, $absFile, $mime);
                 break;
             case 'webdav':
-                $res = self::putWebdav($key, $body, $mime);
+                $res = self::putWebdav($key, $absFile, $mime);
                 break;
             default:
                 return array(false, t('未启用对象存储'));
@@ -177,7 +176,8 @@ class Storage
         $path = $p['path'];
         $amzDate = gmdate('Ymd\THis\Z');
         $date = gmdate('Ymd');
-        $payloadHash = hash('sha256', $body);
+        // 大文件不读进内存：直接对文件做哈希
+        $payloadHash = is_file($body) ? hash_file('sha256', $body) : hash('sha256', (string)$body);
         $canonicalHeaders = "host:" . $host . "\n" . "x-amz-content-sha256:" . $payloadHash . "\n" . "x-amz-date:" . $amzDate . "\n";
         $signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
         $canonicalRequest = $method . "\n" . $path . "\n\n" . $canonicalHeaders . "\n" . $signedHeaders . "\n" . $payloadHash;
@@ -195,18 +195,18 @@ class Storage
         );
     }
 
-    private static function putS3($key, $body, $mime)
+    private static function putS3($key, $file, $mime)
     {
         $url = self::s3Url($key);
         if (!$url) {
             return array(false, t('S3 端点或存储桶未填写'));
         }
-        $headers = self::s3Headers('PUT', $key, $body);
+        $headers = self::s3Headers('PUT', $key, $file);
         if (!$headers) {
             return array(false, t('S3 密钥未填写'));
         }
         $headers[] = 'Content-Type: ' . $mime;
-        return self::request('PUT', $url, $body, $headers, array());
+        return self::requestFile('PUT', $url, $file, $headers);
     }
 
     /* ---------------- 阿里云 OSS（V1 签名） ---------------- */
@@ -224,14 +224,14 @@ class Storage
         return array('Date: ' . $date, 'Authorization: OSS ' . $ak . ':' . $signature);
     }
 
-    private static function putOss($key, $body, $mime)
+    private static function putOss($key, $file, $mime)
     {
-        $headers = self::ossHeaders('PUT', $key, $body, $mime);
+        $headers = self::ossHeaders('PUT', $key, '', $mime);
         if (!$headers) {
             return array(false, t('OSS 配置不完整'));
         }
         $headers[] = 'Content-Type: ' . $mime;
-        return self::request('PUT', self::publicUrl($key), $body, $headers, array());
+        return self::requestFile('PUT', self::publicUrl($key), $file, $headers);
     }
 
     /* ---------------- 腾讯云 COS ---------------- */
@@ -254,14 +254,14 @@ class Storage
         return array('Authorization: q-sign-algorithm=sha1&q-ak=' . $ak . '&q-sign-time=' . $keyTime . '&q-key-time=' . $keyTime . '&q-header-list=host&q-url-param-list=&q-signature=' . $signature);
     }
 
-    private static function putCos($key, $body, $mime)
+    private static function putCos($key, $file, $mime)
     {
-        $headers = self::cosHeaders('put', $key, $body, $mime);
+        $headers = self::cosHeaders('put', $key, '', $mime);
         if (!$headers) {
             return array(false, t('COS 配置不完整'));
         }
         $headers[] = 'Content-Type: ' . $mime;
-        return self::request('PUT', self::publicUrl($key), $body, $headers, array());
+        return self::requestFile('PUT', self::publicUrl($key), $file, $headers);
     }
 
     /* ---------------- WebDAV ---------------- */
@@ -272,7 +272,7 @@ class Storage
         return $u === '' ? array() : array('Authorization: Basic ' . base64_encode($u . ':' . $p));
     }
 
-    private static function putWebdav($key, $body, $mime)
+    private static function putWebdav($key, $file, $mime)
     {
         $base = rtrim(trim((string)opt('webdav_url', '')), '/');
         if ($base === '') {
@@ -286,7 +286,49 @@ class Storage
             $cur .= '/' . rawurlencode($seg);
             self::request('MKCOL', $cur, '', array(), self::basicAuth());
         }
-        return self::request('PUT', $base . '/' . str_replace('%2F', '/', rawurlencode(ltrim($key, '/'))), $body, array('Content-Type: ' . $mime), self::basicAuth());
+        return self::requestFile('PUT', $base . '/' . str_replace('%2F', '/', rawurlencode(ltrim($key, '/'))), $file, array('Content-Type: ' . $mime), self::basicAuth());
+    }
+
+    /** 流式上传：把本地文件句柄直接交给 cURL，1GB 视频也不会撑爆内存 */
+    private static function requestFile($method, $url, $file, $headers = array(), $extra = array())
+    {
+        if (!function_exists('curl_init')) {
+            return array(false, t('服务器未安装 cURL 扩展'));
+        }
+        $fh = @fopen($file, 'rb');
+        if (!$fh) {
+            return array(false, t('无法读取待上传文件'));
+        }
+        $size = (int)@filesize($file);
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_UPLOAD, true);
+        curl_setopt($ch, CURLOPT_INFILE, $fh);
+        curl_setopt($ch, CURLOPT_INFILESIZE, $size);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+        curl_setopt($ch, CURLOPT_TIMEOUT, (int)max(60, min(1800, $size / 1024 / 1024 * 30)));
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        // 关掉 Expect: 100-continue，部分对象存储与反向代理会因此卡住
+        $all = array_merge($headers, array('Expect:'), $extra);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $all);
+        $resp = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if (is_resource($fh)) {
+            fclose($fh);
+        }
+        if ($resp === false) {
+            return array(false, $err !== '' ? $err : t('网络请求失败'));
+        }
+        if ($code >= 200 && $code < 300) {
+            return array(true, 'HTTP ' . $code);
+        }
+        $snippet = mb_substr(preg_replace('/\s+/', ' ', (string)$resp), 0, 160, 'UTF-8');
+        return array(false, 'HTTP ' . $code . ' ' . $snippet);
     }
 
     /* ---------------- 统一 HTTP ---------------- */

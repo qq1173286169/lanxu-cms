@@ -6,6 +6,14 @@ if (is_post()) {
         opt_set('image_webp', post_val('webp') !== '' ? '1' : '0');
         opt_set('image_quality', (string)max(40, min(100, (int)post_val('quality', 82))));
         opt_set('image_max_width', (string)max(320, (int)post_val('max_width', 1600)));
+        opt_set('img_keep_original', post_val('keep_original') !== '' ? '1' : '0');
+        opt_set('img_optimize', post_val('optimize') !== '' ? '1' : '0');
+        $exts = strtolower(preg_replace('/[^a-z0-9,]/', '', str_replace(array(' ', '，'), ',', post_val('exts'))));
+        if ($exts === '') {
+            $exts = 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,7z,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,ogg,doc,docx,xls,xlsx,ppt,pptx,txt,md';
+        }
+        opt_set('upload_exts', $exts);
+        opt_set('upload_max_size', (string)max(1, min(2048, (int)post_val('max_size', 5))));
         audit('修改附件设置', '删除文章保留附件：' . (post_val('keep') !== '' ? '是' : '否') . '；WebP：' . (post_val('webp') !== '' ? '开' : '关'), 'settings');
         flash('success', t('附件设置已保存'));
         redirect('/admin/index.php?p=attachments');
@@ -23,6 +31,62 @@ if (is_post()) {
         flash('success', t('已清理 %d 个未关联附件', array(count($rows))));
         redirect('/admin/index.php?p=attachments');
     }
+}
+
+
+/* 压缩前后对比：原图（备份）与当前文件并排显示，附体积变化 */
+if (get_val('action') === 'compare') {
+    $cid = (int)get_val('id');
+    $a = DB::one('SELECT * FROM ' . DB::table('attachments') . ' WHERE id=?', array($cid));
+    if (!$a) {
+        echo '<div class="card"><div class="toast error">' . t('附件不存在') . '</div></div>';
+        return;
+    }
+    $curAbs = ROOT . $a['path'];
+    $curSize = is_file($curAbs) ? (int)filesize($curAbs) : (int)$a['size'];
+    $origSize = !empty($a['orig_size']) ? (int)$a['orig_size'] : $curSize;
+    $backupUrl = '';
+    if (!empty($a['backup']) && is_file(ROOT . $a['backup'])) {
+        $backupUrl = upload_url($a['backup']);
+    }
+    $diff = $origSize - $curSize;
+    $pct = $origSize > 0 ? round($diff / $origSize * 100, 1) : 0;
+    $isImg = in_array($a['ext'], array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), true);
+    ?>
+    <div class="card">
+      <div class="card-head">
+        <h2><?php echo t('压缩前后对比'); ?> · <?php echo e($a['name']); ?></h2>
+        <a class="btn" href="<?php echo e(admin_url('p=attachments')); ?>">← <?php echo t('返回附件库'); ?></a>
+      </div>
+      <div class="grid-cards" style="margin-bottom:14px">
+        <div class="stat"><div class="bar"></div><div class="label"><?php echo t('原图体积'); ?></div><div class="num" style="font-size:20px"><?php echo Uploader::humanSize($origSize); ?></div></div>
+        <div class="stat green"><div class="bar"></div><div class="label"><?php echo t('现在体积'); ?></div><div class="num" style="font-size:20px"><?php echo Uploader::humanSize($curSize); ?></div></div>
+        <div class="stat <?php echo $diff > 0 ? 'orange' : ''; ?>"><div class="bar"></div><div class="label"><?php echo t('节省'); ?></div><div class="num" style="font-size:20px"><?php echo $diff > 0 ? Uploader::humanSize($diff) : '0 B'; ?></div><div class="hint"><?php echo $pct > 0 ? $pct . '%' : '—'; ?></div></div>
+      </div>
+      <div class="two-col" style="grid-template-columns:1fr 1fr">
+        <div>
+          <div class="hint" style="margin-bottom:6px"><?php echo t('原图（备份）'); ?><?php echo $backupUrl === '' ? ' · ' . t('未保留') : ''; ?></div>
+          <?php if ($backupUrl !== ''): ?>
+            <img src="<?php echo e($backupUrl); ?>" alt="" style="width:100%;border-radius:10px;border:1px solid #eef2f8">
+          <?php else: ?>
+            <div class="empty"><?php echo t('后端未保留原图（可在右侧开启「保留原图副本」后，新上传的图片才有对比）'); ?></div>
+          <?php endif; ?>
+        </div>
+        <div>
+          <div class="hint" style="margin-bottom:6px"><?php echo t('优化后（前台实际使用）'); ?></div>
+          <?php if ($isImg): ?>
+            <img src="<?php echo e(upload_url($a['path'])); ?>" alt="" style="width:100%;border-radius:10px;border:1px solid #eef2f8">
+          <?php else: ?>
+            <div class="empty"><?php echo e(strtoupper($a['ext'])); ?> · <?php echo Uploader::humanSize($curSize); ?></div>
+          <?php endif; ?>
+        </div>
+      </div>
+      <div class="hint" style="margin-top:12px">
+        <?php echo t('说明：无损压缩只剥离元数据并重新打包像素流，画面尺寸与像素不变；若开启 WebP，则当前文件是 WebP 版本。'); ?>
+      </div>
+    </div>
+    <?php
+    return;
 }
 
 if (get_val('action') === 'delete' && isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
@@ -70,9 +134,17 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
             <div style="padding:8px 10px;font-size:11.5px;line-height:1.5">
               <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="<?php echo e($a['name']); ?>"><?php echo e($a['name']); ?></div>
               <div class="muted"><?php echo Uploader::humanSize($a['size']); ?><?php if ($a['width']): ?> · <?php echo (int)$a['width']; ?>×<?php echo (int)$a['height']; ?><?php endif; ?></div>
+              <?php
+              $__orig = !empty($a['orig_size']) ? (int)$a['orig_size'] : (int)$a['size'];
+              $__diff = $__orig - (int)$a['size'];
+              ?>
+              <?php if ($__diff > 0): ?>
+                <div style="color:#0e7d55;font-size:11px"><?php echo t('原 %s → 省 %s（%d%%）', array(Uploader::humanSize($__orig), Uploader::humanSize($__diff), $__orig > 0 ? round($__diff / $__orig * 100) : 0)); ?></div>
+              <?php endif; ?>
               <div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><?php echo $a['title'] ? e($a['title']) : '<span style="color:#c2410c">' . t('未关联') . '</span>'; ?></div>
               <div style="display:flex;justify-content:space-between;margin-top:6px">
                 <button class="btn small" type="button" onclick="navigator.clipboard.writeText('<?php echo e(upload_url($a['path'])); ?>');this.textContent='已复制'"><?php echo t('复制链接'); ?></button>
+                <a class="btn small" href="<?php echo e(admin_url('p=attachments&action=compare&id=' . $a['id'])); ?>"><?php echo t('对比'); ?></a>
                 <a class="btn small danger" href="<?php echo e(admin_url('p=attachments&action=delete&id=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo t('删除后文件不可恢复，确定？'); ?>">×</a>
               </div>
             </div>
@@ -92,10 +164,26 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
         <?php echo Security::csrfField(); ?>
         <input type="hidden" name="act" value="save_setting">
         <label class="check"><input type="checkbox" name="keep" value="1" <?php echo opt_bool('keep_attachment_on_post_delete') ? 'checked' : ''; ?>><span><strong><?php echo t('保留附件（推荐）'); ?></strong><div class="hint"><?php echo t('删除文章时附件保留在附件库，转为「未关联」，可复用到其他文章。'); ?></div></span></label>
+        <label class="check"><input type="checkbox" name="optimize" value="1" <?php echo opt_bool('img_optimize', true) ? 'checked' : ''; ?>><span><strong><?php echo t('无损压缩图片（推荐）'); ?></strong><div class="hint"><?php echo t('只剥元数据、重打包像素流，画面不糊；压缩过的文件会打标记，绝不会重复压第二次。'); ?></div></span></label>
+        <label class="check"><input type="checkbox" name="keep_original" value="1" <?php echo opt_bool('img_keep_original', true) ? 'checked' : ''; ?>><span><strong><?php echo t('保留原图副本（可对比）'); ?></strong><div class="hint"><?php echo t('每张图额外占一份原始体积，方便后台「对比」查看压缩前后；删除附件时会一并删除备份。'); ?></div></span></label>
         <label class="check"><input type="checkbox" name="webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><strong><?php echo t('自动转换为 WebP'); ?></strong><div class="hint"><?php echo t('上传 JPG/PNG 时自动转 WebP，体积平均减少 25%-60%，显著提升图片响应速度。需 GD 支持。'); ?></div></span></label>
         <div class="form-row">
           <div class="field"><label class="f"><?php echo t('图片最大宽度（px）'); ?></label><input type="number" name="max_width" value="<?php echo (int)opt('image_max_width', 1600); ?>"></div>
           <div class="field"><label class="f"><?php echo t('压缩质量（40-100）'); ?></label><input type="number" name="quality" value="<?php echo (int)opt('image_quality', 82); ?>"></div>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label class="f"><?php echo t('允许上传的后缀（英文逗号分隔）'); ?></label>
+          <textarea name="exts" style="min-height:64px" placeholder="jpg,png,pdf,zip,mp4"><?php echo e(opt('upload_exts', 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,7z,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,ogg,doc,docx,xls,xlsx,ppt,pptx,txt,md')); ?></textarea>
+          <div class="hint"><?php echo t('只写后缀，不要带点。留空会恢复默认列表。'); ?></div>
+        </div>
+        <div class="field">
+          <label class="f"><?php echo t('单个文件最大体积（MB）'); ?></label>
+          <input type="number" name="max_size" value="<?php echo (int)opt('upload_max_size', 5); ?>" min="1" max="2048">
+        </div>
+        <div class="hint" style="margin:6px 0 10px;line-height:1.9">
+          <strong><?php echo t('永久禁止上传（后台也改不掉）：'); ?></strong><br>
+          <?php echo e(implode('、', Uploader::blockedExts())); ?><br>
+          <?php echo t('这些是可执行程序、安卓/iOS 安装包、脚本与镜像文件，上传会被直接拒绝，并记录到安全日志。'); ?>
         </div>
         <button class="btn primary block" type="submit"><?php echo t('保存设置'); ?></button>
       </form>

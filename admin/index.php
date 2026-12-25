@@ -15,7 +15,7 @@ if (!defined('MOYU_ADMIN_ENTRY')) {
 }
 
 $p = get_val('p', 'dashboard');
-$pages = array('dashboard', 'posts', 'post-edit', 'categories', 'comments', 'attachments', 'ads', 'links', 'users', 'logs', 'settings', 'optimize', 'seo-check', 'profile');
+$pages = array('dashboard', 'posts', 'post-edit', 'categories', 'comments', 'attachments', 'ads', 'links', 'users', 'logs', 'settings', 'optimize', 'seo-check', 'profile', 'chat');
 if (!in_array($p, $pages, true)) {
     $p = 'dashboard';
 }
@@ -86,6 +86,16 @@ if ($p === 'upload' || isset($_GET['ajax'])) {
         audit('清理缓存', '驱动：' . Cache::status() . '；结果：' . ($ok ? '成功' : '失败'), 'cache');
         json_out(array('ok' => $ok, 'msg' => $ok ? t('缓存已清理') : t('清理失败')));
     }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'chat-poll') {
+        Chat::touchAdmin();
+        $cid = (int)get_val('c');
+        $since = (int)get_val('since');
+        $msgs = $cid ? Chat::messages($cid, $since) : array();
+        if ($cid) {
+            Chat::markRead($cid, 'admin');
+        }
+        json_out(array('ok' => true, 'messages' => $msgs, 'unread' => Chat::unreadForAdmin()));
+    }
     if (isset($_GET['ajax']) && $_GET['ajax'] === 'stats') {
         $st = Cache::stats();
         json_out(array('ok' => true, 'driver' => Cache::status(), 'files' => $st['files'], 'size' => Uploader::humanSize($st['size']), 'error' => Cache::$lastError));
@@ -132,7 +142,16 @@ $counts = array(
     'comments_pending' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'pending\''),
     'attachments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments')),
     'orders_pending' => 0,
+    'chat_unread' => 0,
 );
+// 客服消息可能还是旧库没有表，取不到就当 0
+try {
+    $counts['chat_unread'] = Chat::unreadForAdmin();
+} catch (Exception $e) {
+    $counts['chat_unread'] = 0;
+} catch (Error $e) {
+    $counts['chat_unread'] = 0;
+}
 // 订单表可能是升级后新建的，单独取，取不到就当 0，避免后台整页 500
 try {
     $counts['orders_pending'] = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('orders') . ' WHERE status=?', array('pending'));
@@ -144,7 +163,7 @@ $titleMap = array(
     'categories' => t('分类管理'), 'comments' => t('评论审核'), 'attachments' => t('附件管理'),
     'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
     'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'),
-    'profile' => t('个人资料'),
+    'profile' => t('个人资料'), 'chat' => t('在线客服'),
 );
 $pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
 $pageFile = __DIR__ . '/pages/' . $p . '.php';
@@ -183,6 +202,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><i class="ico">⚙</i><?php echo t('系统设置'); ?></a>
     <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><i class="ico">⚡</i><?php echo t('数据库优化'); ?></a>
     <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><i class="ico">👤</i><?php echo t('用户管理'); ?></a>
+    <a class="nav-link <?php echo $p === 'chat' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat')); ?>"><i class="ico">💬</i><?php echo t('在线客服'); ?><?php if ($counts['chat_unread']): ?><span class="badge warn"><?php echo $counts['chat_unread']; ?></span><?php endif; ?></a>
     <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><i class="ico">📋</i><?php echo t('安全审计'); ?></a>
     <a class="nav-link <?php echo $p === 'seo-check' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=seo-check')); ?>"><i class="ico">◎</i><?php echo t('SEO 体检'); ?></a>
     <div class="side-foot">

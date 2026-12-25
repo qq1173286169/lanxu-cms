@@ -659,3 +659,109 @@ h2:target,h3:target,h4:target{animation:anchorFlash 1.6s ease}
   .mp-speed{font-size:11px}
   .mp-bar-wrap{padding-top:2px}
 }
+
+/* ============================================================
+   PWA：更新提示 / 离线提示 / 下拉刷新
+   ============================================================ */
+.pwa-update{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:12px;background:#0f172a;color:#e8eefc;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 14px 40px rgba(8,15,30,.35);font-size:13px;max-width:calc(100vw - 32px)}
+.pwa-update span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pwa-update button{border:0;background:#3b82f6;color:#fff;padding:7px 14px;border-radius:8px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.pwa-update button:hover{background:#2563eb}
+.pwa-update button.close{background:transparent;color:#94a3b8;padding:2px 4px;font-size:16px;line-height:1}
+.pwa-update button.close:hover{color:#fff}
+
+.pwa-net{position:fixed;top:0;left:0;right:0;z-index:130;background:#b45309;color:#fff;font-size:12.5px;text-align:center;padding:6px 12px}
+
+.pwa-pull{position:fixed;left:50%;top:-44px;transform:translateX(-50%);z-index:140;background:#0f172a;color:#fff;font-size:12.5px;padding:8px 16px;border-radius:99px;transition:top .18s ease;opacity:.95}
+.pwa-pull.on{top:12px}
+
+/* ================= v1.2.0 个人中心 ================= */
+.ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;background:#fff;border:1px solid var(--line,#eef2f8);border-radius:12px;padding:6px}
+.ptabs a{padding:8px 14px;border-radius:9px;font-size:13.5px;color:var(--muted,#6b7280);text-decoration:none}
+.ptabs a.on,.ptabs a:hover{background:rgba(37,99,235,.08);color:var(--brand,#2563eb);font-weight:600}
+.pstats{display:flex;gap:14px;justify-content:center;margin:12px 0;font-size:12px;color:var(--muted,#6b7280)}
+.pstats div{text-align:center}
+.pstats strong{display:block;font-size:16px;color:var(--text,#111)}
+.pcard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.pcard-grid .pc{background:#fff;border:1px solid var(--line,#eef2f8);border-radius:12px;padding:14px}
+.pcard-grid .pc span{font-size:12px;color:var(--muted,#6b7280)}
+.pcard-grid .pc strong{display:block;font-size:22px;margin-top:4px}
+.pquick{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.pquick a{display:block;padding:12px 14px;border:1px solid var(--line,#eef2f8);border-radius:11px;text-decoration:none;font-size:13.5px;color:var(--text,#111);background:#fff}
+.pquick a:hover{border-color:var(--brand,#2563eb);color:var(--brand,#2563eb)}
+.pitem{padding:12px 0;border-bottom:1px dashed var(--line,#eef2f8);font-size:13.5px}
+.pitem:last-child{border-bottom:0}
+.pmeta{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted,#6b7280);margin-bottom:4px}
+.pmeta a{color:var(--brand,#2563eb);text-decoration:none}
+.pmuted{color:var(--muted,#6b7280);font-size:13px}
+.pbind{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px dashed var(--line,#eef2f8);font-size:13.5px}
+.pbind:last-child{border-bottom:0}
+.inline-code{display:flex;gap:8px;margin-top:8px}
+.inline-code input{flex:1}
+
+/* ================= v1.2.0 前台投稿 ================= */
+.write-wrap{max-width:1180px;margin:24px auto;padding:0 16px;display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+.write-main{background:#fff;border:1px solid var(--line,#eef2f8);border-radius:14px;overflow:hidden}
+.write-title{width:100%;border:0;border-bottom:1px solid var(--line,#eef2f8);padding:18px 20px;font-size:21px;font-weight:700;outline:none}
+.write-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line,#eef2f8);background:#fafbfd;position:sticky;top:0;z-index:5}
+.write-toolbar button{min-width:32px;height:30px;border:1px solid transparent;background:transparent;border-radius:7px;cursor:pointer;font-size:12.5px;color:#374151}
+.write-toolbar button:hover{background:#fff;border-color:var(--line,#eef2f8);color:var(--brand,#2563eb)}
+.write-toolbar .sep{width:1px;background:var(--line,#eef2f8);margin:4px 4px}
+.write-toolbar .w-count{margin-left:auto;font-size:12px;color:var(--muted,#6b7280);align-self:center}
+.write-area{min-height:460px;padding:20px;outline:none;line-height:1.9;font-size:15.5px}
+.write-area:empty:before{content:attr(data-placeholder);color:#9aa5b4}
+.write-area img{max-width:100%;height:auto;border-radius:10px}
+.write-area video{max-width:100%;border-radius:10px}
+.write-side .card{background:#fff}
+@media (max-width:900px){.write-wrap{grid-template-columns:1fr}.write-side{order:2}}
+
+/* ================= v1.2.0 在线客服 ================= */
+.chat-widget{position:fixed;right:20px;bottom:20px;z-index:9998;font-size:14px}
+.chat-fab{width:54px;height:54px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,var(--brand,#2563eb),#6d5efc);color:#fff;box-shadow:0 10px 24px rgba(37,99,235,.35);display:grid;place-items:center;font-size:22px;transition:transform .18s ease}
+.chat-fab:hover{transform:translateY(-2px) scale(1.03)}
+.chat-fab-tip{position:absolute;right:64px;top:14px;background:#111827;color:#fff;font-size:12px;padding:5px 10px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s}
+.chat-widget:not(.open) .chat-fab:hover .chat-fab-tip{opacity:1}
+.chat-panel{position:absolute;right:0;bottom:70px;width:340px;max-width:calc(100vw - 32px);height:460px;max-height:calc(100vh - 120px);background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(17,24,39,.22);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(17,24,39,.06)}
+.chat-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:linear-gradient(135deg,var(--brand,#2563eb),#6d5efc);color:#fff}
+.chat-head strong{display:block;font-size:14px}
+.chat-state{font-size:11.5px;opacity:.85}
+.chat-close{border:0;background:rgba(255,255,255,.18);color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:16px;line-height:1}
+.chat-log{flex:1;overflow:auto;padding:14px;background:#f7f9fc;display:flex;flex-direction:column;gap:8px}
+.chat-msg{display:flex}
+.chat-msg.me{justify-content:flex-end}
+.chat-bubble{max-width:78%;padding:8px 12px;border-radius:12px;font-size:13.3px;line-height:1.7;word-break:break-word;white-space:pre-wrap}
+.chat-msg.them .chat-bubble{background:#fff;color:#111827;border-top-left-radius:4px;box-shadow:0 1px 2px rgba(17,24,39,.06)}
+.chat-msg.me .chat-bubble{background:var(--brand,#2563eb);color:#fff;border-top-right-radius:4px}
+.chat-hint{text-align:center;font-size:11px;color:#9aa5b4;margin-top:6px}
+.chat-form{border-top:1px solid #eef2f8;padding:10px;background:#fff}
+.chat-fields{display:flex;gap:6px;margin-bottom:6px}
+.chat-fields input{flex:1;border:1px solid #e5eaf2;border-radius:8px;padding:7px 9px;font-size:12.5px;outline:none}
+.chat-input{display:flex;gap:6px;align-items:flex-end}
+.chat-input textarea{flex:1;resize:none;border:1px solid #e5eaf2;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.6;outline:none;max-height:110px}
+.chat-input textarea:focus{border-color:var(--brand,#2563eb)}
+.chat-send{width:38px;height:38px;border:0;border-radius:10px;background:var(--brand,#2563eb);color:#fff;cursor:pointer;font-size:15px}
+.chat-tip{font-size:11.5px;color:#0e7d55;min-height:14px;margin-top:4px}
+.chat-tip.bad{color:#dc2626}
+@media (max-width:520px){.chat-panel{width:calc(100vw - 24px);height:70vh}.chat-widget{right:12px;bottom:12px}}
+.chat-panel[hidden]{display:none}
+
+/* ================= v1.2.1 省流模式 / 弱网提示 ================= */
+html.lite-mode .post-card .thumb img,
+html.lite-mode .hero-card img,
+html.lite-mode .hero-side img,
+html.lite-mode .product-card img{display:none!important}
+html.lite-mode .post-card .thumb,
+html.lite-mode .hero-card{position:relative}
+.thumb-ph{display:grid;place-items:center;width:100%;height:100%;min-height:88px;font-size:26px;font-weight:800;color:rgba(37,99,235,.55);background:linear-gradient(135deg,rgba(37,99,235,.10),rgba(109,94,252,.14))}
+html.lite-mode .post-card .excerpt{-webkit-line-clamp:2}
+html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+.lite-switch{position:fixed;left:16px;bottom:16px;z-index:9996;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:22px;border:1px solid rgba(17,24,39,.08);background:rgba(255,255,255,.92);backdrop-filter:blur(8px);font-size:12px;color:#4b5563;cursor:pointer;box-shadow:0 6px 18px rgba(17,24,39,.10)}
+.lite-switch .dot{width:9px;height:9px;border-radius:50%;background:#c9d2de}
+.lite-switch.on{color:#0e7d55;border-color:rgba(14,125,85,.25)}
+.lite-switch.on .dot{background:#12b76a}
+.weaknet-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:9997;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;background:#111827;color:#fff;font-size:13px;box-shadow:0 14px 40px rgba(17,24,39,.3)}
+.weaknet-bar .wn-txt b{color:#fbbf24}
+.weaknet-bar button{border:0;border-radius:8px;padding:6px 12px;font-size:12.5px;cursor:pointer}
+.weaknet-bar .wn-yes{background:#fbbf24;color:#111827;font-weight:700}
+.weaknet-bar .wn-no{background:rgba(255,255,255,.14);color:#e5e7eb}
+@media (max-width:520px){.weaknet-bar{flex-wrap:wrap;gap:8px}}
