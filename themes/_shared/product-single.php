@@ -46,6 +46,38 @@ $__content = add_heading_anchors($__content);
       <a class="btn-ghost" href="<?php echo e(site_url('/')); ?>#contact"><?php echo t('联系我们'); ?></a>
     </div>
     <?php echo ad_slot('article_top'); ?>
+
+    <?php if (Shop::enabled()): $__stock = Shop::stock($post['id']); ?>
+      <div class="buy-box" id="buy">
+        <div class="buy-head">
+          <strong><?php echo t('立即购买'); ?></strong>
+          <span class="buy-stock"><?php echo $__stock < 0 ? t('库存充足') : t('库存 %d 件', array($__stock)); ?></span>
+        </div>
+        <?php if (opt('shop_notice', '') !== ''): ?><div class="notice" style="margin:8px 0"><?php echo nl2br(e(opt('shop_notice'))); ?></div><?php endif; ?>
+        <?php if ($__stock === 0): ?>
+          <div class="notice warn"><?php echo t('该商品暂时缺货，可联系客服预定。'); ?></div>
+        <?php else: ?>
+          <form method="post" action="<?php echo e(site_url('/order')); ?>" class="buy-form">
+            <?php echo Security::csrfField(); ?>
+            <input type="hidden" name="post_id" value="<?php echo (int)$post['id']; ?>">
+            <div class="form-row">
+              <div><label><?php echo t('购买数量'); ?></label><input type="number" name="qty" value="1" min="1" max="99"></div>
+              <div><label><?php echo t('收货人'); ?></label><input type="text" name="contact" maxlength="30" required></div>
+            </div>
+            <div class="form-row">
+              <div><label><?php echo t('手机号'); ?></label><input type="tel" name="phone" inputmode="numeric" maxlength="11" required></div>
+              <div><label><?php echo t('合计'); ?></label><div class="buy-total" data-price="<?php echo (float)$post['price']; ?>"><?php echo e(opt('shop_currency', '¥')); ?><?php echo number_format((float)$post['price'], 2); ?></div></div>
+            </div>
+            <label><?php echo t('收货地址'); ?></label>
+            <input type="text" name="address" maxlength="200" placeholder="<?php echo e(t('省市区 + 详细地址')); ?>" required>
+            <label><?php echo t('备注（可选）'); ?></label>
+            <input type="text" name="remark" maxlength="200">
+            <button class="btn-primary" type="submit"><?php echo t('提交订单'); ?></button>
+            <p class="field-tip"><?php echo t('提交后由站长联系收款与发货，本程序不收取在线支付信息。'); ?></p>
+          </form>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
   </div>
 </div>
 

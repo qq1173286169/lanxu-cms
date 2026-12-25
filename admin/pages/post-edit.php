@@ -44,6 +44,8 @@ if (is_post()) {
         'price' => post_val('price') === '' ? null : (float)post_val('price'),
         'product_url' => mb_substr(post_val('product_url'), 0, 255),
         'gallery' => trim(post_val('gallery')),
+        // 访问密码：留空表示公开；填了就存哈希，前台输对才显示正文
+        'password' => post_val('post_password') === '' ? null : Security::hash(post_val('post_password')),
         'updated_at' => date('Y-m-d H:i:s'),
     );
     $errors = array();
@@ -61,6 +63,9 @@ if (is_post()) {
     $data['published_at'] = date('Y-m-d H:i:s', strtotime($published));
     if (!$errors) {
         if ($id) {
+            if (post_val('post_password') === '' && post_val('clear_password') !== '1') {
+                unset($data['password']); // 不填就不改动原密码
+            }
             $data['user_id'] = (int)$post['user_id'];
             DB::update('posts', $data, 'id=:w_id', array('w_id' => $id));
             audit('更新内容', '《' . $data['title'] . '》状态：' . $data['status'], 'post#' . $id);
@@ -119,12 +124,19 @@ $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
           <div class="editor-toolbar" id="editorToolbar">
             <button type="button" data-cmd="h2">H2</button>
             <button type="button" data-cmd="h3">H3</button>
+            <button type="button" data-cmd="h4" title="<?php echo t('四级标题，适合细分小节；保存后自动生成锚点'); ?>">H4</button>
             <button type="button" data-cmd="p">正文</button>
             <span class="sep"></span>
             <button type="button" data-cmd="bold" style="font-weight:700">B</button>
             <button type="button" data-cmd="italic" style="font-style:italic">I</button>
             <button type="button" data-cmd="underline" style="text-decoration:underline">U</button>
             <button type="button" data-cmd="strike" style="text-decoration:line-through">S</button>
+            <span class="sep"></span>
+            <button type="button" data-cmd="align-left" title="<?php echo t('左对齐'); ?>">⇤</button>
+            <button type="button" data-cmd="align-center" title="<?php echo t('居中'); ?>">↔</button>
+            <button type="button" data-cmd="align-right" title="<?php echo t('右对齐'); ?>">⇥</button>
+            <button type="button" data-cmd="highlight" title="<?php echo t('文字高亮'); ?>">🖍</button>
+            <button type="button" data-cmd="color" title="<?php echo t('文字颜色'); ?>">A</button>
             <span class="sep"></span>
             <button type="button" data-cmd="ul">• <?php echo t('列表'); ?></button>
             <button type="button" data-cmd="ol">1. <?php echo t('列表'); ?></button>
@@ -133,13 +145,14 @@ $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
             <button type="button" data-cmd="link">🔗</button>
             <button type="button" data-cmd="anchor" title="<?php echo t('插入页内锚点链接：可跳到本文任意 H2/H3 标题'); ?>">#↗</button>
             <button type="button" data-cmd="image"><?php echo t('图片'); ?></button>
+            <button type="button" data-cmd="media" title="<?php echo t('从媒体库插入已有图片，不用重复上传'); ?>"><?php echo t('媒体库'); ?></button>
             <button type="button" data-cmd="table"><?php echo t('表格'); ?></button>
             <button type="button" data-cmd="hr">—</button>
             <span class="sep"></span>
             <button type="button" data-cmd="clear"><?php echo t('清除格式'); ?></button>
             <button type="button" data-cmd="source">HTML</button>
             <button type="button" data-cmd="full">⛶</button>
-            <span style="margin-left:auto;font-size:12px;color:#9aa6b6;padding:6px"><?php echo t('支持粘贴图片、拖拽上传'); ?></span>
+            <span style="margin-left:auto;font-size:12px;color:#9aa6b6;padding:6px" id="draftState"><?php echo t('支持粘贴图片、拖拽上传'); ?><?php echo t('；草稿自动保存'); ?></span>
           </div>
           <div class="editor-area" id="contentArea" contenteditable="true" data-placeholder="<?php echo t('开始写作… 支持标题、列表、引用、代码、图片与表格'); ?>"><?php echo $editorContent; ?></div>
           <textarea class="code" id="sourceArea" style="display:none;border:0;border-radius:0;width:100%;padding:18px" spellcheck="false"></textarea>
@@ -219,6 +232,14 @@ $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
         <div class="field">
           <label class="f"><?php echo t('标签'); ?></label>
           <input type="text" name="tags" value="<?php echo e(implode(',', $tagNames)); ?>" placeholder="<?php echo t('多个标签用逗号分隔'); ?>">
+        </div>
+        <div class="field">
+          <label class="f"><?php echo t('访问密码（可选）'); ?></label>
+          <input type="text" name="post_password" value="" autocomplete="new-password" placeholder="<?php echo $post['password'] ? t('已设置密码，留空表示不修改') : t('留空 = 所有人可读'); ?>">
+          <?php if ($post['password']): ?>
+            <label class="check" style="margin-top:6px"><input type="checkbox" name="clear_password" value="1"><span><?php echo t('清除密码，改为公开'); ?></span></label>
+          <?php endif; ?>
+          <div class="hint"><?php echo t('设置后前台只显示密码框，输入正确才显示正文；搜索引擎拿不到正文（自动 noindex）。密码只存哈希，忘了只能重设。'); ?></div>
         </div>
         <label class="check"><input type="checkbox" name="is_top" value="1" <?php echo (int)$post['is_top'] === 1 ? 'checked' : ''; ?>><span><?php echo t('置顶显示'); ?></span></label>
         <label class="check"><input type="checkbox" name="allow_comment" value="1" <?php echo (int)$post['allow_comment'] === 1 ? 'checked' : ''; ?>><span><?php echo t('允许评论'); ?></span></label>

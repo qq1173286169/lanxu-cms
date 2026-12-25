@@ -23,6 +23,7 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
 <?php if (opt_bool('pwa_enable')): ?><link rel="manifest" href="<?php echo e(site_url('/manifest.webmanifest')); ?>"><?php endif; ?>
 <link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>">
 <link rel="stylesheet" href="<?php echo e(asset('/assets/css/app.css')); ?>">
+<?php theme_include('ui-vars'); ?>
 <?php if (!opt('site_favicon')): ?><link rel="alternate icon" href="<?php echo e(asset('/assets/img/favicon.ico')); ?>"><?php endif; ?>
 <?php if (trim(opt('custom_css')) !== ''): ?>
 <style id="customCss"><?php echo opt('custom_css'); ?></style>

@@ -1,0 +1,11 @@
+/* Magazine：三栏杂志风，适合图文资讯 */
+.post-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.post-card{border:1px solid #e9edf4;border-radius:var(--radius);overflow:hidden;background:#fff;transition:.18s;height:100%}
+.post-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(30,50,90,.09)}
+.post-card .card-cover{aspect-ratio:16/10}
+.post-card h3{font-size:16.5px;line-height:1.45;padding:0 14px;margin:12px 0 6px}
+.post-card .card-meta{padding:0 14px 12px}
+.post-card .card-excerpt{padding:0 14px;color:#6b7787;font-size:13.5px}
+.article,.card{border-radius:var(--radius)}
+.site-header{border-bottom:1px solid #eef1f6;background:rgba(255,255,255,.92);backdrop-filter:blur(10px)}
+.hero-main{border-radius:var(--radius)}

@@ -4,6 +4,16 @@
  */
 require dirname(__DIR__) . '/app/bootstrap.php';
 
+/* 后台入口保护：设置了自定义入口后，直接访问 /admin 会跳到新入口（旧书签仍可用） */
+if (!defined('MOYU_ADMIN_ENTRY')) {
+    $__entry = trim((string)opt('admin_path', 'admin'));
+    if ($__entry !== '' && $__entry !== 'admin') {
+        $__q = isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '';
+        header('Location: ' . site_url('/' . $__entry . '.php' . $__q), true, 302);
+        exit;
+    }
+}
+
 $p = get_val('p', 'dashboard');
 $pages = array('dashboard', 'posts', 'post-edit', 'categories', 'comments', 'attachments', 'ads', 'links', 'users', 'logs', 'settings', 'optimize', 'seo-check', 'profile');
 if (!in_array($p, $pages, true)) {
@@ -111,12 +121,19 @@ $counts = array(
     'products' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'product\''),
     'comments_pending' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'pending\''),
     'attachments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments')),
+    'orders_pending' => 0,
 );
+// 订单表可能是升级后新建的，单独取，取不到就当 0，避免后台整页 500
+try {
+    $counts['orders_pending'] = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('orders') . ' WHERE status=?', array('pending'));
+} catch (Exception $e) {
+    $counts['orders_pending'] = 0;
+}
 $titleMap = array(
     'dashboard' => t('控制台'), 'posts' => t('文章管理'), 'post-edit' => t('编辑内容'),
     'categories' => t('分类管理'), 'comments' => t('评论审核'), 'attachments' => t('附件管理'),
     'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
-    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'),
+    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'),
     'profile' => t('个人资料'),
 );
 $pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
@@ -146,6 +163,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <a class="nav-link <?php echo $p === 'dashboard' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=dashboard')); ?>"><i class="ico">▤</i><?php echo t('控制台'); ?></a>
     <a class="nav-link <?php echo in_array($p, array('posts', 'post-edit'), true) ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts')); ?>"><i class="ico">✎</i><?php echo t('文章管理'); ?><span class="badge"><?php echo $counts['posts']; ?></span></a>
     <a class="nav-link <?php echo (get_val('type') === 'product' && $p === 'posts') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><i class="ico">◈</i><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
+    <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><i class="ico">🧾</i><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
     <a class="nav-link <?php echo $p === 'categories' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=categories')); ?>"><i class="ico">☰</i><?php echo t('分类管理'); ?></a>
     <a class="nav-link <?php echo $p === 'comments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=comments')); ?>"><i class="ico">💬</i><?php echo t('评论审核'); ?><?php if ($counts['comments_pending']): ?><span class="badge warn"><?php echo $counts['comments_pending']; ?></span><?php endif; ?></a>
     <a class="nav-link <?php echo $p === 'attachments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=attachments')); ?>"><i class="ico">🖼</i><?php echo t('附件管理'); ?><span class="badge"><?php echo $counts['attachments']; ?></span></a>

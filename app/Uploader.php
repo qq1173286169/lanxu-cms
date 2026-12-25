@@ -95,8 +95,24 @@ class Uploader
             }
         }
         $rel = $dir . '/' . $filename;
+        // 对象存储：上传到远端后按设置决定是否删除本地副本
+        $publicUrl = site_url($rel);
+        $remoteUsed = 0;
+        if (Storage::enabled()) {
+            $up = Storage::put($target, ltrim($rel, '/'), $mime);
+            if ($up[0]) {
+                $publicUrl = $up[1];
+                $remoteUsed = 1;
+                if (!opt_bool('storage_keep_local', false)) {
+                    @unlink($target);
+                }
+            } else {
+                // 远端失败不阻断发布：保留本地文件，前台照常访问
+                audit('对象存储上传失败', $rel . '：' . $up[1], 'attachment');
+            }
+        }
         $data = array(
-            'post_id' => (int)$postId, 'user_id' => (int)$userId, 'path' => $rel, 'url' => site_url($rel),
+            'post_id' => (int)$postId, 'user_id' => (int)$userId, 'path' => $rel, 'url' => $publicUrl,
             'name' => mb_substr($name, 0, 200), 'mime' => $mime, 'ext' => $ext,
             'size' => filesize($target), 'width' => $width, 'height' => $height,
             'created_at' => date('Y-m-d H:i:s'),
@@ -104,9 +120,13 @@ class Uploader
         if (has_col('attachments', 'optimized')) {
             $data['optimized'] = isset($optimized) ? (int)$optimized : 0;
         }
+        if (has_col('attachments', 'driver')) {
+            $data['driver'] = $remoteUsed ? Storage::driver() : 'local';
+        }
         $id = DB::insert('attachments', $data);
-        audit('上传附件', '文件：' . $name . '（' . round(filesize($target) / 1024, 1) . ' KB）', 'attachment#' . $id);
-        return array('ok' => true, 'id' => $id, 'path' => $rel, 'url' => site_url($rel), 'msg' => t('上传成功'));
+        $sizeKb = is_file($target) ? round(filesize($target) / 1024, 1) : 0;
+        audit('上传附件', '文件：' . $name . '（' . $sizeKb . ' KB，' . ($remoteUsed ? Storage::label() : t('本地服务器')) . '）', 'attachment#' . $id);
+        return array('ok' => true, 'id' => $id, 'path' => $rel, 'url' => $publicUrl, 'msg' => t('上传成功'));
     }
 
     /** 仅等比缩小到指定宽度（不做无损处理，无损走 Image::optimizeFile） */
@@ -201,6 +221,10 @@ class Uploader
             $abs = ROOT . $row['path'];
             if (is_file($abs)) {
                 @unlink($abs);
+            }
+            // 本地已删的远端副本也要清理，避免对象存储里越堆越多
+            if (Storage::enabled()) {
+                Storage::delete(ltrim($row['path'], '/'));
             }
         }
         DB::delete('attachments', 'id=?', array($id));

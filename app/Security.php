@@ -212,11 +212,66 @@ class Security
         return $a . ' + ' . $b;
     }
 
+    /** 当前验证码形式：math / slider / off */
+    public static function captchaType()
+    {
+        if (!opt_bool('login_captcha', true)) {
+            return 'off';
+        }
+        $t2 = (string)opt('captcha_type', 'math');
+        return in_array($t2, array('math', 'slider', 'off'), true) ? $t2 : 'math';
+    }
+
+    /** 滑动解锁：生成目标位置并写入 session */
+    public static function sliderNew()
+    {
+        $x = random_int(42, 78); // 目标百分比位置
+        $_SESSION['_slide'] = array('x' => $x, 't' => time());
+        return $x;
+    }
+
+    /** 输出滑动解锁片段 */
+    public static function sliderHtml()
+    {
+        $x = self::sliderNew();
+        $html = '<div class="slider-row" data-slider data-target="' . (int)$x . '">'
+            . '<label>' . t('安全验证') . '</label>'
+            . '<div class="slider-track" id="sliderTrack">'
+            . '<div class="slider-fill"></div>'
+            . '<div class="slider-handle" id="sliderHandle" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">→</div>'
+            . '<span class="slider-tip">' . t('按住滑块，拖到最右侧') . '</span>'
+            . '</div>'
+            . '<input type="hidden" name="slide_x" id="sliderValue" value="">'
+            . '<p class="field-tip">' . t('拖到最右边即可，比算术题更适合手机操作。') . '</p>'
+            . '</div>';
+        return $html;
+    }
+
+    /** 校验滑动解锁 */
+    public static function sliderCheck($input)
+    {
+        $s = isset($_SESSION['_slide']) ? $_SESSION['_slide'] : null;
+        unset($_SESSION['_slide']);
+        if (!$s) {
+            return false;
+        }
+        if (time() - (int)$s['t'] > 600) {
+            return false;
+        }
+        $v = (int)$input;
+        // 允许 3% 误差，防止手抖；拖动不足说明是脚本
+        return $v >= 90 && $v <= 105;
+    }
+
     /** 输出验证码表单片段（未启用时返回空串） */
     public static function captchaHtml()
     {
-        if (!opt_bool('login_captcha', true)) {
+        $type = self::captchaType();
+        if ($type === 'off') {
             return '';
+        }
+        if ($type === 'slider') {
+            return self::sliderHtml();
         }
         $q = self::captchaNew();
         return '<div class="captcha-row">'
@@ -233,6 +288,9 @@ class Security
     /** 校验验证码（一次性，10 分钟内有效） */
     public static function captchaCheck($input)
     {
+        if (self::captchaType() === 'slider') {
+            return self::sliderCheck(isset($_POST['slide_x']) ? $_POST['slide_x'] : 0);
+        }
         $c = isset($_SESSION['_cap']) ? $_SESSION['_cap'] : null;
         unset($_SESSION['_cap']);
         if (!$c) {

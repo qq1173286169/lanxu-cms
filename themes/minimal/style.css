@@ -1,0 +1,16 @@
+/* Minimal：极简长文，窄栏、留白、衬线标题 */
+.site-header{background:#fff;border-bottom:1px solid #f0f0f0}
+.header-inner{max-width:820px}
+.layout{grid-template-columns:1fr!important;max-width:820px;margin:0 auto}
+.sidebar{display:none}
+.post-list{display:block}
+.post-card{border:0;border-bottom:1px solid #f0f0f0;border-radius:0;padding:22px 0;background:transparent;box-shadow:none}
+.post-card:hover{transform:none;box-shadow:none}
+.post-card .card-cover{display:none}
+.post-card h3{font-size:21px;font-weight:600;letter-spacing:.2px;margin:0 0 8px}
+.post-card .card-excerpt{color:#5c6572;line-height:1.85}
+.hero{display:none}
+.article{box-shadow:none;border:0;padding:0}
+.article-body{font-size:17px;line-height:1.95}
+.article-body h2,.article-body h3{letter-spacing:.3px}
+.site-footer{background:#fff;border-top:1px solid #f0f0f0;color:#8a929e}

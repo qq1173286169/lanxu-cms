@@ -544,3 +544,37 @@ h2:target,h3:target,h4:target{animation:anchorFlash 1.6s ease}
 .btn-code:hover{border-color:var(--brand);background:var(--brand-soft)}
 .btn-code[disabled]{color:var(--muted);cursor:not-allowed;background:var(--bg)}
 .code-hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.7}
+
+/* ---------- v1.1.0：滑动解锁 / 短信 / 商城 / 首页区块 ---------- */
+.auth-sep{display:flex;align-items:center;gap:10px;margin:18px 0 10px;color:#9aa4b2;font-size:12.5px}
+.auth-sep:before,.auth-sep:after{content:"";flex:1;height:1px;background:#e8ecf2}
+.sms-form{margin-bottom:6px}
+.slider-row{margin-top:12px}
+.slider-track{position:relative;height:44px;border-radius:24px;background:#eef2f8;overflow:hidden;user-select:none;touch-action:none}
+.slider-fill{position:absolute;left:0;top:0;bottom:0;width:44px;background:linear-gradient(90deg,rgba(45,108,223,.16),rgba(45,108,223,.3));transition:width .06s linear}
+.slider-handle{position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid #dbe3ef;box-shadow:0 2px 8px rgba(20,40,80,.14);display:flex;align-items:center;justify-content:center;color:#2d6cdf;font-weight:700;cursor:grab;transition:left .06s linear;z-index:2}
+.slider-handle:active{cursor:grabbing}
+.slider-handle.done{background:#2d6cdf;color:#fff;border-color:#2d6cdf}
+.slider-tip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#98a3b3;font-size:13px;pointer-events:none}
+.slider-track.ok .slider-tip{color:#1a9c62;font-weight:600}
+.buy-box{margin-top:18px;border:1px solid #e8ecf2;border-radius:14px;padding:16px;background:#fbfcfe}
+.buy-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.buy-stock{font-size:12.5px;color:#7a8698}
+.buy-form label{display:block;margin:8px 0 4px;font-size:13px;color:#485464}
+.buy-form input{width:100%;padding:10px 12px;border:1px solid #dfe5ee;border-radius:9px;font-size:14px}
+.buy-form .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.buy-total{font-size:18px;font-weight:700;color:var(--brand);padding:8px 0}
+.order-card{border:1px solid #e8ecf2;border-radius:12px;overflow:hidden;margin-top:10px}
+.order-row{display:flex;justify-content:space-between;gap:14px;padding:10px 14px;border-bottom:1px solid #f1f4f9;font-size:14px}
+.order-row:last-child{border-bottom:0}
+.order-row>span:first-child{color:#7a8698;flex:none}
+.cat-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:8px 0 22px}
+.cat-card{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid #e8ecf2;border-radius:12px;background:#fff;transition:.18s}
+.cat-card:hover{border-color:var(--brand);transform:translateY(-2px)}
+.cat-card strong{font-size:15px}
+.cat-card span{font-size:12.5px;color:#8b96a6}
+.home-block{margin:0 0 22px}
+.tag-cloud{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.tag-item{padding:5px 11px;border-radius:20px;background:#f2f5fa;color:#485464;font-size:13px}
+.tag-item:hover{background:var(--brand-soft);color:var(--brand)}
+@media (max-width:640px){.buy-form .form-row{grid-template-columns:1fr}}

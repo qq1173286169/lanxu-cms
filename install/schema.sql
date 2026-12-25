@@ -21,8 +21,10 @@ CREATE TABLE IF NOT EXISTS `{{p}}users` (
   `last_login_at` datetime DEFAULT NULL,
   `last_login_ip` varchar(64) DEFAULT NULL,
   `last_login_ua` varchar(255) DEFAULT NULL,
+  `phone` varchar(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`),
+  KEY `idx_phone` (`phone`),
   KEY `idx_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -58,6 +60,9 @@ CREATE TABLE IF NOT EXISTS `{{p}}posts` (
   `views` int(11) unsigned NOT NULL DEFAULT '0',
   `likes` int(11) unsigned NOT NULL DEFAULT '0',
   `price` decimal(10,2) DEFAULT NULL,
+  `stock` int(11) NOT NULL DEFAULT '-1',
+  `sku` varchar(64) DEFAULT NULL,
+  `password` varchar(255) DEFAULT NULL,
   `product_url` varchar(255) DEFAULT NULL,
   `gallery` text,
   `seo_title` varchar(200) DEFAULT NULL,
@@ -226,3 +231,41 @@ CREATE TABLE IF NOT EXISTS `{{p}}oauth_users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+
+-- 短信验证码（v1.1.0）
+CREATE TABLE IF NOT EXISTS `{{p}}sms_codes` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `phone` varchar(20) NOT NULL,
+  `code` varchar(255) NOT NULL,
+  `purpose` varchar(20) NOT NULL DEFAULT 'login',
+  `ip` varchar(64) DEFAULT '',
+  `used` tinyint(1) NOT NULL DEFAULT '0',
+  `expires_at` datetime DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_phone` (`phone`,`purpose`),
+  KEY `idx_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 订单（v1.1.0 轻量商城）
+CREATE TABLE IF NOT EXISTS `{{p}}orders` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `order_no` varchar(32) NOT NULL,
+  `post_id` int(11) unsigned NOT NULL DEFAULT '0',
+  `user_id` int(11) unsigned NOT NULL DEFAULT '0',
+  `title` varchar(200) DEFAULT '',
+  `price` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `qty` int(11) NOT NULL DEFAULT '1',
+  `amount` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `contact` varchar(50) DEFAULT '',
+  `phone` varchar(20) DEFAULT '',
+  `address` varchar(255) DEFAULT '',
+  `remark` varchar(255) DEFAULT '',
+  `status` varchar(20) NOT NULL DEFAULT 'pending',
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_order_no` (`order_no`),
+  KEY `idx_status` (`status`),
+  KEY `idx_post` (`post_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

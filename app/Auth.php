@@ -67,6 +67,40 @@ class Auth
         }
     }
 
+    /** 按手机号查用户（短信登录 / 找回密码用） */
+    public static function findByPhone($phone)
+    {
+        if (!has_col('users', 'phone')) {
+            return null;
+        }
+        return DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE phone=? LIMIT 1', array($phone));
+    }
+
+    /**
+     * 直接以某个用户身份建立会话（短信验证通过后调用，跳过密码）
+     * @return array array(bool, string)
+     */
+    public static function loginAs($u, $remember = false)
+    {
+        if (!$u || (int)$u['status'] !== 1) {
+            return array(false, t('账号不存在或被禁用'));
+        }
+        session_regenerate_id(true);
+        $_SESSION['uid'] = (int)$u['id'];
+        self::$user = $u;
+        self::$loaded = true;
+        DB::update('users', array(
+            'last_login_at' => date('Y-m-d H:i:s'),
+            'last_login_ip' => Security::ip(),
+            'last_login_ua' => mb_substr(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', 0, 255),
+        ), 'id=:w_id', array('w_id' => $u['id']));
+        if ($remember) {
+            setcookie('my_remember', base64_encode($u['id'] . '|' . substr(hash_hmac('sha256', $u['username'] . $u['password'], config('app_key')), 0, 32)), time() + 86400 * 30, '/', '', false, true);
+        }
+        audit('验证码登录', '用户 ' . $u['username'] . ' 通过短信验证码登录；IP：' . Security::ip(), 'login');
+        return array(true, t('登录成功'));
+    }
+
     public static function login($account, $password, $remember = false)
     {
         $account = trim($account);

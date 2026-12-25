@@ -1,0 +1,109 @@
+<?php
+/** 订单管理（轻量商城） */
+$status = get_val('status', '');
+$allowed = array('', 'pending', 'paid', 'shipped', 'done', 'cancelled');
+if (!in_array($status, $allowed, true)) {
+    $status = '';
+}
+if (is_post() && post_val('act') === 'orderstatus') {
+    if (!Security::csrfCheck()) {
+        flash('error', t('表单已过期，请刷新重试'));
+    } else {
+        $ok = Shop::setStatus((int)post_val('id'), post_val('status'));
+        flash($ok ? 'success' : 'error', $ok ? t('订单状态已更新') : t('更新失败，订单不存在'));
+    }
+    redirect('/admin/index.php?p=orders&status=' . $status);
+}
+$per = 20;
+$page = max(1, (int)get_val('page', 1));
+$total = Shop::countOrders($status);
+$rows = Shop::listOrders($status, $per, ($page - 1) * $per);
+?>
+<div class="card">
+  <div class="card-head">
+    <h2><?php echo t('订单管理'); ?></h2>
+    <span class="hint"><?php echo t('共 %d 条', array($total)); ?></span>
+  </div>
+  <?php if (!Shop::enabled()): ?>
+    <div class="notice warn" style="margin:0 0 12px">
+      <?php echo t('商城当前处于关闭状态，前台不会出现购买按钮；已有订单仍可在这里处理。'); ?>
+      <a href="<?php echo e(admin_url('p=settings&tab=shop')); ?>"><?php echo t('去开启'); ?> →</a>
+    </div>
+  <?php endif; ?>
+  <div class="tabs-line" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+    <?php
+    $labels = array('' => t('全部'), 'pending' => t('待付款'), 'paid' => t('已付款'), 'shipped' => t('已发货'), 'done' => t('已完成'), 'cancelled' => t('已取消'));
+    foreach ($labels as $k => $n):
+        $cnt = Shop::countOrders($k);
+    ?>
+      <a class="btn small <?php echo $status === $k ? 'primary' : ''; ?>" href="<?php echo e(admin_url('p=orders&status=' . $k)); ?>"><?php echo e($n); ?>（<?php echo $cnt; ?>）</a>
+    <?php endforeach; ?>
+  </div>
+
+  <?php if (!$rows): ?>
+    <div class="empty-state"><div class="big">🧾</div><p><?php echo t('还没有订单。前台产品页被下单后会出现在这里。'); ?></p></div>
+  <?php else: ?>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th><?php echo t('订单号'); ?></th>
+            <th><?php echo t('商品'); ?></th>
+            <th><?php echo t('金额'); ?></th>
+            <th><?php echo t('买家'); ?></th>
+            <th><?php echo t('收货信息'); ?></th>
+            <th><?php echo t('状态'); ?></th>
+            <th><?php echo t('下单时间'); ?></th>
+            <th><?php echo t('操作'); ?></th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($rows as $o): ?>
+            <tr>
+              <td><code><?php echo e($o['order_no']); ?></code></td>
+              <td>
+                <?php if ((int)$o['post_id'] > 0): ?>
+                  <a href="<?php echo e(site_url('/post/' . $o['post_id'])); ?>" target="_blank"><?php echo e($o['title']); ?></a>
+                <?php else: ?><?php echo e($o['title']); ?><?php endif; ?>
+                <div class="hint">× <?php echo (int)$o['qty']; ?></div>
+              </td>
+              <td><strong>¥<?php echo number_format((float)$o['amount'], 2); ?></strong></td>
+              <td>
+                <?php echo e($o['contact']); ?>
+                <div class="hint"><?php echo e($o['phone']); ?></div>
+              </td>
+              <td style="max-width:240px">
+                <?php echo e($o['address']); ?>
+                <?php if ($o['remark'] !== ''): ?><div class="hint"><?php echo t('备注：'); ?><?php echo e($o['remark']); ?></div><?php endif; ?>
+              </td>
+              <td><span class="pill <?php echo $o['status'] === 'pending' ? 'orange' : ($o['status'] === 'cancelled' ? '' : 'green'); ?>"><?php echo e(Shop::statusLabel($o['status'])); ?></span></td>
+              <td class="hint"><?php echo e($o['created_at']); ?></td>
+              <td>
+                <form method="post" action="<?php echo e(admin_url('p=orders&status=' . $status)); ?>" style="display:flex;gap:6px">
+                  <?php echo Security::csrfField(); ?>
+                  <input type="hidden" name="act" value="orderstatus">
+                  <input type="hidden" name="id" value="<?php echo (int)$o['id']; ?>">
+                  <select name="status" style="padding:5px 8px;border-radius:7px;border:1px solid #dde3ec">
+                    <?php foreach (array('pending', 'paid', 'shipped', 'done', 'cancelled') as $st): ?>
+                      <option value="<?php echo $st; ?>" <?php echo $o['status'] === $st ? 'selected' : ''; ?>><?php echo e(Shop::statusLabel($st)); ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                  <button class="btn small primary" type="submit"><?php echo t('保存'); ?></button>
+                </form>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <?php echo paginate($page, $total, $per, admin_url('p=orders&status=' . $status)); ?>
+  <?php endif; ?>
+</div>
+<div class="card" style="box-shadow:none">
+  <div class="card-head"><h2><?php echo t('发货与售后提示'); ?></h2></div>
+  <div class="hint" style="line-height:2">
+    <div>1. <?php echo t('收到买家付款后，把状态改为「已付款」，再填快递单号线下发给买家，然后改为「已发货」。'); ?></div>
+    <div>2. <?php echo t('取消订单会自动把库存加回去，所以请用状态里的「已取消」，不要直接删数据。'); ?></div>
+    <div>3. <?php echo t('订单里的手机号和地址属于个人信息，仅用于发货，请勿导出外传。'); ?></div>
+  </div>
+</div>

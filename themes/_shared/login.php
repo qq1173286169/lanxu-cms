@@ -19,6 +19,23 @@ theme_include('header');
       </label>
       <button class="btn-primary" type="submit"><?php echo t('登录'); ?></button>
     </form>
+    <?php if (opt_bool('sms_login_enable', false) && Sms::enabled()): ?>
+      <div class="auth-sep"><span><?php echo t('或使用手机号验证码'); ?></span></div>
+      <form method="post" action="<?php echo e(site_url('/login')); ?>" class="sms-form">
+        <?php echo Security::csrfField(); ?>
+        <input type="hidden" name="mode" value="sms">
+        <label><?php echo t('手机号'); ?></label>
+        <input type="tel" name="phone" inputmode="numeric" maxlength="11" placeholder="13800000000" required>
+        <label><?php echo t('短信验证码'); ?></label>
+        <div class="code-row">
+          <input type="text" name="sms_code" inputmode="numeric" maxlength="6" placeholder="<?php echo e(t('6 位数字')); ?>" required>
+          <button type="button" class="btn-ghost" data-sms-send data-purpose="login" data-phone-field="phone"><?php echo t('获取验证码'); ?></button>
+        </div>
+        <?php echo Security::captchaHtml(); ?>
+        <button class="btn-primary" type="submit"><?php echo t('验证码登录'); ?></button>
+      </form>
+      <p class="field-tip"><?php echo t('没注册过手机号？请先用邮箱注册并在个人中心绑定，或直接使用上面的邮箱登录。'); ?></p>
+    <?php endif; ?>
     <?php if (OAuth::enabled('qq') || OAuth::enabled('wechat') || OAuth::enabled('weibo')): ?>
       <div class="oauth-row">
         <?php foreach (array('qq', 'wechat', 'weibo') as $__p): if (!OAuth::enabled($__p)) continue; ?>

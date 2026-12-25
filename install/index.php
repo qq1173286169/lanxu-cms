@@ -250,7 +250,14 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // 建表是 DDL，会隐式提交，所以事务从这里开始：数据写入要么全成、要么全回滚
-            $pdo->beginTransaction();
+            // 某些环境（如 Dolt、部分云数据库代理）默认已开启事务，beginTransaction 会抛异常，这里要容错
+            try {
+                if (!$pdo->inTransaction()) {
+                    $pdo->beginTransaction();
+                }
+            } catch (Exception $e) {
+                // 不支持显式事务就退化为逐条提交，不影响安装结果
+            }
 
             $defaults = include $root . '/app/defaults.php';
             $defaults['site_name'] = $site['name'];
@@ -306,7 +313,13 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->exec('UPDATE `' . $db['prefix'] . 'posts` SET `price`=9800.00 WHERE `slug`=\'demo-product\'');
             }
 
-            $pdo->commit();
+            try {
+                if ($pdo->inTransaction()) {
+                    $pdo->commit();
+                }
+            } catch (Exception $e) {
+                // 忽略：数据已逐条写入
+            }
             } // end if (!$hasOld || force_wipe)
 
             // 5. 写配置
@@ -567,7 +580,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>MoYu CMS v1.0.10</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>MoYu CMS v1.1.0</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>

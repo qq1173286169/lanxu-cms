@@ -32,7 +32,11 @@
       <div>© <?php echo date('Y'); ?> <?php echo e(opt('site_name')); ?>. <?php echo e(opt('footer_text') !== '' ? opt('footer_text') : t('保留所有权利')); ?></div>
       <div class="beian">
         <?php echo icp_link(); ?><?php echo police_link(); ?>
-        <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank">sitemap</a>
+        <?php if (opt_bool('footer_show_sitemap', true)): ?>
+          <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank">sitemap.xml</a>
+          <a href="<?php echo e(site_url('/sitemap.html')); ?>" target="_blank">sitemap.html</a>
+        <?php endif; ?>
+        <?php if (opt_bool('footer_show_rss', true)): ?><a href="<?php echo e(site_url('/rss.xml')); ?>" target="_blank">RSS</a><?php endif; ?>
       </div>
     </div>
   </div>

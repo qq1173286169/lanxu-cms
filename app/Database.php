@@ -37,6 +37,12 @@ class DB
         return '`' . self::$prefix . $name . '`';
     }
 
+    /** 不带反引号的表名，用于 DDL（CREATE / ALTER）拼接，避免出现双反引号 */
+    public static function raw($name)
+    {
+        return self::$prefix . $name;
+    }
+
     public static function run($sql, array $params = array())
     {
         if (!self::$pdo) {
@@ -87,7 +93,9 @@ class DB
             $params['s_' . $k] = $v;
         }
         foreach ($wp as $k => $v) {
-            $params['w_' . $k] = $v;
+            // 兼容两种写法：array('id'=>1) 或 array('w_id'=>1)，避免出现 :w_id 绑不上 w_w_id 的 HY093
+            $key = (strpos($k, 'w_') === 0) ? $k : 'w_' . $k;
+            $params[$key] = $v;
         }
         $sql = 'UPDATE ' . self::table($table) . ' SET ' . implode(',', $sets) . ' WHERE ' . $where;
         self::run($sql, $params);

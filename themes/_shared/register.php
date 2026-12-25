@@ -10,7 +10,26 @@ theme_include('header');
     <?php if (!opt_bool('allow_register')): ?>
       <div class="notice"><?php echo t('本站暂未开放注册，欢迎使用第三方账号登录。'); ?></div>
     <?php else: ?>
+      <?php if (opt_bool('sms_register_enable', false) && Sms::enabled()): ?>
+      <div class="auth-sep"><span><?php echo t('手机号快速注册'); ?></span></div>
       <form method="post" action="<?php echo e(site_url('/register')); ?>">
+        <?php echo Security::csrfField(); ?>
+        <input type="hidden" name="mode" value="phone">
+        <label><?php echo t('手机号'); ?></label>
+        <input type="tel" name="phone" inputmode="numeric" maxlength="11" placeholder="13800000000" required>
+        <label><?php echo t('短信验证码'); ?></label>
+        <div class="code-row">
+          <input type="text" name="sms_code" inputmode="numeric" maxlength="6" required>
+          <button type="button" class="btn-ghost" data-sms-send data-purpose="register" data-phone-field="phone"><?php echo t('获取验证码'); ?></button>
+        </div>
+        <label><?php echo t('设置密码'); ?></label>
+        <input type="password" name="password" minlength="6" required>
+        <?php echo Security::captchaHtml(); ?>
+        <button class="btn-primary" type="submit"><?php echo t('注册'); ?></button>
+      </form>
+      <div class="auth-sep"><span><?php echo t('或使用邮箱注册'); ?></span></div>
+    <?php endif; ?>
+    <form method="post" action="<?php echo e(site_url('/register')); ?>">
         <?php echo Security::csrfField(); ?>
         <label><?php echo t('用户名'); ?></label>
         <input type="text" name="username" required maxlength="20" value="<?php echo e(post_val('username')); ?>">

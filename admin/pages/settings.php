@@ -14,6 +14,10 @@ $tabs = array(
     'mail' => t('⑪ 邮件通知'),
     'code' => t('⑫ 自定义代码'),
     'push' => t('⑬ 站长收录推送'),
+    'storage' => t('⑭ 对象存储'),
+    'home' => t('⑮ 首页 DIY'),
+    'login' => t('⑯ 短信与滑块验证'),
+    'shop' => t('⑰ 商城与订单'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
@@ -23,15 +27,17 @@ if (!isset($tabs[$tab])) {
 $fieldsMap = array(
     'general' => array('site_name', 'site_subtitle', 'site_url', 'site_description', 'site_keywords', 'site_logo', 'site_logo_dark', 'site_favicon',
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
-        'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register',
-        'grayscale_mode', 'grayscale_dates', 'default_cover'),
+        'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
+        'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
+        'grayscale_mode', 'grayscale_dates', 'default_cover',
+        'avatar_show', 'avatar_local_cache', 'avatar_source', 'gravatar_mirror'),
     'rewrite' => array('url_rewrite'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
-    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'static_version', 'http3_alt_svc', 'preload_css'),
+    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
     'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
@@ -44,12 +50,24 @@ $fieldsMap = array(
     'code' => array('custom_css', 'custom_js'),
     'push' => array('push_enable', 'push_on_publish', 'push_on_view', 'push_daily_limit',
         'push_baidu_site', 'push_baidu_token', 'push_indexnow_key', 'push_google_json'),
+    'storage' => array('storage_driver', 'storage_keep_local', 'storage_cdn',
+        's3_endpoint', 's3_region', 's3_bucket', 's3_key', 's3_secret', 's3_path_style',
+        'oss_endpoint', 'oss_bucket', 'oss_key', 'oss_secret',
+        'cos_region', 'cos_bucket', 'cos_key', 'cos_secret',
+        'webdav_url', 'webdav_user', 'webdav_pass'),
+    'login' => array('sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
+        'sms_code_ttl', 'sms_daily_limit', 'sms_ip_limit', 'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'captcha_type'),
+    'shop' => array('shop_enable', 'shop_currency', 'shop_notice', 'shop_contact'),
+    'home' => array('home_order', 'ui_sticky_header', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
-    'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
+    'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view');
+    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
+    'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache',
+    'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
+    'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on');
 
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
@@ -131,7 +149,7 @@ if (is_post() && post_val('act') === 'save') {
             if ($k === 'site_url' || $k === 'cdn_domain') {
                 $new = rtrim($new, '/');
             }
-            if ($k === 'theme' && !in_array($new, array('dux', 'justnews'), true)) {
+            if ($k === 'theme' && !in_array($new, array('dux', 'justnews', 'magazine', 'minimal'), true)) {
                 $new = 'dux';
             }
             if ($k === 'grayscale_mode' && !in_array($new, array('off', 'on', 'auto'), true)) {
@@ -141,6 +159,23 @@ if (is_post() && post_val('act') === 'save') {
         if ((string)$old !== (string)$new) {
             $changed[] = $k . '：' . mb_substr((string)$old, 0, 30) . ' → ' . mb_substr((string)$new, 0, 30);
             opt_set($k, $new);
+        }
+        // 后台入口变更时，生成/清理入口文件
+        if ($k === 'admin_path') {
+            $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower($new));
+            if (strlen($slug) < 3 || strlen($slug) > 30 || $slug === 'admin') {
+                $slug = 'admin';
+                opt_set('admin_path', 'admin');
+            } else {
+                opt_set('admin_path', $slug);
+            }
+            if ($old !== '' && $old !== 'admin' && is_file(ROOT . '/' . $old . '.php')) {
+                @unlink(ROOT . '/' . $old . '.php');
+            }
+            if ($slug !== 'admin') {
+                $code = "<?php\n// 自定义后台入口（由系统生成，删除本文件后台将不可用）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire __DIR__ . '/admin/index.php';\n";
+                @file_put_contents(ROOT . '/' . $slug . '.php', $code);
+            }
         }
     }
     Cache::flush();
@@ -226,6 +261,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('site_subtitle', t('副标题 / Slogan'), '', 'text', '记录、思考与分享'); ?>
           </div>
           <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改。'), 'url'); ?>
+          <?php sf_text('admin_path', t('后台入口文件名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的：保存后后台地址变成 /mypanel-8f3k.php，旧地址会自动跳转。只能用字母、数字、-、_，3-30 位'), 'text', 'admin'); ?>
           <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍')); ?>
           <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
           <div class="form-row">
@@ -263,12 +299,37 @@ function sf_upload($key, $label, $hint = '')
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('主题与配色'); ?></h2></div>
           <div class="form-row">
-            <?php sf_select('theme', t('前端风格'), array('dux' => 'Dux 风格（卡片 · 沉浸阅读）', 'justnews' => 'JustNews 风格（资讯 · 门户）'), t('保存后前台立即切换，两套风格均自适应 PC / 移动端')); ?>
+            <?php sf_select('theme', t('前端风格'), array(
+                'dux' => 'Dux 风格（卡片 · 沉浸阅读）',
+                'justnews' => 'JustNews 风格（资讯 · 门户）',
+                'magazine' => 'Magazine 风格（杂志 · 三栏卡片）',
+                'minimal' => 'Minimal 风格（极简 · 窄栏长文）',
+            ), t('保存后前台立即切换，四套风格均自适应 PC / 移动端，共享同一套数据与后台设置')); ?>
             <div class="field"><label class="f"><?php echo t('主题色调'); ?></label><input type="color" name="theme_color" value="<?php echo e(theme_color()); ?>" style="height:38px;padding:3px"><div class="hint"><?php echo t('用于按钮、链接、导航高亮；同时写入 PWA 主题色。'); ?></div></div>
           </div>
           <?php sf_select('dark_mode', t('暗色模式'), array('auto' => '跟随系统', 'on' => '默认开启', 'off' => '关闭'), t('跟随系统时访客可手动切换')); ?>
           <?php sf_check('html_minify', t('前端 HTML 压缩'), t('去除 HTML 注释与多余空白，减少传输体积（不影响后台与 XML）')); ?>
           <?php sf_check('maintenance', t('维护模式'), t('开启后前台显示维护页，管理员不受影响')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('界面 DIY（不用改代码）'); ?></h2><span class="hint"><?php echo t('改完保存，前台立即生效'); ?></span></div>
+          <div class="form-row">
+            <?php sf_text('ui_width', t('内容最大宽度（px）'), t('默认 1180；窄屏阅读站可设 900，资讯站可设 1280'), 'number', '1180'); ?>
+            <?php sf_text('ui_radius', t('圆角大小（px）'), t('默认 14；填 0 变直角硬朗风，填 20 更柔和'), 'number', '14'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('ui_font_size', t('正文字号（px）'), t('默认 16；中文长文建议 16-18'), 'number', '16'); ?>
+            <?php sf_select('ui_font', t('正文字体'), array(
+                'system' => t('系统默认（最快，零下载）'),
+                'serif' => t('宋体 / 衬线（适合长文阅读）'),
+                'sans' => t('黑体 / 无衬线（适合资讯）'),
+            ), t('不加载外部字体，避免拖慢首屏；只是切换本机字体族')); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_select('ui_sidebar', t('侧边栏位置'), array('right' => t('右侧（默认）'), 'left' => t('左侧'), 'none' => t('不显示')), t('手机上侧边栏始终自动收到底部')); ?>
+            <?php sf_check('ui_sticky_header', t('顶部导航吸顶'), t('滚动时导航固定在顶部，方便随时跳转分类')); ?>
+          </div>
+          <div class="hint"><?php echo t('想加自定义 CSS/JS，到「⑫ 自定义代码」里填，会覆盖这里的基础变量。'); ?></div>
           <?php sf_check('allow_register', t('开放前台注册'), t('关闭后仅保留第三方登录与后台创建账号')); ?>
         </div>
 
@@ -366,6 +427,14 @@ function sf_upload($key, $label, $hint = '')
             <li><?php echo t('设置图片缓存 30 天，HTML 缓存 5-10 分钟'); ?></li>
             <li><?php echo t('文章图片使用 loading="lazy" 延迟加载（主题已内置）'); ?></li>
           </ul>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('后台是否也走 CDN'); ?></h2></div>
+          <?php sf_check('cdn_apply_admin', t('后台静态资源也使用加速域名'), t('默认关闭。关闭后，后台的 CSS/JS 仍从本站加载，即使 CDN 配置错了也能正常登录、改设置；只有确认 CDN 已把 /assets 与 /admin/assets 都回源正确，才建议打开')); ?>
+          <div class="hint" style="line-height:1.9">
+            <?php echo t('常见故障：开启 CDN 后后台样式丢失或 500，基本都是回源没覆盖 /admin/assets 目录。此时先把本开关关掉，再检查 CDN 的回源路径与缓存规则。'); ?>
+          </div>
         </div>
 
       <?php elseif ($tab === 'pwa'): ?>
@@ -767,6 +836,170 @@ FLUSH PRIVILEGES;</pre>
           </div>
         </div>
 
+
+      <?php elseif ($tab === 'storage'): ?>
+        <?php $curDrv = Storage::driver(); ?>
+        <div class="notice" style="margin-bottom:14px">
+          <?php echo t('附件默认存本机。站点带宽小、图片多时，把附件放对象存储，前台直接走云存储或 CDN 域名，能省掉大半流量。填错了也不影响发布：上传失败会自动回退到本地保存。'); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('存储方式'); ?></h2><span class="pill <?php echo $curDrv === 'local' ? '' : 'green'; ?>"><?php echo e(Storage::label()); ?></span></div>
+          <?php sf_select('storage_driver', t('附件存储位置'), array(
+              'local' => t('本地服务器（默认，uploads 目录）'),
+              's3' => t('S3 兼容（AWS / MinIO / Cloudflare R2 / 七牛 Kodo）'),
+              'oss' => t('阿里云 OSS'),
+              'cos' => t('腾讯云 COS'),
+              'webdav' => t('WebDAV（坚果云 / Nextcloud / 自建）'),
+          ), t('选好后填下方对应的一组参数，保存即生效；切回本地不会删除已上传的云端文件。')); ?>
+          <?php sf_check('storage_keep_local', t('上传后保留本地副本'), t('开启：本机与云端各存一份（更安全，占双倍磁盘）；关闭：上传成功即删除本地文件（省空间，推荐）')); ?>
+          <?php sf_text('storage_cdn', t('附件加速域名（可选）'), t('例如 https://img.example.com。填写后所有附件链接都换成这个域名，需在 CDN 把回源指向你的存储桶；留空则用存储商默认域名'), 'text', 'https://img.example.com'); ?>
+          <div class="hint" style="line-height:1.9">
+            <?php echo t('提示：域名必须先在 CDN 服务商添加并完成 CNAME 解析，且存储桶权限设为「公共读」，否则图片会 403。'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>S3 / MinIO / R2</h2></div>
+          <div class="form-row">
+            <?php sf_text('s3_endpoint', t('端点 Endpoint'), t('AWS 例：https://s3.us-east-1.amazonaws.com；Cloudflare R2 例：https://<账户ID>.r2.cloudflarestorage.com；MinIO 例：https://minio.your.com'), 'text', 'https://s3.us-east-1.amazonaws.com'); ?>
+            <?php sf_text('s3_region', t('区域 Region'), t('AWS 填 us-east-1 等；R2 填 auto；MinIO 一般填 us-east-1'), 'text', 'us-east-1'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('s3_bucket', t('存储桶 Bucket'), t('提前在控制台创建，例如 moyu-uploads'), 'text', 'moyu-uploads'); ?>
+            <?php sf_check('s3_path_style', t('使用 Path-Style 访问'), t('MinIO、部分自建网关必须开启；AWS / R2 一般关闭')); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('s3_key', t('Access Key'), t('在存储商控制台创建 API 密钥后复制'), 'text'); ?>
+            <?php sf_text('s3_secret', t('Secret Key'), t('只显示一次，请妥善保存'), 'password'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>阿里云 OSS</h2></div>
+          <div class="form-row">
+            <?php sf_text('oss_endpoint', t('Endpoint'), t('OSS 控制台 → Bucket → 概览里的「访问域名」，例如 https://moyu.oss-cn-hangzhou.aliyuncs.com'), 'text', 'https://xxx.oss-cn-hangzhou.aliyuncs.com'); ?>
+            <?php sf_text('oss_bucket', t('Bucket 名称'), t('例如 moyu-uploads'), 'text'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('oss_key', t('AccessKeyId'), t('建议用 RAM 子账号，只授权该 Bucket 的读写'), 'text'); ?>
+            <?php sf_text('oss_secret', t('AccessKeySecret'), t('与 AccessKeyId 成对出现'), 'password'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>腾讯云 COS</h2></div>
+          <div class="form-row">
+            <?php sf_text('cos_bucket', t('存储桶名称'), t('只填桶名，不含 .cos.ap-xxx.myqcloud.com'), 'text', 'moyu-1250000000'); ?>
+            <?php sf_text('cos_region', t('地域 Region'), t('例如 ap-guangzhou、ap-shanghai，在桶的概览页可看到'), 'text', 'ap-guangzhou'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('cos_key', t('SecretId'), t('访问管理 → API 密钥管理 里创建'), 'text'); ?>
+            <?php sf_text('cos_secret', t('SecretKey'), t('与 SecretId 成对出现'), 'password'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>WebDAV</h2></div>
+          <?php sf_text('webdav_url', t('WebDAV 目录地址'), t('要精确到存放附件的目录，例如 https://dav.jianguoyun.com/dav/blog/uploads；程序会在其中按年月建子目录'), 'text'); ?>
+          <div class="form-row">
+            <?php sf_text('webdav_user', t('用户名'), '', 'text'); ?>
+            <?php sf_text('webdav_pass', t('密码 / 应用密码'), t('坚果云必须使用「应用密码」，不能用登录密码'), 'password'); ?>
+          </div>
+          <div class="hint"><?php echo t('WebDAV 没有公开直链，适合做备份存储；若前台要直接显示图片，请同时填写上面的「附件加速域名」并自行做反向代理。'); ?></div>
+        </div>
+
+      <?php elseif ($tab === 'home'): ?>
+        <div class="notice" style="margin-bottom:14px">
+          <?php echo t('首页由若干区块拼成：勾选显示、用下方「区块顺序」调整上下位置。改完保存，前台立即变化，不需要动模板。'); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('区块开关'); ?></h2></div>
+          <?php sf_check('home_hero_on', t('首屏焦点'), t('顶部大图 + 两篇推荐，视觉冲击最强，建议保留')); ?>
+          <?php sf_check('home_latest_on', t('最新文章列表'), t('按发布时间倒序，带分页，首页主体')); ?>
+          <?php sf_check('home_products_on', t('产品推荐'), t('取 4 个产品展示，适合有产品展示/销售的站点')); ?>
+          <?php sf_check('home_cats_on', t('分类导航卡片'), t('把分类做成卡片，适合内容分类清晰的站点')); ?>
+          <?php sf_check('home_tags_on', t('标签云'), t('展示最近 30 个标签，利于站内互链和收录')); ?>
+          <?php sf_check('home_html_on', t('自定义 HTML 区块'), t('可放公告、活动、广告代码、备案信息等任意 HTML')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('区块顺序'); ?></h2></div>
+          <?php sf_text('home_order', t('顺序（英文逗号分隔）'), t('可选值：hero=首屏焦点、latest=最新文章、products=产品、cats=分类、tags=标签、html=自定义。例：hero,latest,products,cats,tags,html；写错的值会被自动忽略'), 'text', 'hero,latest,products,cats,tags,html'); ?>
+          <?php sf_area('home_html_block', t('自定义 HTML 内容'), t('支持任意 HTML（含广告联盟代码、视频 iframe）。为安全起见不要粘贴来源不明的脚本'), 6); ?>
+        </div>
+
+      <?php elseif ($tab === 'login'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('验证码形式'); ?></h2></div>
+          <?php sf_select('captcha_type', t('登录 / 注册验证码'), array(
+              'math' => t('算术题（默认，零依赖）'),
+              'slider' => t('滑动解锁（拖到最右侧，体验更好）'),
+              'off' => t('关闭（不推荐，易被撞库）'),
+          ), t('滑动解锁不依赖第三方服务、不需要境外网络，服务端会校验滑动轨迹与签名，比算术题更难被脚本绕过。')); ?>
+          <div class="hint"><?php echo t('后台登录同样受此设置影响；如果你把自己锁在外面，可在数据库 options 表把 login_captcha 改回 0 应急。'); ?></div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('短信服务'); ?></h2><span class="pill <?php echo Sms::enabled() ? 'green' : ''; ?>"><?php echo e(Sms::label()); ?></span></div>
+          <?php sf_select('sms_provider', t('服务商'), array(
+              'off' => t('不启用'),
+              'aliyun' => '阿里云短信',
+              'tencent' => '腾讯云短信',
+              'custom' => t('自定义 HTTP 接口'),
+          ), t('短信要能发出去，必须先在服务商完成「签名」和「模板」审核，模板变量名必须是 code（本程序只传这一个变量）。')); ?>
+          <div class="form-row">
+            <?php sf_text('sms_sign', t('短信签名'), t('审核通过的签名内容，例如「陈雄博客」；不是签名 ID'), 'text'); ?>
+            <?php sf_text('sms_tpl_code', t('模板 CODE / ID'), t('阿里云形如 SMS_123456789；腾讯云形如 1234567。模板内容示例：您的验证码为{code}，5 分钟内有效。'), 'text'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('sms_key', t('AccessKey / SecretId'), t('阿里云填 AccessKeyId，腾讯云填 SecretId'), 'text'); ?>
+            <?php sf_text('sms_secret', t('AccessKeySecret / SecretKey'), t('成对的密钥，注意不要泄露'), 'password'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('sms_appid', t('腾讯云 SmsSdkAppId（仅腾讯云）'), t('短信控制台 → 应用管理 里的 AppID，形如 1400000000'), 'text'); ?>
+            <?php sf_text('sms_region', t('地域（仅腾讯云）'), t('默认 ap-guangzhou，按你购买的地域填'), 'text', 'ap-guangzhou'); ?>
+          </div>
+          <?php sf_text('sms_url', t('自定义接口地址'), t('仅「自定义接口」时使用，支持占位符：{phone} 与 {code}，例如 https://api.example.com/sms?mobile={phone}&code={code}；接口返回内容里含 error 视为失败'), 'text'); ?>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('短信使用场景与限流'); ?></h2></div>
+          <?php sf_check('sms_login_enable', t('允许手机号 + 短信验证码登录'), t('前台登录页出现「短信登录」入口，没设密码的用户也能登录')); ?>
+          <?php sf_check('sms_register_enable', t('允许手机号注册'), t('注册时可选手机号方式；仍需通过上面选的验证码')); ?>
+          <?php sf_check('sms_reset_enable', t('允许手机号找回密码'), t('忘记密码页多一个「手机号找回」入口，适合没绑定邮箱的用户')); ?>
+          <div class="form-row">
+            <?php sf_text('sms_code_ttl', t('验证码有效期（秒）'), t('默认 300 秒，建议 180-600'), 'number', '300'); ?>
+            <?php sf_text('sms_daily_limit', t('单手机号每日上限'), t('默认 10 条，防止被人刷短信费'), 'number', '10'); ?>
+          </div>
+          <?php sf_text('sms_ip_limit', t('单 IP 每日上限'), t('默认 20 条，机房 IP 建议调低'), 'number', '20'); ?>
+          <div class="hint" style="line-height:1.9">
+            <?php echo t('费用提醒：国内短信约 0.03-0.05 元/条，务必设置好每日上限；接口失败不会扣费但会记录到审计日志。'); ?>
+          </div>
+        </div>
+
+      <?php elseif ($tab === 'shop'): ?>
+        <?php $orderCount = Shop::enabled() ? Shop::countOrders() : 0; ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('商城开关'); ?></h2><span class="pill <?php echo Shop::enabled() ? 'green' : ''; ?>"><?php echo Shop::enabled() ? t('已开启') : t('已关闭'); ?></span></div>
+          <?php sf_check('shop_enable', t('启用产品销售 / 下单'), t('开启后产品详情页出现「立即购买」表单，订单进入后台「订单管理」，由你线下收款后改状态；关闭则只做产品展示')); ?>
+          <div class="form-row">
+            <?php sf_text('shop_currency', t('货币符号'), t('默认 ¥，海外站可填 $ 或 €'), 'text', '¥'); ?>
+            <?php sf_text('shop_contact', t('客服联系方式'), t('显示在下单成功页，例如微信 / QQ / 邮箱'), 'text'); ?>
+          </div>
+          <?php sf_area('shop_notice', t('下单须知'), t('显示在下单表单上方，写清发货时间、退换规则，能减少纠纷'), 4); ?>
+          <div class="hint" style="margin-top:8px">
+            <?php echo t('当前订单数：'); ?><strong><?php echo $orderCount; ?></strong> ·
+            <a href="<?php echo e(admin_url('p=orders')); ?>"><?php echo t('前往订单管理'); ?> →</a>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('怎么用'); ?></h2></div>
+          <div class="hint" style="line-height:2">
+            <div>1. <?php echo t('后台「内容管理 → 新建」，类型选「产品」，填写价格与库存（库存填 -1 表示不限量）。'); ?></div>
+            <div>2. <?php echo t('产品详情页会自动出现购买表单，访客填收货信息提交即生成订单。'); ?></div>
+            <div>3. <?php echo t('后台「订单管理」里把状态从「待付款」改为「已付款 / 已发货 / 已完成」；取消订单会自动回补库存。'); ?></div>
+            <div>4. <?php echo t('本程序不接支付网关（个人站接支付易被风控），收款走微信/支付宝当面或收款码，安全合规。'); ?></div>
+          </div>
+        </div>
       <?php elseif ($tab === 'code'): ?>
         <div class="notice warn" style="margin-bottom:14px">
           <?php echo t('⚠️ 自定义代码会原样输出到前台，仅管理员可见。写错可能导致页面错乱甚至白屏，修改前请先备份，必要时删掉内容即可恢复。'); ?>

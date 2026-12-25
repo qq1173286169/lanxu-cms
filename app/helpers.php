@@ -122,8 +122,12 @@ function asset($path)
     $ver = opt('static_version', '1');
     $url = $path . (strpos($path, '?') === false ? '?' : '&') . 'v=' . rawurlencode($ver);
     if (opt_bool('cdn_enable') && trim(opt('cdn_domain')) !== '') {
-        $cdn = rtrim(trim(opt('cdn_domain')), '/');
-        return $cdn . $url;
+        // 后台默认不走 CDN：否则登录页样式/脚本取不到，直接白屏或 500，这是最常见的坑
+        $isAdmin = strpos(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', '/admin') !== false;
+        if (!$isAdmin || opt_bool('cdn_apply_admin', false)) {
+            $cdn = rtrim(trim(opt('cdn_domain')), '/');
+            return $cdn . $url;
+        }
     }
     return site_url($path);
 }
@@ -145,7 +149,14 @@ function upload_url($path)
 
 function admin_url($p = '')
 {
-    return site_url('/admin/index.php' . ($p ? (strpos($p, '?') === false ? '?' . $p : $p) : ''));
+    // 后台入口可自定义（默认 admin）；自定义后由程序生成 admin-xxxx.php 作为入口
+    $entry = trim((string)opt('admin_path', 'admin'));
+    if ($entry === '' || $entry === 'admin') {
+        $path = '/admin/index.php';
+    } else {
+        $path = '/' . $entry . '.php';
+    }
+    return site_url($path . ($p ? (strpos($p, '?') === false ? '?' . $p : $p) : ''));
 }
 
 function current_path()
@@ -399,11 +410,73 @@ function tag_url($tag)
 
 function avatar_url($user, $size = 80)
 {
+    $size = (int)$size;
     if (is_array($user) && !empty($user['avatar'])) {
         return upload_url($user['avatar']);
     }
+    // 后台可关闭头像，纯文字更省流量
+    if (!opt_bool('avatar_show', true)) {
+        return asset('/assets/img/avatar-default.png');
+    }
     $email = is_array($user) && !empty($user['email']) ? $user['email'] : 'guest@example.com';
-    return 'https://cravatar.cn/avatar/' . md5(strtolower(trim($email))) . '?d=mp&s=' . (int)$size;
+    $hash = md5(strtolower(trim($email)));
+    $source = (string)opt('avatar_source', 'cravatar');
+
+    // 本地缓存：第一次访问抓回来存到 uploads/avatars，之后直接走本站/加速域名，避免每次请求都出国
+    if (opt_bool('avatar_local_cache', false) && $source !== 'letter') {
+        $cacheFile = ROOT . '/uploads/avatars/' . $hash . '-' . $size . '.png';
+        if (is_file($cacheFile)) {
+            return upload_url('/uploads/avatars/' . $hash . '-' . $size . '.png');
+        }
+        $dir = ROOT . '/uploads/avatars';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $remote = _avatar_remote($hash, $email, $size, $source);
+        if ($remote !== '' && function_exists('curl_init')) {
+            $ch = curl_init($remote);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            $bin = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($bin !== false && $code === 200 && strlen($bin) > 200) {
+                @file_put_contents($cacheFile, $bin);
+                return upload_url('/uploads/avatars/' . $hash . '-' . $size . '.png');
+            }
+        }
+        return asset('/assets/img/avatar-default.png');
+    }
+
+    if ($source === 'letter') {
+        return asset('/assets/img/avatar-default.png');
+    }
+    $remote = _avatar_remote($hash, $email, $size, $source);
+    return $remote !== '' ? $remote : asset('/assets/img/avatar-default.png');
+}
+
+/** 组装头像远端地址：cravatar / gravatar / 自定义镜像（加速域名） */
+function _avatar_remote($hash, $email, $size, $source)
+{
+    $size = (int)$size;
+    if ($source === 'mirror') {
+        $base = rtrim(trim((string)opt('gravatar_mirror', '')), '/');
+        if ($base === '') {
+            $base = 'https://cravatar.cn/avatar';
+        }
+        // 允许只填域名，自动补 /avatar
+        if (!preg_match('#/avatar$#', $base)) {
+            $base .= '/avatar';
+        }
+        return $base . '/' . $hash . '?d=mp&s=' . $size;
+    }
+    if ($source === 'gravatar') {
+        return 'https://gravatar.com/avatar/' . $hash . '?d=mp&s=' . $size;
+    }
+    return 'https://cravatar.cn/avatar/' . $hash . '?d=mp&s=' . $size;
 }
 
 function paginate($page, $total, $per, $baseUrl)
@@ -639,7 +712,7 @@ function nav_categories()
 function theme_name()
 {
     $t = opt('theme', 'dux');
-    return in_array($t, array('dux', 'justnews'), true) ? $t : 'dux';
+    return in_array($t, array('dux', 'justnews', 'magazine', 'minimal'), true) ? $t : 'dux';
 }
 
 function theme_include($file)
@@ -656,7 +729,7 @@ function theme_include($file)
 function theme_view($tpl, $data = array())
 {
     $theme = opt('theme', 'dux');
-    if (!in_array($theme, array('dux', 'justnews'), true)) {
+    if (!in_array($theme, array('dux', 'justnews', 'magazine', 'minimal'), true)) {
         $theme = 'dux';
     }
     $file = ROOT . '/themes/' . $theme . '/' . $tpl . '.php';
@@ -691,10 +764,7 @@ function partial($name, $data = array())
 
 function theme_asset($path)
 {
-    $theme = opt('theme', 'dux');
-    if (!in_array($theme, array('dux', 'justnews'), true)) {
-        $theme = 'dux';
-    }
+    $theme = theme_name();
     $file = ROOT . '/themes/' . $theme . '/' . $path;
     if (!is_file($file)) {
         $file = ROOT . '/themes/_shared/' . $path;
@@ -851,15 +921,31 @@ function render_menu()
     return $html;
 }
 
+/** 判断表是否存在（老库升级时用来兜底，失败不抛异常） */
+function has_table($table)
+{
+    static $memo = array();
+    if (!isset($memo[$table])) {
+        try {
+            // DB::table() 会带反引号，SHOW TABLES LIKE 里不能带，先剥掉
+            $plain = str_replace('`', '', DB::table($table));
+            $rows = DB::all('SHOW TABLES LIKE ' . "'" . addslashes($plain) . "'");
+            $memo[$table] = !empty($rows);
+        } catch (Exception $e) {
+            $memo[$table] = false;
+        }
+    }
+    return $memo[$table];
+}
+
 /** 给正文标题加锚点 id 与可复制的 # 链接（TOC 与分享定位都依赖它） */
-/** 判断某表是否有某列（带请求级缓存，老库升级缺列时用来兜底） */
 function has_col($table, $col)
 {
     static $memo = array();
     $key = $table . '.' . $col;
     if (!isset($memo[$key])) {
         try {
-            $rows = DB::all('SHOW COLUMNS FROM `' . DB::table($table) . "` LIKE '" . addslashes($col) . "'");
+            $rows = DB::all('SHOW COLUMNS FROM ' . DB::raw($table) . " LIKE '" . addslashes($col) . "'");
             $memo[$key] = !empty($rows);
         } catch (Exception $e) {
             $memo[$key] = false;

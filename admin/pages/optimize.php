@@ -146,7 +146,7 @@ function moyu_missing_indexes()
 {
     $missing = array();
     foreach (moyu_expected_indexes() as $tb => $list) {
-        $real = DB::table($tb);
+        $real = DB::raw($tb);
         $combos = moyu_index_combos($real);
         foreach ($list as $item) {
             if (!isset($combos[implode(',', $item[1])])) {
@@ -167,7 +167,7 @@ $orphans = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' W
 
 $noPk = array();
 foreach ($tables as $t) {
-    $idx = DB::all('SHOW INDEX FROM `' . $t['Name'] . '`');
+    $idx = DB::all('SHOW INDEX FROM `' . str_replace('`','',$t['Name']) . '`');
     $has = false;
     foreach ($idx as $i) {
         if ($i['Key_name'] === 'PRIMARY') {

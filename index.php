@@ -97,7 +97,6 @@ if ($uri === '/manifest.webmanifest') {
         'short_name' => opt('pwa_short_name', opt('site_name')),
         'description' => opt('site_description'),
         'id' => site_url('/'),
-        'start_url' => site_url('/'),
         'scope' => site_url('/'),
         'display' => 'standalone',
         'orientation' => 'portrait-primary',
@@ -111,9 +110,15 @@ if ($uri === '/manifest.webmanifest') {
             array('src' => opt('pwa_icon') ? $icon192 : asset('/assets/img/pwa-maskable-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'),
             array('src' => opt('pwa_icon') ? $icon512 : asset('/assets/img/pwa-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'monochrome'),
         ),
+        'start_url' => site_url('/?utm_source=pwa'),
+        'display_override' => array('window-controls-overlay', 'standalone', 'minimal-ui'),
+        'prefer_related_applications' => false,
+        'launch_handler' => array('client_mode' => 'navigate-existing'),
         'shortcuts' => array(
-            array('name' => t('文章归档'), 'url' => site_url('/archives'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
-            array('name' => t('标签云'), 'url' => site_url('/tags'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
+            array('name' => t('文章归档'), 'short_name' => t('归档'), 'url' => site_url('/archives'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
+            array('name' => t('标签云'), 'short_name' => t('标签'), 'url' => site_url('/tags'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
+            array('name' => t('产品中心'), 'short_name' => t('产品'), 'url' => site_url('/products'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
+            array('name' => t('站内搜索'), 'short_name' => t('搜索'), 'url' => site_url('/search'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
         ),
         'categories' => array('blog', 'news'),
     ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -142,9 +147,23 @@ self.addEventListener('fetch',e=>{
     return;
   }
   if(/\.(css|js|png|jpg|jpeg|webp|svg|woff2?|gif|ico)$/.test(url.pathname)){
-    e.respondWith(caches.match(req).then(r=>r||fetch(req).then(res=>{const cp=res.clone();caches.open(CACHE).then(c=>c.put(req,cp));return res;}).catch(()=>r)));
+    e.respondWith(caches.match(req).then(r=>{
+      const net=fetch(req).then(res=>{
+        const cp=res.clone();
+        caches.open(CACHE).then(c=>c.put(req,cp).then(()=>trim(c)));
+        return res;
+      }).catch(()=>r);
+      return r||net;
+    }));
   }
 });
+function trim(c){
+  c.keys().then(ks=>{
+    const keep=140;
+    if(ks.length<=keep) return;
+    ks.slice(0,ks.length-keep).forEach(k=>c.delete(k));
+  });
+}
 JS;
     exit;
 }
@@ -172,7 +191,26 @@ if ($uri === '/login') {
         } elseif (Security::throttle('login', 10, 600) === false) {
             $error = t('操作过于频繁，请稍后再试');
         } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
-            $error = t('安全验证未通过，请重新计算');
+            $error = t('安全验证未通过，请重新完成验证');
+        } elseif (post_val('mode') === 'sms') {
+            // 短信验证码登录：不比对密码，验证码一次性
+            if (!opt_bool('sms_login_enable', false) || !Sms::enabled()) {
+                $error = t('本站未开启短信登录');
+            } elseif (!Sms::consume(post_val('phone'), post_val('sms_code'), 'login')) {
+                $error = t('验证码不正确或已过期');
+            } else {
+                $u = Auth::findByPhone(Sms::normalize(post_val('phone')));
+                if (!$u) {
+                    $error = t('该手机号还没有注册，请先用手机号注册或使用邮箱登录');
+                } else {
+                    list($ok, $msg) = Auth::loginAs($u, isset($_POST['remember']));
+                    if ($ok) {
+                        $to = get_val('redirect', '/');
+                        redirect(strpos($to, '//') === false ? $to : '/');
+                    }
+                    $error = $msg;
+                }
+            }
         } else {
             list($ok, $msg) = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : '', isset($_POST['remember']));
             if ($ok) {
@@ -245,6 +283,42 @@ if ($uri === '/register') {
             $error = t('表单已过期，请刷新后重试');
         } elseif (Security::throttle('register', 5, 600) === false) {
             $error = t('注册过于频繁，请稍后再试');
+        } elseif (post_val('mode') === 'phone') {
+            // 手机号注册：手机号 + 短信验证码 + 密码
+            if (!opt_bool('sms_register_enable', false) || !Sms::enabled()) {
+                $error = t('本站未开启手机号注册');
+            } elseif (!opt_bool('allow_register', true)) {
+                $error = t('本站已关闭注册');
+            } else {
+                $phone = Sms::normalize(post_val('phone'));
+                $pwd = (string)post_val('password');
+                if ($phone === '') {
+                    $error = t('请输入正确的手机号');
+                } elseif (mb_strlen($pwd) < 6) {
+                    $error = t('密码至少 6 位');
+                } elseif (!Sms::consume($phone, post_val('sms_code'), 'register')) {
+                    $error = t('验证码不正确或已过期');
+                } elseif (Auth::findByPhone($phone)) {
+                    $error = t('该手机号已注册，请直接登录');
+                } else {
+                    // 自动生成不重复的用户名：u + 手机号后 6 位
+                    $base = 'u' . substr($phone, -6);
+                    $name = $base;
+                    $i = 1;
+                    while (DB::val('SELECT COUNT(*) FROM ' . DB::table('users') . ' WHERE username=?', array($name)) > 0) {
+                        $name = $base . $i++;
+                    }
+                    $uid = DB::insert('users', array(
+                        'username' => $name, 'email' => null, 'password' => Security::hash($pwd),
+                        'nickname' => '用户' . substr($phone, -4), 'phone' => $phone,
+                        'role' => 'subscriber', 'status' => 1, 'created_at' => date('Y-m-d H:i:s'),
+                    ));
+                    audit('用户注册', '手机号注册：' . Sms::mask($phone) . '，用户名 ' . $name, 'user#' . $uid);
+                    Auth::loginAs(DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE id=?', array($uid)));
+                    flash('success', t('注册成功，欢迎加入'));
+                    redirect('/');
+                }
+            }
         } else {
             // 邮箱验证码：后台开启且 SMTP 可用时强制校验，验证通过才允许注册
             $codeId = 0;
@@ -488,6 +562,35 @@ if ($uri === '/api/emailcode' && is_post()) {
     json_out(array('ok' => $res[0], 'msg' => $res[1]));
 }
 
+if ($uri === '/api/smscode' && is_post()) {
+    if (!Security::csrfCheck()) {
+        json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 403);
+    }
+    $purpose = in_array(post_val('purpose'), array('login', 'register', 'reset'), true) ? post_val('purpose') : 'login';
+    if ($purpose === 'login' && !opt_bool('sms_login_enable', false)) {
+        json_out(array('ok' => false, 'msg' => t('本站未开启短信登录')));
+    }
+    if ($purpose === 'register' && !opt_bool('sms_register_enable', false)) {
+        json_out(array('ok' => false, 'msg' => t('本站未开启手机号注册')));
+    }
+    if ($purpose === 'reset' && !opt_bool('sms_reset_enable', false)) {
+        json_out(array('ok' => false, 'msg' => t('本站未开启手机号找回密码')));
+    }
+    $phone = Sms::normalize(post_val('phone'));
+    if ($phone === '') {
+        json_out(array('ok' => false, 'msg' => t('请输入正确的手机号')));
+    }
+    // 找回密码不暴露号码是否注册：未注册也返回「已发送」
+    if ($purpose === 'reset') {
+        if (Auth::findByPhone($phone)) {
+            Sms::issue($phone, 'reset');
+        }
+        json_out(array('ok' => true, 'msg' => t('如果该手机号已注册，验证码已发送')));
+    }
+    $res = Sms::issue($phone, $purpose);
+    json_out(array('ok' => $res[0], 'msg' => $res[1]));
+}
+
 if ($uri === '/api/like' && is_post()) {
     if (!Security::csrfCheck()) {
         json_out(array('ok' => false, 'msg' => t('校验失败')), 403);
@@ -495,6 +598,48 @@ if ($uri === '/api/like' && is_post()) {
     $id = (int)post_val('id');
     DB::run('UPDATE ' . DB::table('posts') . ' SET likes=likes+1 WHERE id=?', array($id));
     json_out(array('ok' => true, 'likes' => (int)DB::val('SELECT likes FROM ' . DB::table('posts') . ' WHERE id=?', array($id))));
+}
+
+/* ---------------- 下单与订单详情（轻量商城） ---------------- */
+if ($uri === '/order' && is_post()) {
+    if (!Shop::enabled()) {
+        http_response_code(404);
+        exit(t('商城未开启'));
+    }
+    if (!Security::csrfCheck()) {
+        flash('error', t('表单已过期，请刷新重试'));
+        redirect('/products');
+    }
+    if (Security::throttle('order', 8, 300) === false) {
+        flash('error', t('下单过于频繁，请稍后再试'));
+        redirect('/products');
+    }
+    $post = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE id=? AND type=? AND status=?', array((int)post_val('post_id'), 'product', 'publish'));
+    if (!$post) {
+        flash('error', t('商品不存在或已下架'));
+        redirect('/products');
+    }
+    $res = Shop::create($post, post_val('qty', 1), $_POST);
+    if (!$res[0]) {
+        flash('error', $res[1]);
+        redirect(post_url($post) . '#buy');
+    }
+    $_SESSION['_order'] = $res[1];
+    redirect('/order/' . $res[1]);
+}
+
+if (preg_match('#^/order/([A-Za-z0-9]+)$#', $uri, $m)) {
+    $order = Shop::byNo($m[1]);
+    if (!$order) {
+        http_response_code(404);
+        Seo::title(t('订单不存在'));
+        theme_view('404', array());
+        exit;
+    }
+    Seo::title(t('订单详情'));
+    Seo::$noindex = true;
+    theme_view('order', array('order' => $order));
+    exit;
 }
 
 /* ---------------- 文章详情 ---------------- */
@@ -515,6 +660,31 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
         Seo::title(t('页面不存在'));
         theme_view('404', array());
         exit;
+    }
+    // 文章加密：没解锁就只给密码框，正文一个字都不输出
+    if (!empty($post['password'])) {
+        $unlocked = !empty($_SESSION['_post_ok'][$post['id']]);
+        if (!$unlocked) {
+            $err = '';
+            if (is_post()) {
+                if (!Security::csrfCheck()) {
+                    $err = t('表单已过期，请刷新重试');
+                } elseif (Security::throttle('postpass', 10, 600) === false) {
+                    $err = t('尝试过于频繁，请稍后再试');
+                } elseif (Security::verify((string)post_val('post_pass'), $post['password'])) {
+                    $_SESSION['_post_ok'][$post['id']] = 1;
+                    audit('解锁加密文章', '《' . $post['title'] . '》', 'post#' . $post['id']);
+                    redirect(post_url($post));
+                } else {
+                    $err = t('密码不正确');
+                    audit('加密文章密码错误', '《' . $post['title'] . '》IP：' . Security::ip(), 'post#' . $post['id']);
+                }
+            }
+            Seo::title($post['title']);
+            Seo::$noindex = true;
+            theme_view('password', array('post' => $post, 'error' => $err));
+            exit;
+        }
     }
     if ($post['type'] === 'post') {
         // 浏览量先累加到缓存，满 10 次再一次性写库，避免每次访问都产生一次写操作

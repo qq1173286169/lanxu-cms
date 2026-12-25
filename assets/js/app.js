@@ -381,3 +381,124 @@
     });
   });
 })();
+
+/* 短信验证码：登录 / 注册 / 找回共用 */
+(function () {
+  var btns = document.querySelectorAll('[data-sms-send]');
+  Array.prototype.forEach.call(btns, function (btn) {
+    btn.addEventListener('click', function () {
+      var form = btn.closest('form');
+      if (!form) return;
+      var field = btn.getAttribute('data-phone-field') || 'phone';
+      var input = form.querySelector('input[name="' + field + '"]');
+      var phone = input ? input.value.replace(/\D/g, '') : '';
+      if (!/^1[3-9]\d{9}$/.test(phone)) {
+        if (input) input.focus();
+        alert('请输入正确的 11 位手机号');
+        return;
+      }
+      var tokenEl = form.querySelector('input[name="_token"]');
+      var body = new URLSearchParams();
+      body.append('phone', phone);
+      body.append('purpose', btn.getAttribute('data-purpose') || 'login');
+      if (tokenEl) body.append('_token', tokenEl.value);
+      var label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '发送中…';
+      fetch('/api/smscode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        credentials: 'same-origin'
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        alert(d.msg || (d.ok ? '验证码已发送' : '发送失败'));
+        if (d.ok) {
+          var left = 60;
+          btn.textContent = left + 's 后重发';
+          var timer = setInterval(function () {
+            left--;
+            if (left <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = label; }
+            else { btn.textContent = left + 's 后重发'; }
+          }, 1000);
+        } else {
+          btn.disabled = false;
+          btn.textContent = label;
+        }
+      }).catch(function () {
+        alert('网络错误，请稍后重试');
+        btn.disabled = false;
+        btn.textContent = label;
+      });
+    });
+  });
+})();
+
+/* 滑动解锁：拖动到最右侧，结果写入隐藏域 */
+(function () {
+  var boxes = document.querySelectorAll('[data-slider]');
+  Array.prototype.forEach.call(boxes, function (box) {
+    var track = box.querySelector('.slider-track');
+    var handle = box.querySelector('.slider-handle');
+    var fill = box.querySelector('.slider-fill');
+    var tip = box.querySelector('.slider-tip');
+    var value = box.querySelector('input[name="slide_x"]');
+    if (!track || !handle || !value) return;
+    var dragging = false, percent = 0;
+    function width() { return track.clientWidth || 1; }
+    function render(p) {
+      percent = Math.max(0, Math.min(100, p));
+      var x = percent / 100 * (width() - handle.offsetWidth);
+      handle.style.left = x + 'px';
+      fill.style.width = (x + handle.offsetWidth) + 'px';
+      value.value = Math.round(percent);
+    }
+    function start(e) {
+      dragging = true;
+      handle.classList.remove('done');
+      track.classList.remove('ok');
+      if (tip) tip.style.opacity = '0';
+      e.preventDefault();
+    }
+    function move(e) {
+      if (!dragging) return;
+      var rect = track.getBoundingClientRect();
+      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      render((clientX - rect.left) / width() * 100);
+      e.preventDefault();
+    }
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+      if (percent >= 85) {
+        render(100);
+        handle.classList.add('done');
+        track.classList.add('ok');
+        if (tip) { tip.textContent = '验证通过'; tip.style.opacity = '1'; }
+      } else {
+        render(0);
+        if (tip) { tip.textContent = '按住滑块，拖到最右侧'; tip.style.opacity = '1'; }
+      }
+    }
+    handle.addEventListener('mousedown', start);
+    handle.addEventListener('touchstart', start, { passive: false });
+    document.addEventListener('mousemove', move);
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('mouseup', end);
+    document.addEventListener('touchend', end);
+    render(0);
+  });
+})();
+
+/* 商品数量变化时同步合计 */
+(function () {
+  document.querySelectorAll('.buy-form').forEach(function (form) {
+    var qty = form.querySelector('input[name="qty"]');
+    var total = form.querySelector('.buy-total');
+    if (!qty || !total) return;
+    var price = parseFloat(total.getAttribute('data-price') || '0');
+    qty.addEventListener('input', function () {
+      var n = Math.max(1, Math.min(99, parseInt(qty.value || '1', 10)));
+      total.textContent = '¥' + (price * n).toFixed(2);
+    });
+  });
+})();

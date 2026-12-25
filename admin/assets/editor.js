@@ -28,6 +28,24 @@
     switch (cmd) {
       case 'h2': wrapBlock('h2'); break;
       case 'h3': wrapBlock('h3'); break;
+      case 'h4': wrapBlock('h4'); break;
+      case 'align-left': exec('justifyLeft'); break;
+      case 'align-center': exec('justifyCenter'); break;
+      case 'align-right': exec('justifyRight'); break;
+      case 'highlight': exec('hiliteColor', '#fff3a3'); break;
+      case 'color':
+        var c = prompt('输入颜色值，例如 #2d6cdf、red', '#2d6cdf');
+        if (c) exec('foreColor', c);
+        break;
+      case 'media':
+        var list = window.__mediaList || [];
+        if (!list.length) { alert('媒体库还没有图片，先上传一张吧'); break; }
+        var names = list.map(function (m, i) { return (i + 1) + '. ' + m.name; }).join('\n');
+        var pick = parseInt(prompt('输入要插入的图片序号：\n' + names, '1'), 10);
+        if (pick > 0 && list[pick - 1]) {
+          exec('insertHTML', '<img src="' + list[pick - 1].url + '" alt="' + (list[pick - 1].name || '') + '" loading="lazy" decoding="async">');
+        }
+        break;
       case 'p': wrapBlock('p'); break;
       case 'quote': wrapBlock('blockquote'); break;
       case 'pre': wrapBlock('pre'); break;
@@ -119,4 +137,40 @@
       else sync();
     });
   }
+})();
+
+
+/* 草稿自动保存：每 20 秒把标题与正文存进 localStorage，误关页面可恢复 */
+(function () {
+  var area = document.getElementById('contentArea');
+  var title = document.getElementById('postTitle');
+  var hidden = document.getElementById('contentHtml');
+  var state = document.getElementById('draftState');
+  var pid = (new URLSearchParams(location.search)).get('id') || 'new';
+  if (!area || !hidden) return;
+  var key = 'moyu_draft_' + pid;
+  var saved = null;
+  try { saved = localStorage.getItem(key); } catch (e) { saved = null; }
+  if (saved && state) {
+    try {
+      var obj = JSON.parse(saved);
+      if (obj.html && obj.html.length > 40 && obj.html !== area.innerHTML) {
+        if (confirm('检测到 ' + obj.time + ' 的未保存草稿，是否恢复？')) {
+          area.innerHTML = obj.html;
+          if (title && obj.title) title.value = obj.title;
+          hidden.value = obj.html;
+        }
+      }
+    } catch (e) {}
+  }
+  setInterval(function () {
+    try {
+      localStorage.setItem(key, JSON.stringify({
+        title: title ? title.value : '', html: area.innerHTML, time: new Date().toLocaleString()
+      }));
+      if (state) state.textContent = '草稿已自动保存 ' + new Date().toLocaleTimeString();
+    } catch (e) {}
+  }, 20000);
+  var form = area.closest('form');
+  if (form) form.addEventListener('submit', function () { try { localStorage.removeItem(key); } catch (e) {} });
 })();

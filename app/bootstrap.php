@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.10');
+define('APP_VERSION', '1.1.0');
 define('APP_NAME', 'MoYu CMS');
 
 if (!is_dir(ROOT . '/storage')) {
@@ -24,6 +24,10 @@ require ROOT . '/app/Pusher.php';
 require ROOT . '/app/Image.php';
 require ROOT . '/app/Mailer.php';
 require ROOT . '/app/EmailCode.php';
+require ROOT . '/app/Storage.php';
+require ROOT . '/app/Sms.php';
+require ROOT . '/app/Shop.php';
+require ROOT . '/app/Home.php';
 require ROOT . '/app/helpers.php';
 
 $configFile = ROOT . '/config/config.php';
@@ -76,56 +80,144 @@ foreach (DB::all('SELECT k,v FROM ' . DB::table('options')) as $r) {
  * 用 INSERT IGNORE 保证并发安全、老数据不被覆盖；迁移完成后写入 db_schema，后续请求不再重复检查。
  */
 $__schema = isset($OPTIONS['db_schema']) ? $OPTIONS['db_schema'] : '';
-if ($__schema !== APP_VERSION && DB::pdo()) {
+if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_table('sms_codes')
+    || !has_col('posts', 'stock') || !has_col('posts', 'sku') || !has_col('posts', 'password')
+    || !has_col('users', 'phone') || !has_col('orders', 'post_id'))) {
     try {
         $__defaults = include ROOT . '/app/defaults.php';
-        $__ins = DB::pdo()->prepare('INSERT IGNORE INTO `' . DB::table('options') . '` (`k`,`v`) VALUES (?,?)');
+        $__ins = DB::pdo()->prepare('INSERT IGNORE INTO ' . DB::table('options') . ' (`k`,`v`) VALUES (?,?)');
         foreach ($__defaults as $__k => $__v) {
             if (!array_key_exists($__k, $OPTIONS)) {
                 $__ins->execute(array($__k, $__v));
                 $OPTIONS[$__k] = $__v;
             }
         }
+
         // 新增表：推送去重日志（老站升级时自动创建，已存在则跳过）
-        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS `' . DB::table('push_logs') . "` (
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('push_logs') . ' (
             `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
             `url` varchar(255) NOT NULL,
             `platform` varchar(20) NOT NULL,
-            `hash` varchar(32) DEFAULT '',
-            `status` tinyint(1) NOT NULL DEFAULT '0',
-            `message` varchar(255) DEFAULT '',
+            `hash` varchar(32) DEFAULT \'\',
+            `status` tinyint(1) NOT NULL DEFAULT 0,
+            `message` varchar(255) DEFAULT \'\',
             `created_at` datetime DEFAULT NULL,
             PRIMARY KEY (`id`),
             UNIQUE KEY `uk_url_platform` (`url`(191),`platform`),
             KEY `idx_created` (`created_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+
         // attachments 增加 optimized 标记：压缩过的附件不再重复压缩
         try {
-            $__col = DB::all("SHOW COLUMNS FROM `" . DB::table('attachments') . "` LIKE 'optimized'");
-            if (!$__col) {
-                DB::pdo()->exec('ALTER TABLE `' . DB::table('attachments') . "` ADD `optimized` tinyint(1) NOT NULL DEFAULT '0' AFTER `height`");
+            $__col = DB::all('SHOW COLUMNS FROM ' . DB::raw('attachments') . " LIKE 'optimized'");
+            if (empty($__col)) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('attachments') . " ADD `optimized` tinyint(1) NOT NULL DEFAULT 0 AFTER `height`");
             }
         } catch (Exception $e) {
             // 某些只读账号没 ALTER 权限，忽略即可，不影响使用
         }
+
         // 新增表：邮箱验证码（注册 / 注销验证）
-        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS `' . DB::table('email_codes') . "` (
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('email_codes') . ' (
             `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
             `email` varchar(120) NOT NULL,
             `code` varchar(10) NOT NULL,
-            `purpose` varchar(20) NOT NULL DEFAULT 'register',
-            `ip` varchar(64) DEFAULT '',
-            `used` tinyint(1) NOT NULL DEFAULT '0',
+            `purpose` varchar(20) NOT NULL DEFAULT \'register\',
+            `ip` varchar(64) DEFAULT \'\',
+            `used` tinyint(1) NOT NULL DEFAULT 0,
             `expires_at` datetime DEFAULT NULL,
             `created_at` datetime DEFAULT NULL,
             PRIMARY KEY (`id`),
             KEY `idx_email` (`email`,`purpose`),
             KEY `idx_created` (`created_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+
+        // 新增表：短信验证码（v1.1.0）
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('sms_codes') . ' (
+            `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+            `phone` varchar(20) NOT NULL,
+            `code` varchar(255) NOT NULL,
+            `purpose` varchar(20) NOT NULL DEFAULT \'login\',
+            `ip` varchar(64) DEFAULT \'\',
+            `used` tinyint(1) NOT NULL DEFAULT 0,
+            `expires_at` datetime DEFAULT NULL,
+            `created_at` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_phone` (`phone`,`purpose`),
+            KEY `idx_created` (`created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+
+        // 新增表：订单（v1.1.0 轻量商城）
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('orders') . ' (
+            `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+            `order_no` varchar(32) NOT NULL,
+            `post_id` int(11) unsigned NOT NULL DEFAULT 0,
+            `user_id` int(11) unsigned NOT NULL DEFAULT 0,
+            `title` varchar(200) DEFAULT \'\',
+            `price` decimal(10,2) NOT NULL DEFAULT 0,
+            `qty` int(11) NOT NULL DEFAULT 1,
+            `amount` decimal(10,2) NOT NULL DEFAULT 0,
+            `contact` varchar(50) DEFAULT \'\',
+            `phone` varchar(20) DEFAULT \'\',
+            `address` varchar(255) DEFAULT \'\',
+            `remark` varchar(255) DEFAULT \'\',
+            `status` varchar(20) NOT NULL DEFAULT \'pending\',
+            `created_at` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uk_order_no` (`order_no`),
+            KEY `idx_status` (`status`),
+            KEY `idx_post` (`post_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+
+        // posts 增加库存与货号、users 增加手机号（老站升级自动补列）
+        try {
+            if (!has_col('posts', 'stock')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('posts') . " ADD COLUMN `stock` int(11) NOT NULL DEFAULT -1");
+            }
+            if (!has_col('posts', 'sku')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('posts') . " ADD COLUMN `sku` varchar(64) DEFAULT NULL");
+            }
+            // orders 可能是旧版本残留的残缺表，缺列就补（不删数据）
+            $__orderCols = array(
+                'post_id' => "int(11) unsigned NOT NULL DEFAULT 0",
+                'user_id' => "int(11) unsigned NOT NULL DEFAULT 0",
+                'title' => "varchar(200) DEFAULT ''",
+                'price' => "decimal(10,2) NOT NULL DEFAULT 0",
+                'qty' => "int(11) NOT NULL DEFAULT 1",
+                'amount' => "decimal(10,2) NOT NULL DEFAULT 0",
+                'contact' => "varchar(50) DEFAULT ''",
+                'phone' => "varchar(20) DEFAULT ''",
+                'address' => "varchar(255) DEFAULT ''",
+                'remark' => "varchar(255) DEFAULT ''",
+                'status' => "varchar(20) NOT NULL DEFAULT 'pending'",
+                'created_at' => "datetime DEFAULT NULL",
+            );
+            foreach ($__orderCols as $__oc => $__odef) {
+                if (!has_col('orders', $__oc)) {
+                    try {
+                        DB::pdo()->exec('ALTER TABLE ' . DB::raw('orders') . " ADD COLUMN `" . $__oc . "` " . $__odef);
+                        if (DB::pdo()->inTransaction()) {
+                            DB::pdo()->commit();
+                        }
+                    } catch (Exception $e) {
+                    }
+                }
+            }
+            if (!has_col('posts', 'password')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('posts') . " ADD COLUMN `password` varchar(255) DEFAULT NULL");
+            }
+            if (!has_col('users', 'phone')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `phone` varchar(20) DEFAULT NULL");
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD INDEX `idx_phone` (`phone`)");
+            }
+        } catch (Exception $e) {
+            // 无 ALTER 权限时忽略
+        }
         $__ins->execute(array('db_schema', APP_VERSION));
         $OPTIONS['db_schema'] = APP_VERSION;
     } catch (Exception $e) {
-        // 迁移失败不影响站点运行，下次请求会再尝试
+        // 迁移失败不影响站点运行，下次请求会再尝试；把原因写日志，方便排查（权限不足时忽略）
+        @file_put_contents(ROOT . '/storage/logs/migrate.log', '[' . date('Y-m-d H:i:s') . '] ' . $e->getMessage() . "\n", FILE_APPEND);
     }
 }
 
