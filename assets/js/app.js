@@ -1020,7 +1020,7 @@
 
   // 用户已经手动选过就永不再打扰
   var decided = localStorage.getItem('moyu_lite_decided') === '1';
-  if (!cfg.weaknet || decided) return;
+  if (!cfg.prompt || decided) return;
 
   function showBar(slowText) {
     if (document.getElementById('weaknetBar')) return;

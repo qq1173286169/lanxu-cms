@@ -339,7 +339,7 @@ foreach ($__mediaRows as $__m) {
             </div>
             <textarea id="edCodeInput" spellcheck="false" placeholder="<?php echo t('在这里粘贴或输入代码…'); ?>"></textarea>
             <div class="ed-code-preview">
-              <div class="ed-code-preview-head"><b><?php echo t('高亮预览'); ?></b><span id="edCodePreviewState"><?php echo t('输入代码后实时预览'); ?></span></div>
+              <div class="ed-code-preview-head"><b><?php echo t('高亮预览'); ?></b><span id="edCodePreviewState"><?php echo t('输入代码后实时预览'); ?></span><button type="button" class="btn small" id="edCodeCopy" title="<?php echo t('复制输入的代码'); ?>"><?php echo t('复制代码'); ?></button></div>
               <pre id="edCodePreview"><code class="ed-code-ph"><?php echo t('输入代码后，这里会显示与前台一致的语法高亮。'); ?></code></pre>
             </div>
             <div class="ed-code-foot">
@@ -429,7 +429,7 @@ foreach ($__mediaRows as $__m) {
         <label class="check"><input type="checkbox" name="is_top" value="1" <?php echo (int)$post['is_top'] === 1 ? 'checked' : ''; ?>><span><?php echo t('置顶显示'); ?></span></label>
         <label class="check"><input type="checkbox" name="allow_comment" value="1" <?php echo (int)$post['allow_comment'] === 1 ? 'checked' : ''; ?>><span><?php echo t('允许评论'); ?></span></label>
         <label class="check" style="margin-top:8px"><input type="checkbox" name="localize_remote" value="1" checked><span><?php echo t('外链图片下载到本站'); ?></span></label>
-        <div class="hint" style="margin-top:2px"><?php echo t('保存时抓取正文、封面、产品图集里的 http(s) 图片，转存到附件库；使用 Chrome UA 直接访问、不发送来路，失败保留原链接。每篇最多 12 张，超出可再保存一次继续。'); ?></div>
+        <div class="hint" style="margin-top:2px"><?php echo t('默认勾选。保存时抓取正文、封面、产品图集里的 http(s) 图片，转存到附件库；同一源地址已经下载过会直接复用，不再重复请求远端。使用 Chrome UA 直接访问、不发送来路，失败保留原链接。每篇最多 12 张。'); ?></div>
         <button class="btn primary block" type="submit"><?php echo $id ? t('保存修改') : t('立即发布'); ?></button>
         <?php if ($id): ?><div class="hint" style="text-align:center;margin-top:8px">ID <?php echo $id; ?> · <?php echo t('浏览'); ?> <?php echo (int)$post['views']; ?> · <?php echo t('创建于'); ?> <?php echo date_fmt($post['created_at'], 'Y-m-d'); ?></div><?php endif; ?>
       </div>

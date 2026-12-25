@@ -90,6 +90,7 @@
   var codeLang = document.getElementById('edCodeLang');
   var codePreview = document.getElementById('edCodePreview');
   var codePreviewState = document.getElementById('edCodePreviewState');
+  var codeCopy = document.getElementById('edCodeCopy');
   var codePreviewTimer = null;
   var codePreviewSeq = 0;
   var codeEditing = null;
@@ -148,6 +149,45 @@
       if (codePreviewState) codePreviewState.textContent = '预览失败';
     });
   }
+  function copyCodeText(text, btn) {
+    var done = function () {
+      if (!btn) return;
+      var old = btn.getAttribute('data-old-label') || btn.textContent;
+      btn.setAttribute('data-old-label', old);
+      btn.textContent = '已复制';
+      btn.classList.add('done');
+      setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1600);
+    };
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+  function fallbackCopy(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', 'readonly');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (err) {}
+    document.body.removeChild(ta);
+    done();
+  }
+  if (codeCopy) {
+    codeCopy.addEventListener('click', function () {
+      var text = codeInput ? String(codeInput.value || '') : '';
+      if (!text.trim() && codePreview) text = codePreview.innerText || '';
+      if (!text.trim()) {
+        if (codePreviewState) codePreviewState.textContent = '还没有可复制的代码';
+        return;
+      }
+      copyCodeText(text, codeCopy);
+    });
+  }
+
   function scheduleCodePreview() {
     if (codePreviewTimer) clearTimeout(codePreviewTimer);
     codePreviewTimer = setTimeout(updateCodePreview, 220);

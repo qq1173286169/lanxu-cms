@@ -8,7 +8,7 @@
 <button class="lite-switch<?php echo lite_active() ? ' on' : ''; ?>" id="liteSwitch" type="button" title="<?php echo t('省流模式：隐藏封面大图与远程头像，减少流量，弱网下更快打开'); ?>">
   <span class="dot"></span><span class="txt"><?php echo lite_active() ? t('省流模式 · 开') : t('省流模式'); ?></span>
 </button>
-<script>window.__MOYU_LITE__={on:<?php echo lite_active() ? 'true' : 'false'; ?>,weaknet:<?php echo opt_bool('weaknet_enable', true) ? 'true' : 'false'; ?>,auto:<?php echo opt_bool('lite_auto', false) ? 'true' : 'false'; ?>,api:<?php echo json_encode(site_url('/api/lite'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,probe:<?php echo json_encode(asset('/assets/img/favicon.svg'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
+<script>window.__MOYU_LITE__={on:<?php echo lite_active() ? 'true' : 'false'; ?>,prompt:<?php echo opt_bool('lite_prompt_enable', false) ? 'true' : 'false'; ?>,auto:<?php echo opt_bool('lite_auto', false) ? 'true' : 'false'; ?>,api:<?php echo json_encode(site_url('/api/lite'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,probe:<?php echo json_encode(asset('/assets/img/favicon.svg'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
 <button class="lite-info-link" id="liteInfoOpen" type="button" aria-haspopup="dialog" title="<?php echo t('省流模式说明'); ?>"><?php echo t('省流说明'); ?></button>
 <div class="lite-info-layer" id="liteInfo" hidden>
   <div class="lite-info-backdrop" data-lite-close></div>

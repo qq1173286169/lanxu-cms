@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS `{{p}}attachments` (
   `user_id` int(11) unsigned NOT NULL DEFAULT '0',
   `path` varchar(255) NOT NULL,
   `url` varchar(255) NOT NULL,
+  `source_url` varchar(1000) NOT NULL DEFAULT '',
   `name` varchar(200) DEFAULT NULL,
   `mime` varchar(100) DEFAULT NULL,
   `ext` varchar(20) DEFAULT NULL,
@@ -138,7 +139,8 @@ CREATE TABLE IF NOT EXISTS `{{p}}attachments` (
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_post` (`post_id`),
-  KEY `idx_created` (`created_at`)
+  KEY `idx_created` (`created_at`),
+  KEY `idx_source` (`source_url`(191))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `{{p}}ads` (

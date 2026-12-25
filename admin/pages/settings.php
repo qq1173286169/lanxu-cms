@@ -54,7 +54,7 @@ $fieldsMap = array(
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
         'pwa_update_tip', 'pwa_pull_refresh',
     'user_write_enable', 'user_write_audit', 'user_upload_enable',
-        'chat_enable', 'chat_offline_email', 'weaknet_enable', 'lite_enable', 'lite_auto',
+        'chat_enable', 'chat_offline_email', 'lite_prompt_enable', 'lite_enable', 'lite_auto',
         'redis_footer_enable', 'redis_footer_admin_only',
     'search_rate_max', 'search_rate_window',
     'friend_enable', 'message_enable', 'guest_message_limit', 'message_max_length', 'message_rate_max', 'message_rate_window'),
@@ -105,7 +105,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
     'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on',
     'footer_show_sitemap', 'footer_show_rss', 'rss_enable',
-    'chat_enable', 'weaknet_enable', 'lite_enable', 'lite_auto',
+    'chat_enable', 'lite_prompt_enable', 'lite_enable', 'lite_auto',
     'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable');
 
 if (get_val('test') === 'redis') {
@@ -1098,8 +1098,8 @@ FLUSH PRIVILEGES;</pre>
             <?php echo t('不会动：正文里的图片、代码块、评论、私信、登录、下单与支付。'); ?><br>
             <?php echo t('前端「省流说明」按钮会向访客解释这些差异；关闭开关后，前台入口和说明一起消失。'); ?>
           </div>
-          <?php sf_check('weaknet_enable', t('弱网自动检测与提示'), t('检测到 2G / 高延迟（首字节超过 1.2 秒）时，弹一条提示让访客自己选择是否进入省流模式')); ?>
-          <?php sf_check('lite_auto', t('弱网时自动进入省流模式'), t('勾选后不再询问，检测到弱网直接切到极速副本；建议保持关闭，把选择权交给访客')); ?>
+          <?php sf_check('lite_prompt_enable', t('显示弱网提示（默认关闭）'), t('开启后才会检测 2G / 高延迟（首字节超过 1.2 秒）并弹提示。默认关闭，避免网速正常时因一次抖动误弹；访客仍可手动点左下角「省流模式」。')); ?>
+          <?php sf_check('lite_auto', t('弱网时自动进入省流模式'), t('仅在上面的弱网提示开启时生效；勾选后不再询问，检测到弱网直接切到极速副本。建议保持关闭，把选择权交给访客。')); ?>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('在线客服'); ?></h2></div>

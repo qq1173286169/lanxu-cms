@@ -42,6 +42,12 @@ if (!defined('MOYU_ADMIN_ENTRY')) {
     }
 }
 
+/* ---------------- 附件临时下载（签名 + 过期时间） ---------------- */
+if (preg_match('#^/download/(\d+)$#', $uri, $__dl)) {
+    AttachmentLink::serve((int)$__dl[1]);
+    exit;
+}
+
 /* ---------------- 页面缓存 ---------------- */
 $authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/friends', '/messages');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'

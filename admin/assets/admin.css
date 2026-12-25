@@ -443,6 +443,8 @@ textarea.ed-title-input:focus{outline:none;box-shadow:none}
 .ed-code-preview{margin:0 18px 10px;border:1px solid #223149;border-radius:10px;background:#0c1424;overflow:hidden;display:flex;flex-direction:column;max-height:26vh;min-height:100px}
 .ed-code-preview-head{display:flex;align-items:center;justify-content:space-between;padding:7px 11px;background:#111c31;color:#8fa6c4;font-size:11px;letter-spacing:.04em;border-bottom:1px solid rgba(148,163,184,.14)}
 .ed-code-preview-head b{font-weight:600;color:#b7c8de}
+.ed-code-preview-head #edCodeCopy{flex:0 0 auto;margin-left:auto;margin-right:10px;padding:3px 9px;border-color:rgba(148,163,184,.35);background:rgba(148,163,184,.1);color:#c7d5e8;font-size:11px;line-height:1.5}
+.ed-code-preview-head #edCodeCopy:hover{background:rgba(148,163,184,.2);color:#fff}
 .ed-code-preview pre{margin:0;padding:11px 12px;overflow:auto;color:#dbe6f5;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.7;white-space:pre;tab-size:4;flex:1}
 .ed-code-preview code{background:transparent;padding:0;color:inherit;font-size:inherit;white-space:pre}
 .ed-code-preview .tok-key{color:#c792ea}

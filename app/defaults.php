@@ -127,7 +127,7 @@ return array(
     'message_rate_max' => '20',
     'message_rate_window' => '60',
     // 弱网检测与省流模式（极速副本）
-    'weaknet_enable' => '1',
+    'lite_prompt_enable' => '0',
     'lite_enable' => '1',
     'lite_auto' => '0',
     // 在线客服
@@ -173,6 +173,8 @@ return array(
     'upload_max_size' => '5',
     'upload_exts' => 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,doc,docx,xls,xlsx,ppt,pptx,txt',
     'image_max_width' => '1600',
+    'attachment_temp_hours' => '24',
+    'attachment_temp_secret' => '',
     'image_quality' => '82',
     'image_webp' => '0',
     // 图片无损压缩：开了才处理，处理过的记标记，绝不再压缩第二次

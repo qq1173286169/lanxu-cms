@@ -120,6 +120,18 @@ class RemoteImage
         if (!$parts || empty($parts['host'])) {
             return array('ok' => false, 'msg' => t('图片地址不完整'));
         }
+        // 同一源 URL 已经下载过：直接复用附件库里的文件，不再访问远端
+        $source = self::sourceKey($url);
+        $existing = self::existingBySource($source);
+        if ($existing) {
+            return array(
+                'ok' => true,
+                'url' => $existing['url'] !== '' ? $existing['url'] : upload_url($existing['path']),
+                'path' => $existing['path'],
+                'id' => (int)$existing['id'],
+                'msg' => t('源图已下载过，直接复用'),
+            );
+        }
         $host = $parts['host'];
         if (!self::isPublicHost($host)) {
             return array('ok' => false, 'msg' => t('出于安全考虑，不抓取内网 / 本机地址'));
@@ -217,6 +229,13 @@ class RemoteImage
         if (empty($saved['ok'])) {
             return array('ok' => false, 'msg' => isset($saved['msg']) ? $saved['msg'] : t('保存到附件库失败'));
         }
+        if (has_col('attachments', 'source_url')) {
+            try {
+                DB::run('UPDATE ' . DB::table('attachments') . ' SET source_url=? WHERE id=?', array(mb_substr($source, 0, 1000, 'UTF-8'), (int)$saved['id']));
+            } catch (Exception $e) {
+                // 去重索引写入失败不影响这张图正常使用
+            }
+        }
         return array('ok' => true, 'url' => $saved['url'], 'path' => $saved['path'], 'id' => (int)$saved['id'], 'msg' => t('已保存到本站'));
     }
 
@@ -280,6 +299,35 @@ class RemoteImage
             'skipped' => $skipped,
             'changed' => ($content !== $originalContent || $cover !== $originalCover || $newGallery !== $originalGallery),
         );
+    }
+
+    /** 源地址规范化：去掉 fragment；同一张源图重复引用时只下载一次 */
+    private static function sourceKey($url)
+    {
+        $url = trim(html_entity_decode((string)$url, ENT_QUOTES, 'UTF-8'));
+        $url = preg_replace('/#.*$/', '', $url);
+        return mb_substr($url, 0, 1000, 'UTF-8');
+    }
+
+    private static function existingBySource($source)
+    {
+        if ($source === '' || !has_col('attachments', 'source_url')) {
+            return null;
+        }
+        try {
+            $row = DB::one('SELECT * FROM ' . DB::table('attachments') . ' WHERE source_url=? ORDER BY id DESC LIMIT 1', array($source));
+        } catch (Exception $e) {
+            return null;
+        }
+        if (!$row) {
+            return null;
+        }
+        $path = (string)$row['path'];
+        $local = $path !== '' ? ROOT . '/' . ltrim($path, '/') : '';
+        if (($local !== '' && is_file($local)) || !empty($row['url'])) {
+            return $row;
+        }
+        return null;
     }
 
     private static function normalizeHost($host)

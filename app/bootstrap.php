@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.8.0');
+define('APP_VERSION', '1.8.1');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -42,6 +42,7 @@ require ROOT . '/app/DbTool.php';
 require ROOT . '/app/Chat.php';
 require ROOT . '/app/Social.php';
 require ROOT . '/app/Review.php';
+require ROOT . '/app/AttachmentLink.php';
 require ROOT . '/app/helpers.php';
 
 $configFile = ROOT . '/config/config.php';
@@ -98,7 +99,7 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
     || !has_col('posts', 'stock') || !has_col('posts', 'sku') || !has_col('posts', 'password')
     || !has_col('users', 'phone') || !has_col('orders', 'post_id') || !has_col('orders', 'pay_method')
     || !has_col('orders', 'email') || !has_col('orders', 'shipping_company') || !has_col('orders', 'tracking_no') || !has_col('orders', 'shipped_at')
-    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup') || !has_col('attachments', 'backup_url')
+    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup') || !has_col('attachments', 'backup_url') || !has_col('attachments', 'source_url') || !has_index('attachments', 'idx_source')
     || !has_col('links', 'backlink'))) {
     try {
         $__defaults = include ROOT . '/app/defaults.php';
@@ -139,6 +140,7 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             'orig_size' => "int(11) unsigned NOT NULL DEFAULT 0",
             'backup' => "varchar(255) DEFAULT ''",
             'backup_url' => "varchar(255) DEFAULT ''",
+            'source_url' => "varchar(1000) NOT NULL DEFAULT ''",
         ) as $__c => $__def) {
             try {
                 $__has = DB::all('SHOW COLUMNS FROM ' . DB::raw('attachments') . " LIKE '" . $__c . "'");
@@ -148,6 +150,15 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             } catch (Exception $e) {
                 // 无 ALTER 权限时忽略，功能自动降级
             }
+        }
+
+        // 外链图片源地址索引：同一源 URL 只下载一次，保存文章时直接复用旧附件
+        try {
+            if (!has_index('attachments', 'idx_source')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('attachments') . ' ADD KEY `idx_source` (`source_url`(191))');
+            }
+        } catch (Exception $e) {
+            // 无 ALTER 权限或索引已存在：忽略，去重仍按源地址查询
         }
 
         // orders 增加支付相关字段：记录支付方式、到账时间与第三方流水号

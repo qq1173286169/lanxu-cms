@@ -75,7 +75,7 @@ $val = function ($k, $d = '') use ($post) {
         </select>
         <div class="hint" id="wStat" style="margin-top:8px"></div>
         <label class="check" style="margin-top:10px"><input type="checkbox" name="localize_remote" value="1" checked><span><?php echo t('外链图片下载到本站'); ?></span></label>
-        <div class="hint"><?php echo t('保存时把正文和封面里的外链图片抓回附件库；Chrome UA 直接访问、不带来路，失败会保留原链接。每篇最多 12 张。'); ?></div>
+        <div class="hint"><?php echo t('默认勾选；同一源地址已经下载过会直接复用，不再重复请求远端。Chrome UA 直接访问、不带来路，失败会保留原链接。每篇最多 12 张。'); ?></div>
         <button class="btn-primary" type="submit" style="width:100%;margin-top:10px"><?php echo t('保存文章'); ?></button>
       </div>
 

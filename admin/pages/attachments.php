@@ -14,6 +14,7 @@ if (is_post()) {
         }
         opt_set('upload_exts', $exts);
         opt_set('upload_max_size', (string)max(1, min(2048, (int)post_val('max_size', 5))));
+        opt_set('attachment_temp_hours', (string)max(1, min(720, (int)post_val('temp_hours', 24))));
         audit('修改附件设置', '删除文章保留附件：' . (post_val('keep') !== '' ? '是' : '否') . '；WebP：' . (post_val('webp') !== '' ? '开' : '关'), 'settings');
         flash('success', t('附件设置已保存'));
         redirect('/admin/index.php?p=attachments');
@@ -187,6 +188,8 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
           <?php
           $__curUrl = !empty($a['url']) ? (string)$a['url'] : upload_url($a['path']);
           $__origUrl = Uploader::originalUrl($a);
+          $__tempUrl = AttachmentLink::url((int)$a['id']);
+          $__tempHours = AttachmentLink::hours();
           $__pair = strtolower((string)$a['ext']) === 'webp' && $__origUrl !== '' && !preg_match('/\.webp$/i', (string)parse_url($__origUrl, PHP_URL_PATH));
           ?>
           <div style="border:1px solid #eef2f8;border-radius:10px;overflow:hidden;background:#fbfcfe">
@@ -221,6 +224,7 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
               <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
                 <button class="btn small" type="button" onclick="navigator.clipboard.writeText('<?php echo e($__curUrl); ?>');this.textContent='已复制'"><?php echo $__pair ? t('复制 WebP') : t('复制链接'); ?></button>
                 <?php if ($__pair): ?><button class="btn small" type="button" onclick="navigator.clipboard.writeText('<?php echo e($__origUrl); ?>');this.textContent='已复制'"><?php echo t('复制原图'); ?></button><?php endif; ?>
+                <button class="btn small" type="button" data-copy-text="<?php echo e($__tempUrl); ?>" title="<?php echo t('有效期 %d 小时，过期后自动失效', array($__tempHours)); ?>" style="border-color:#bfdbfe;color:#1d4ed8"><?php echo t('复制临时链接'); ?></button>
                 <a class="btn small" href="<?php echo e(admin_url('p=attachments&action=compare&id=' . $a['id'])); ?>"><?php echo t('对比'); ?></a>
                 <a class="btn small danger" href="<?php echo e(admin_url('p=attachments&action=delete&id=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo $__pair ? t('删除会同时删除原图和 WebP，确定？') : t('删除后文件不可恢复，确定？'); ?>">×</a>
               </div>
@@ -283,6 +287,11 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
         <div class="field">
           <label class="f"><?php echo t('单个文件最大体积（MB）'); ?></label>
           <input type="number" name="max_size" value="<?php echo (int)opt('upload_max_size', 5); ?>" min="1" max="2048">
+        </div>
+        <div class="field">
+          <label class="f"><?php echo t('临时下载链接有效期（小时）'); ?></label>
+          <input type="number" name="temp_hours" value="<?php echo (int)opt('attachment_temp_hours', 24); ?>" min="1" max="720">
+          <div class="hint"><?php echo t('附件卡片上的「复制临时链接」会按这个时效生成签名链接，复制发给别人即可下载；过期后返回 403，需要重新生成。后台永久链接不受影响。'); ?></div>
         </div>
         <div class="hint" style="margin:6px 0 10px;line-height:1.9">
           <strong><?php echo t('永久禁止上传（后台也改不掉）：'); ?></strong><br>

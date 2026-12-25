@@ -231,7 +231,7 @@ function site_url($path = '')
     }
     $p = '/' . ltrim($path, '/');
     // 伪静态关闭时，前台内容链接自动带上 index.php，保证「没配置 rewrite 也能正常访问」
-    if (opt('url_rewrite', '1') !== '1' && preg_match('#^/(post|page|product|products|category|tag|search|archives|tags|links|author|sitemap\.(?:xml|html)|rss\.xml|robots\.txt|manifest\.webmanifest|offline\.html)(/|$|\?)#', $p)) {
+    if (opt('url_rewrite', '1') !== '1' && preg_match('#^/(post|page|product|products|category|tag|search|archives|tags|links|author|download|sitemap\.(?:xml|html)|rss\.xml|robots\.txt|manifest\.webmanifest|offline\.html)(/|$|\?)#', $p)) {
         $p = '/index.php' . $p;
     }
     return $base . $p;
@@ -1492,6 +1492,26 @@ function has_col($table, $col)
         try {
             $rows = DB::all('SHOW COLUMNS FROM ' . DB::raw($table) . " LIKE '" . addslashes($col) . "'");
             $memo[$key] = !empty($rows);
+        } catch (Exception $e) {
+            $memo[$key] = false;
+        }
+    }
+    return $memo[$key];
+}
+
+function has_index($table, $name)
+{
+    static $memo = array();
+    $key = $table . '.' . $name;
+    if (!isset($memo[$key])) {
+        $memo[$key] = false;
+        try {
+            foreach (DB::all('SHOW INDEX FROM ' . DB::raw($table)) as $row) {
+                if (isset($row['Key_name']) && $row['Key_name'] === $name) {
+                    $memo[$key] = true;
+                    break;
+                }
+            }
         } catch (Exception $e) {
             $memo[$key] = false;
         }
