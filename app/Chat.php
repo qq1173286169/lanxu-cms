@@ -199,6 +199,74 @@ class Chat
         @file_put_contents($f, (string)time(), LOCK_EX);
     }
 
+    /** IP 黑名单：支持精确 IP 与 192.168.1.* 这种前缀通配 */
+    public static function blockedIps()
+    {
+        $raw = (string)opt('chat_blocked_ips', '');
+        $out = array();
+        foreach (preg_split('/[\r\n,]+/', $raw) as $line) {
+            $line = trim($line);
+            if ($line !== '') {
+                $out[] = $line;
+            }
+        }
+        return $out;
+    }
+
+    public static function isBlocked($ip)
+    {
+        $ip = (string)$ip;
+        if ($ip === '' || $ip === '0.0.0.0') {
+            return false;
+        }
+        foreach (self::blockedIps() as $rule) {
+            if ($rule === $ip) {
+                return true;
+            }
+            if (substr($rule, -2) === '.*') {
+                $prefix = substr($rule, 0, -1); // 保留末尾的点
+                if (strpos($ip, $prefix) === 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 拉黑一个 IP（去重，最多保存 2000 条，防止选项膨胀） */
+    public static function blockIp($ip)
+    {
+        $ip = trim((string)$ip);
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+        $list = self::blockedIps();
+        if (in_array($ip, $list, true)) {
+            return true;
+        }
+        $list[] = $ip;
+        if (count($list) > 2000) {
+            $list = array_slice($list, -2000);
+        }
+        opt_set('chat_blocked_ips', implode("\n", $list));
+        Cache::flush();
+        return true;
+    }
+
+    public static function unblockIp($ip)
+    {
+        $ip = trim((string)$ip);
+        $list = array();
+        foreach (self::blockedIps() as $one) {
+            if ($one !== $ip) {
+                $list[] = $one;
+            }
+        }
+        opt_set('chat_blocked_ips', implode("\n", $list));
+        Cache::flush();
+        return true;
+    }
+
     /** 微信/邮件都靠 SMTP：站长离线时把留言发到指定邮箱 */
     public static function mailToAdmin($name, $contact, $content)
     {

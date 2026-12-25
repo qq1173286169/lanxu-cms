@@ -76,7 +76,12 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
                 <?php echo e($o['address']); ?>
                 <?php if ($o['remark'] !== ''): ?><div class="hint"><?php echo t('备注：'); ?><?php echo e($o['remark']); ?></div><?php endif; ?>
               </td>
-              <td><span class="pill <?php echo $o['status'] === 'pending' ? 'orange' : ($o['status'] === 'cancelled' ? '' : 'green'); ?>"><?php echo e(Shop::statusLabel($o['status'])); ?></span></td>
+              <td>
+                <span class="pill <?php echo $o['status'] === 'pending' ? 'orange' : ($o['status'] === 'cancelled' ? '' : 'green'); ?>"><?php echo e(Shop::statusLabel($o['status'])); ?></span>
+                <?php if (isset($o['pay_method']) && $o['pay_method'] !== ''): ?>
+                  <div class="hint" style="font-size:11px"><?php echo e(Shop::payLabel($o['pay_method'])); ?><?php echo !empty($o['paid_at']) ? ' · ' . e(date('m-d H:i', strtotime($o['paid_at']))) : ''; ?></div>
+                <?php endif; ?>
+              </td>
               <td class="hint"><?php echo e($o['created_at']); ?></td>
               <td>
                 <form method="post" action="<?php echo e(admin_url('p=orders&status=' . $status)); ?>" style="display:flex;gap:6px">

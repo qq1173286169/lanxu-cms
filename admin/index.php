@@ -3,6 +3,7 @@
  * 墨羽博客 - 后台入口
  */
 require dirname(__DIR__) . '/app/bootstrap.php';
+ob_start(); // 后台整页缓冲：保存表单后可干净地 302 跳转，不出现半截页面
 
 /* 后台入口保护：设置了自定义入口后，直接访问 /admin 会跳到新入口（旧书签仍可用） */
 if (!defined('MOYU_ADMIN_ENTRY')) {
@@ -172,7 +173,7 @@ $titleMap = array(
     'dashboard' => t('控制台'), 'posts' => t('文章管理'), 'post-edit' => t('编辑内容'),
     'categories' => t('分类管理'), 'comments' => t('评论审核'), 'attachments' => t('附件管理'),
     'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
-    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'), 'chat-settings' => t('客服设置'),
+    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'), 'chat-settings' => t('客服设置'), 'nav' => t('导航菜单'),
     'profile' => t('个人资料'), 'chat' => t('在线客服'),
 );
 $pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
@@ -209,6 +210,9 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <a class="nav-link <?php echo (get_val('type') === 'product' && $p === 'posts') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><i class="ico">◈</i><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
     <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><i class="ico">🧾</i><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
     <a class="nav-link <?php echo $p === 'categories' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=categories')); ?>"><i class="ico">☰</i><?php echo t('分类管理'); ?></a>
+    <?php if (Auth::isSuper()): ?>
+      <a class="nav-link <?php echo $p === 'nav' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=nav')); ?>"><i class="ico">☷</i><?php echo t('导航菜单'); ?></a>
+    <?php endif; ?>
     <a class="nav-link <?php echo $p === 'comments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=comments')); ?>"><i class="ico">💬</i><?php echo t('评论审核'); ?><?php if ($counts['comments_pending']): ?><span class="badge warn"><?php echo $counts['comments_pending']; ?></span><?php endif; ?></a>
     <a class="nav-link <?php echo $p === 'attachments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=attachments')); ?>"><i class="ico">🖼</i><?php echo t('附件管理'); ?><span class="badge"><?php echo $counts['attachments']; ?></span></a>
     <a class="nav-link <?php echo $p === 'ads' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=ads')); ?>"><i class="ico">▣</i><?php echo t('广告位'); ?></a>

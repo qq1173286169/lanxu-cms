@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '20',
+    'static_version' => '21',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -99,6 +99,7 @@ return array(
     'lite_enable' => '1',
     'lite_auto' => '0',
     // 在线客服
+    'nav_items' => '',
     'chat_enable' => '1',
     'chat_name' => '',
     'chat_avatar' => '',
@@ -107,6 +108,8 @@ return array(
     'chat_mobile' => '1',
     'chat_img' => '1',
     'chat_img_max' => '2',
+    'chat_rate' => '12',
+    'chat_blocked_ips' => '',
     'chat_quick' => '怎么投稿？\n能转载文章吗？\n广告合作怎么联系？\n网站打不开怎么办？',
 
     'chat_offline_email' => '1',
@@ -194,6 +197,7 @@ return array(
     'archives_enable' => '1',
     'tags_enable' => '1',
     'links_enable' => '1',
+    'links_require_backlink' => '0',
 
     // 站长平台收录推送（百度 / IndexNow / Google）
     'push_enable' => '0',
@@ -230,6 +234,7 @@ return array(
     'webdav_user' => '',
     'webdav_pass' => '',
     'captcha_type' => 'slider',
+    'captcha_bg' => '',
     'sms_provider' => 'off',
     'sms_key' => '',
     'sms_secret' => '',
@@ -244,6 +249,20 @@ return array(
     'sms_login_enable' => '0',
     'sms_register_enable' => '0',
     'sms_reset_enable' => '0',
+    'shop_pay_alipay' => '0',
+    'shop_alipay_appid' => '',
+    'shop_alipay_private' => '',
+    'shop_alipay_public' => '',
+    'shop_alipay_gateway' => 'https://openapi.alipay.com/gateway.do',
+    'shop_pay_wechat' => '0',
+    'shop_wechat_appid' => '',
+    'shop_wechat_mchid' => '',
+    'shop_wechat_serial' => '',
+    'shop_wechat_private' => '',
+    'shop_wechat_apiv3' => '',
+    'shop_pay_qr' => '0',
+    'shop_pay_qr_img' => '',
+    'shop_pay_note' => '',
     'shop_enable' => '0',
     'shop_currency' => '¥',
     'shop_notice' => '',

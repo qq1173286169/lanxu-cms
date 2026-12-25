@@ -75,11 +75,8 @@ foreach ($__hintHosts as $__h):
   </div>
   <div class="mobile-nav" id="mobileNav">
     <ul style="list-style:none;margin:0;padding:0">
-      <li><a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a></li>
-      <?php foreach (get_categories() as $__c): ?><li><a href="<?php echo e(category_url($__c)); ?>"><?php echo e($__c['name']); ?></a></li><?php endforeach; ?>
-      <li><a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a></li>
-      <?php if (opt_bool('archives_enable', true)): ?><li><a href="<?php echo e(site_url('/archives')); ?>"><?php echo t('归档'); ?></a></li><?php endif; ?>
-      <?php if (opt_bool('tags_enable', true)): ?><li><a href="<?php echo e(site_url('/tags')); ?>"><?php echo t('标签'); ?></a></li><?php endif; ?>
+      <?php echo render_menu_mobile(); ?>
+      <li><a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a></li>
     </ul>
     <form action="<?php echo e(site_url('/search')); ?>" method="get" style="padding:12px 20px 16px;display:flex;gap:8px">
       <input type="search" name="q" placeholder="<?php echo t('搜索…'); ?>" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text)">

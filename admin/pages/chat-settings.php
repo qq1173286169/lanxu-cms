@@ -33,7 +33,7 @@ function cs_check($key, $label, $hint = '')
 
 /* ---------------- 保存设置 ---------------- */
 $boolKeys = array('chat_enable', 'chat_autopopup', 'chat_mobile', 'chat_img', 'chat_offline_email');
-$textKeys = array('chat_name', 'chat_avatar', 'chat_color', 'chat_welcome', 'chat_worktime', 'chat_quick', 'chat_email', 'chat_img_max');
+$textKeys = array('chat_name', 'chat_avatar', 'chat_color', 'chat_welcome', 'chat_worktime', 'chat_quick', 'chat_email', 'chat_img_max', 'chat_rate', 'chat_blocked_ips');
 
 if (is_post() && post_val('act') === 'save') {
     if (!Security::csrfCheck()) {
@@ -59,6 +59,23 @@ if (is_post() && post_val('act') === 'save') {
         }
         if ($k === 'chat_img_max') {
             $new = (string)max(1, min(10, (int)$new));
+        }
+        if ($k === 'chat_rate') {
+            $new = (string)max(3, min(60, (int)$new));
+        }
+        if ($k === 'chat_blocked_ips') {
+            $clean = array();
+            foreach (preg_split('/[\r\n,]+/', $new) as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+                if (filter_var($line, FILTER_VALIDATE_IP) || preg_match('#^\d{1,3}(\.\d{1,3}){2,3}\.\*$#', $line)) {
+                    $clean[] = $line;
+                }
+            }
+            $clean = array_slice(array_values(array_unique($clean)), -2000);
+            $new = implode("\n", $clean);
         }
         if ($k === 'chat_email' && $new !== '' && !filter_var($new, FILTER_VALIDATE_EMAIL)) {
             flash('error', t('接收留言的邮箱格式不正确'));
@@ -197,6 +214,17 @@ $files = array_slice($files, 0, 300);
     cs_check('chat_offline_email', t('站长离线时把留言发到邮箱'), t('需要先在「系统设置 → 邮件」里配置好 SMTP，否则只写库不发信'));
     cs_text('chat_email', t('接收留言的邮箱'), t('留空则用站点管理员邮箱'), 'email');
     ?>
+    <div class="card-head" style="margin-top:6px"><h2><?php echo t('防恶意轰炸'); ?></h2></div>
+    <?php
+    cs_text('chat_rate', t('单个 IP 每分钟最多发几条'), t('默认 12 条。超过就提示「发得太快」，不会写库，防止有人刷爆数据库'), 'number', '12');
+    ?>
+    <label class="f" style="display:block"><?php echo t('IP 黑名单'); ?>
+      <textarea name="chat_blocked_ips" rows="6" style="width:100%;margin-top:5px" placeholder="36.162.168.23&#10;114.114.114.*"><?php echo e(opt('chat_blocked_ips', '')); ?></textarea>
+      <span class="hint" style="display:block;margin-top:4px"><?php echo t('一行一个 IP，支持 114.114.114.* 这种整段封禁；被拉黑的访客连轮询都拿不到数据。也可以直接在「客服会话」页点「拉黑此 IP」。'); ?></span>
+    </label>
+    <?php if (Chat::blockedIps()): ?>
+      <div class="hint" style="margin-top:6px"><?php echo t('当前已拉黑 %d 个 IP。', array(count(Chat::blockedIps()))); ?></div>
+    <?php endif; ?>
     <div style="display:flex;gap:10px;align-items:center;margin-top:6px">
       <button class="btn primary" type="submit"><?php echo t('保存设置'); ?></button>
       <span class="hint"><?php echo t('保存后会自动刷新缓存，前台立即生效。'); ?></span>

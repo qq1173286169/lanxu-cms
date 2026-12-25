@@ -72,8 +72,16 @@ $__content = add_heading_anchors($__content);
             <input type="text" name="address" maxlength="200" placeholder="<?php echo e(t('省市区 + 详细地址')); ?>" required>
             <label><?php echo t('备注（可选）'); ?></label>
             <input type="text" name="remark" maxlength="200">
+            <?php $__pay = Pay::channels(); if (count($__pay) > 1): ?>
+              <label><?php echo t('支付方式'); ?></label>
+              <select name="pay_method" style="width:100%;padding:10px 12px;border:1px solid #dfe5ee;border-radius:9px">
+                <?php foreach ($__pay as $__k => $__n): ?>
+                  <option value="<?php echo e($__k); ?>" <?php echo $__k === 'alipay' ? 'selected' : ''; ?>><?php echo e($__n); ?></option>
+                <?php endforeach; ?>
+              </select>
+            <?php endif; ?>
             <button class="btn-primary" type="submit"><?php echo t('提交订单'); ?></button>
-            <p class="field-tip"><?php echo t('提交后由站长联系收款与发货，本程序不收取在线支付信息。'); ?></p>
+            <p class="field-tip"><?php echo t('提交后进入订单页完成付款；没开在线支付时由站长联系收款与发货。'); ?></p>
           </form>
         <?php endif; ?>
       </div>

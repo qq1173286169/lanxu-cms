@@ -3,6 +3,21 @@
 Chat::ensure();
 Chat::touchAdmin();
 
+if (is_post() && post_val('act') === 'blockip') {
+    if (!Security::csrfCheck() || !Auth::isSuper()) {
+        flash('error', t('没有权限或页面已过期'));
+        redirect(admin_url('p=chat'));
+    }
+    $ip = (string)post_val('ip');
+    if (Chat::blockIp($ip)) {
+        audit('拉黑客服IP', $ip, 'chat');
+        flash('success', t('已拉黑 %s，该 IP 将无法继续发送客服消息', array($ip)));
+    } else {
+        flash('error', t('IP 不合法'));
+    }
+    redirect(admin_url('p=chat&c=' . (int)post_val('conv_id')));
+}
+
 if (is_post() && post_val('act') === 'delimg') {
     if (!Security::csrfCheck()) {
         flash('error', t('页面已过期，请刷新后重试'));
@@ -107,6 +122,17 @@ $online = Chat::adminOnline();
         <span class="hint">
           <?php if ($cur['contact'] !== ''): ?><?php echo e($cur['contact']); ?> · <?php endif; ?>
           <?php echo e($cur['ip']); ?> · <?php echo e($cur['created_at']); ?>
+          <?php if (Auth::isSuper() && $cur['ip'] !== '' && !Chat::isBlocked($cur['ip'])): ?>
+            <form method="post" style="display:inline;margin-left:8px" onsubmit="return confirm('拉黑这个 IP？对方将无法再发送客服消息（包括轮询）。')">
+              <?php echo Security::csrfField(); ?>
+              <input type="hidden" name="act" value="blockip">
+              <input type="hidden" name="conv_id" value="<?php echo (int)$cid; ?>">
+              <input type="hidden" name="ip" value="<?php echo e($cur['ip']); ?>">
+              <button class="btn small danger" type="submit"><?php echo t('拉黑此 IP'); ?></button>
+            </form>
+          <?php elseif (Auth::isSuper() && Chat::isBlocked($cur['ip'])): ?>
+            <span class="pill"><?php echo t('该 IP 已被拉黑'); ?></span>
+          <?php endif; ?>
         </span>
       </div>
       <div id="chatBox" style="height:56vh;overflow:auto;padding:16px;background:#f8fafc">

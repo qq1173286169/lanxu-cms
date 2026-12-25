@@ -158,6 +158,9 @@ CREATE TABLE IF NOT EXISTS `{{p}}links` (
   `logo` varchar(255) DEFAULT NULL,
   `sort` int(11) NOT NULL DEFAULT '0',
   `status` tinyint(1) NOT NULL DEFAULT '1',
+  `backlink` tinyint(1) NOT NULL DEFAULT '0',
+  `checked_at` datetime DEFAULT NULL,
+  `http_code` smallint(6) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -263,6 +266,9 @@ CREATE TABLE IF NOT EXISTS `{{p}}orders` (
   `address` varchar(255) DEFAULT '',
   `remark` varchar(255) DEFAULT '',
   `status` varchar(20) NOT NULL DEFAULT 'pending',
+  `pay_method` varchar(20) NOT NULL DEFAULT '',
+  `paid_at` datetime DEFAULT NULL,
+  `transaction_id` varchar(64) NOT NULL DEFAULT '',
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_order_no` (`order_no`),

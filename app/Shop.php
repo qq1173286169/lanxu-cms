@@ -74,6 +74,10 @@ class Shop
                 return array(false, t('库存不足，下单失败'));
             }
         }
+        $payMethod = isset($input['pay_method']) ? (string)$input['pay_method'] : 'manual';
+        if (!array_key_exists($payMethod, Pay::channels())) {
+            $payMethod = 'manual';
+        }
         $id = DB::insert('orders', array(
             'order_no' => $no,
             'post_id' => (int)$post['id'],
@@ -87,10 +91,40 @@ class Shop
             'address' => mb_substr($address, 0, 255, 'UTF-8'),
             'remark' => mb_substr($remark, 0, 255, 'UTF-8'),
             'status' => 'pending',
+            'pay_method' => $payMethod,
             'created_at' => date('Y-m-d H:i:s'),
         ));
         audit('提交订单', '订单号：' . $no . '，商品：' . $post['title'] . '，金额：' . $amount . ' 元', 'order#' . $id);
         return array(true, $no);
+    }
+
+    /** 支付成功：只允许 pending → paid，重复回调不会重复改状态 */
+    public static function markPaid($order, $channel, $tradeNo = '')
+    {
+        $id = (int)$order['id'];
+        $row = DB::one('SELECT * FROM ' . DB::table('orders') . ' WHERE id=?', array($id));
+        if (!$row) {
+            return false;
+        }
+        if ($row['status'] !== 'pending') {
+            return true;
+        }
+        $data = array('status' => 'paid', 'paid_at' => date('Y-m-d H:i:s'));
+        if (has_col('orders', 'pay_method')) {
+            $data['pay_method'] = mb_substr((string)$channel, 0, 20);
+        }
+        if (has_col('orders', 'transaction_id')) {
+            $data['transaction_id'] = mb_substr((string)$tradeNo, 0, 64);
+        }
+        DB::update('orders', $data, 'id=?', array($id));
+        audit('订单支付成功', $row['order_no'] . '：' . self::payLabel($channel) . '，金额 ' . $row['amount'] . ' 元', 'order#' . $id);
+        return true;
+    }
+
+    public static function payLabel($m)
+    {
+        $map = array('alipay' => t('支付宝'), 'wechat' => t('微信支付'), 'qr' => t('收款码'), 'manual' => t('联系站长'));
+        return isset($map[$m]) ? $map[$m] : $m;
     }
 
     public static function byNo($no)

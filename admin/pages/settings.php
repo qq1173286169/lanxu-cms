@@ -62,9 +62,12 @@ $fieldsMap = array(
         'oss_endpoint', 'oss_bucket', 'oss_key', 'oss_secret',
         'cos_region', 'cos_bucket', 'cos_key', 'cos_secret',
         'webdav_url', 'webdav_user', 'webdav_pass'),
-    'login' => array('sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
+    'login' => array('captcha_bg', 'sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
         'sms_code_ttl', 'sms_daily_limit', 'sms_ip_limit', 'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'captcha_type'),
-    'shop' => array('shop_enable', 'shop_currency', 'shop_notice', 'shop_contact'),
+    'shop' => array('shop_enable', 'shop_currency', 'shop_notice', 'shop_contact',
+        'shop_pay_alipay', 'shop_alipay_appid', 'shop_alipay_private', 'shop_alipay_public', 'shop_alipay_gateway',
+        'shop_pay_wechat', 'shop_wechat_appid', 'shop_wechat_mchid', 'shop_wechat_serial', 'shop_wechat_private', 'shop_wechat_apiv3',
+        'shop_pay_qr', 'shop_pay_qr_img', 'shop_pay_note'),
     'review' => array('review_enable', 'review_action', 'review_words', 'report_enable', 'report_email'),
     'home' => array('home_order', 'ui_sticky_header', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
 );
@@ -78,6 +81,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
+    'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
     'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on');
 
 if (get_val('test') === 'redis') {
@@ -241,9 +245,9 @@ function sf_check($key, $label, $hint = '')
     }
     echo '</span></label>';
 }
-function sf_select($key, $label, $options, $hint = '')
+function sf_select($key, $label, $options, $hint = '', $cls = '', $attrs = '')
 {
-    echo '<div class="field"><label class="f">' . e($label) . '</label><select name="' . e($key) . '">';
+    echo '<div class="field"><label class="f">' . e($label) . '</label><select name="' . e($key) . '"' . ($cls !== '' ? ' class="' . e($cls) . '"' : '') . ($attrs !== '' ? ' ' . $attrs : '') . '>';
     foreach ($options as $v => $n) {
         echo '<option value="' . e($v) . '" ' . (opt($key) === (string)$v ? 'selected' : '') . '>' . e($n) . '</option>';
     }
@@ -279,7 +283,7 @@ function sf_upload($key, $label, $hint = '')
     <?php endforeach; ?>
   </div>
 
-  <form method="post">
+  <form method="post" autocomplete="off" data-form="settings">
     <?php echo Security::csrfField(); ?>
     <input type="hidden" name="act" value="save">
     <input type="hidden" name="tab" value="<?php echo e($tab); ?>">
@@ -634,7 +638,27 @@ FLUSH PRIVILEGES;</pre>
         </div>
 
       <?php elseif ($tab === 'oauth'): ?>
+        <?php
+        $oauthPick = 'qq';
+        foreach (array('qq', 'wechat', 'weibo', 'gitee', 'github') as $__p) {
+            if (OAuth::enabled($__p)) { $oauthPick = $__p; break; }
+        }
+        ?>
         <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('要配置哪个登录平台'); ?></h2></div>
+          <div class="field">
+            <select class="prov-select" data-group="oauth">
+              <option value="all" <?php echo $oauthPick === 'all' ? 'selected' : ''; ?>><?php echo t('显示全部平台（排查时用）'); ?></option>
+              <option value="qq" <?php echo $oauthPick === 'qq' ? 'selected' : ''; ?>>QQ</option>
+              <option value="wechat" <?php echo $oauthPick === 'wechat' ? 'selected' : ''; ?>><?php echo t('微信'); ?></option>
+              <option value="weibo" <?php echo $oauthPick === 'weibo' ? 'selected' : ''; ?>><?php echo t('微博'); ?></option>
+              <option value="gitee" <?php echo $oauthPick === 'gitee' ? 'selected' : ''; ?>>Gitee</option>
+              <option value="github" <?php echo $oauthPick === 'github' ? 'selected' : ''; ?>>GitHub</option>
+            </select>
+            <div class="hint"><?php echo t('这里只控制后台显示哪一组，前台出现哪些登录按钮由各平台的「启用」开关决定；没填参数的平台不会显示。'); ?></div>
+          </div>
+        </div>
+        <div class="card prov-panel" data-group="oauth" data-prov="qq" style="box-shadow:none">
           <div class="card-head"><h2>QQ 登录</h2><span class="pill <?php echo OAuth::enabled('qq') ? 'green' : ''; ?>"><?php echo OAuth::enabled('qq') ? t('已启用') : t('未启用'); ?></span></div>
           <?php sf_check('oauth_qq_enable', t('启用 QQ 登录')); ?>
           <div class="form-row">
@@ -643,7 +667,7 @@ FLUSH PRIVILEGES;</pre>
           </div>
           <div class="hint"><?php echo t('回调地址（必须一字不差填入 QQ 互联后台）：'); ?><br><code><?php echo e(OAuth::callbackUrl('qq')); ?></code></div>
         </div>
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="oauth" data-prov="wechat" style="box-shadow:none">
           <div class="card-head"><h2>微信登录</h2><span class="pill <?php echo OAuth::enabled('wechat') ? 'green' : ''; ?>"><?php echo OAuth::enabled('wechat') ? t('已启用') : t('未启用'); ?></span></div>
           <?php sf_check('oauth_wechat_enable', t('启用微信扫码登录')); ?>
           <div class="form-row">
@@ -652,7 +676,7 @@ FLUSH PRIVILEGES;</pre>
           </div>
           <div class="hint"><?php echo t('授权回调域（微信开放平台只填域名，不带协议与路径）：'); ?><br><code><?php echo e(parse_url(site_url('/'), PHP_URL_HOST)); ?></code></div>
         </div>
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="oauth" data-prov="weibo" style="box-shadow:none">
           <div class="card-head"><h2>微博登录</h2><span class="pill <?php echo OAuth::enabled('weibo') ? 'green' : ''; ?>"><?php echo OAuth::enabled('weibo') ? t('已启用') : t('未启用'); ?></span></div>
           <?php sf_check('oauth_weibo_enable', t('启用微博登录')); ?>
           <div class="form-row">
@@ -661,7 +685,7 @@ FLUSH PRIVILEGES;</pre>
           </div>
           <div class="hint"><?php echo t('授权回调页：'); ?><br><code><?php echo e(OAuth::callbackUrl('weibo')); ?></code></div>
         </div>
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="oauth" data-prov="gitee" style="box-shadow:none">
           <div class="card-head"><h2>Gitee（码云）</h2></div>
           <?php sf_check('oauth_gitee_enable', t('启用 Gitee 登录')); ?>
           <div class="form-row">
@@ -674,7 +698,7 @@ FLUSH PRIVILEGES;</pre>
             <?php echo t('权限勾选 user_info（只读用户信息）；Client ID/Secret 分别对应上面两个输入框。'); ?>
           </div>
         </div>
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="oauth" data-prov="github" style="box-shadow:none">
           <div class="card-head"><h2>GitHub</h2><span class="pill <?php echo OAuth::enabled('github') ? 'green' : ''; ?>"><?php echo OAuth::enabled('github') ? t('已启用') : t('未启用'); ?></span></div>
           <?php sf_check('oauth_github_enable', t('启用 GitHub 登录')); ?>
           <div class="form-row">
@@ -689,7 +713,7 @@ FLUSH PRIVILEGES;</pre>
             <?php echo t('创建后把 Client ID 和 Client secrets（点 Generate a new client secret）复制到上面两栏。'); ?>
           </div>
         </div>
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="oauth" data-prov="common" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('通用'); ?></h2></div>
           <?php sf_check('oauth_auto_register', t('第三方首次登录自动注册账号'), t('关闭后需用户先登录本站再绑定第三方账号')); ?>
           <div class="hint"><?php echo t('详细申请步骤与每个字段的填写方法见项目文档 docs/oauth-setup.md。'); ?></div>
@@ -988,7 +1012,7 @@ FLUSH PRIVILEGES;</pre>
               'oss' => t('阿里云 OSS'),
               'cos' => t('腾讯云 COS'),
               'webdav' => t('WebDAV（坚果云 / Nextcloud / 自建）'),
-          ), t('选好后填下方对应的一组参数，保存即生效；切回本地不会删除已上传的云端文件。')); ?>
+          ), t('选好后填下方对应的一组参数，保存即生效；切回本地不会删除已上传的云端文件。'), 'prov-select', 'data-group="storage"'); ?>
           <?php sf_check('storage_keep_local', t('上传后保留本地副本'), t('开启：本机与云端各存一份（更安全，占双倍磁盘）；关闭：上传成功即删除本地文件（省空间，推荐）')); ?>
           <?php sf_text('storage_cdn', t('附件加速域名（可选）'), t('例如 https://img.example.com。填写后所有附件链接都换成这个域名，需在 CDN 把回源指向你的存储桶；留空则用存储商默认域名'), 'text', 'https://img.example.com'); ?>
           <div class="hint" style="line-height:1.9">
@@ -996,7 +1020,7 @@ FLUSH PRIVILEGES;</pre>
           </div>
         </div>
 
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="storage" data-prov="s3" style="box-shadow:none">
           <div class="card-head"><h2>S3 / MinIO / R2</h2></div>
           <div class="form-row">
             <?php sf_text('s3_endpoint', t('端点 Endpoint'), t('AWS 例：https://s3.us-east-1.amazonaws.com；Cloudflare R2 例：https://<账户ID>.r2.cloudflarestorage.com；MinIO 例：https://minio.your.com'), 'text', 'https://s3.us-east-1.amazonaws.com'); ?>
@@ -1012,7 +1036,7 @@ FLUSH PRIVILEGES;</pre>
           </div>
         </div>
 
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="storage" data-prov="oss" style="box-shadow:none">
           <div class="card-head"><h2>阿里云 OSS</h2></div>
           <div class="form-row">
             <?php sf_text('oss_endpoint', t('Endpoint'), t('OSS 控制台 → Bucket → 概览里的「访问域名」，例如 https://moyu.oss-cn-hangzhou.aliyuncs.com'), 'text', 'https://xxx.oss-cn-hangzhou.aliyuncs.com'); ?>
@@ -1024,7 +1048,7 @@ FLUSH PRIVILEGES;</pre>
           </div>
         </div>
 
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="storage" data-prov="cos" style="box-shadow:none">
           <div class="card-head"><h2>腾讯云 COS</h2></div>
           <div class="form-row">
             <?php sf_text('cos_bucket', t('存储桶名称'), t('只填桶名，不含 .cos.ap-xxx.myqcloud.com'), 'text', 'moyu-1250000000'); ?>
@@ -1036,7 +1060,7 @@ FLUSH PRIVILEGES;</pre>
           </div>
         </div>
 
-        <div class="card" style="box-shadow:none">
+        <div class="card prov-panel" data-group="storage" data-prov="webdav" style="box-shadow:none">
           <div class="card-head"><h2>WebDAV</h2></div>
           <?php sf_text('webdav_url', t('WebDAV 目录地址'), t('要精确到存放附件的目录，例如 https://dav.jianguoyun.com/dav/blog/uploads；程序会在其中按年月建子目录'), 'text'); ?>
           <div class="form-row">
@@ -1073,8 +1097,14 @@ FLUSH PRIVILEGES;</pre>
               'image' => t('图形字符（4 位字母数字，需 GD）'),
               'math' => t('算术题（零依赖，最省资源）'),
               'off' => t('关闭（不推荐，易被撞库）'),
-          ), t('三种方式都自带服务端校验与 10 分钟有效期；滑动解锁不需要第三方服务，图形字符不区分大小写，服务器缺 GD 时会自动退回算术题。')); ?>
+          ), t('三种方式都自带服务端校验与 10 分钟有效期；滑动解锁不需要第三方服务，图形字符不区分大小写，服务器缺 GD 时会自动退回算术题。'), 'prov-select', 'data-group="captcha"'); ?>
           <div class="hint"><?php echo t('后台登录同样受此设置影响；如果你把自己锁在外面，可在数据库 options 表把 login_captcha 改回 0 应急。'); ?></div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('滑动验证背景图'); ?></h2></div>
+          <?php sf_upload('captcha_bg', t('自定义背景图（仅「滑动解锁」时生效）'), t('建议 640×160 的横图，会铺满滑块轨道；留空用默认渐变底色。上传后前台滑块立即换图，不需要清缓存。')); ?>
+          <div class="hint"><?php echo t('图片会作为滑块底图，用户仍需拖到最右侧才通过；这只是换外观，不降低安全性。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -1084,7 +1114,7 @@ FLUSH PRIVILEGES;</pre>
               'aliyun' => '阿里云短信',
               'tencent' => '腾讯云短信',
               'custom' => t('自定义 HTTP 接口'),
-          ), t('短信要能发出去，必须先在服务商完成「签名」和「模板」审核，模板变量名必须是 code（本程序只传这一个变量）。')); ?>
+          ), t('短信要能发出去，必须先在服务商完成「签名」和「模板」审核，模板变量名必须是 code（本程序只传这一个变量）。'), 'prov-select', 'data-group="sms"'); ?>
           <div class="form-row">
             <?php sf_text('sms_sign', t('短信签名'), t('审核通过的签名内容，例如「陈雄博客」；不是签名 ID'), 'text'); ?>
             <?php sf_text('sms_tpl_code', t('模板 CODE / ID'), t('阿里云形如 SMS_123456789；腾讯云形如 1234567。模板内容示例：您的验证码为{code}，5 分钟内有效。'), 'text'); ?>
@@ -1155,13 +1185,72 @@ FLUSH PRIVILEGES;</pre>
             <a href="<?php echo e(admin_url('p=orders')); ?>"><?php echo t('前往订单管理'); ?> →</a>
           </div>
         </div>
+        <?php
+        $payPick = Pay::alipayReady() ? 'alipay' : (Pay::wechatReady() ? 'wechat' : (Pay::qrReady() ? 'qr' : 'alipay'));
+        ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('在线支付'); ?><span class="hint"><?php echo t('都需要企业资质，按需开启'); ?></span></div>
+          <div class="field">
+            <label class="f"><?php echo t('要配置哪种收款方式'); ?></label>
+            <select class="prov-select" data-group="pay">
+              <option value="all" <?php echo $payPick === 'all' ? 'selected' : ''; ?>><?php echo t('显示全部'); ?></option>
+              <option value="alipay" <?php echo $payPick === 'alipay' ? 'selected' : ''; ?>><?php echo t('支付宝（电脑网站支付）'); ?></option>
+              <option value="wechat" <?php echo $payPick === 'wechat' ? 'selected' : ''; ?>><?php echo t('微信支付（Native 扫码）'); ?></option>
+              <option value="qr" <?php echo $payPick === 'qr' ? 'selected' : ''; ?>><?php echo t('固定收款码'); ?></option>
+            </select>
+            <div class="hint"><?php echo t('只显示选中的一组，切换不会丢掉其他配置；前台出现哪些方式由各卡片的「启用」开关决定。'); ?></div>
+          </div>
+        </div>
+
+        <div class="card prov-panel" data-group="pay" data-prov="alipay" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('支付宝'); ?><span class="pill <?php echo Pay::alipayReady() ? 'green' : ''; ?>"><?php echo Pay::alipayReady() ? t('可用') : t('未配置'); ?></span></div>
+          <?php sf_check('shop_pay_alipay', t('启用支付宝支付'), t('前台订单页出现「支付宝」按钮，跳转到支付宝收银台')); ?>
+          <?php sf_text('shop_alipay_appid', 'APPID', t('支付宝开放平台 → 应用详情里的 APPID（16 位数字）'), 'text'); ?>
+          <?php sf_area('shop_alipay_private', t('应用私钥'), t('开放平台「开发设置 → 接口加签方式 → 密钥」里生成的应用私钥，PKCS8 格式；粘贴裸 base64 或完整 PEM 都行'), 4); ?>
+          <?php sf_area('shop_alipay_public', t('支付宝公钥'), t('同页面的「支付宝公钥」，不是应用公钥；用于校验异步通知，填错会一直不到账'), 4); ?>
+          <?php sf_text('shop_alipay_gateway', t('网关地址'), t('默认正式环境；联调沙箱可改为 https://openapi-sandbox.dl.alipaydev.com/gateway.do'), 'text'); ?>
+          <div class="hint" style="line-height:1.9">
+            <?php echo t('签约产品：电脑网站支付（FAST_INSTANT_TRADE_PAY）。'); ?><br>
+            <?php echo t('异步通知地址（填到开放平台或不用填，代码已带）：'); ?><code><?php echo e(site_url('/pay/notify/alipay')); ?></code><br>
+            <?php echo t('同步跳回地址：'); ?><code><?php echo e(site_url('/pay/return/alipay')); ?></code><br>
+            <?php echo t('要求：应用已上线、已签约支付、服务器能出网访问支付宝；金额、订单号会与本地订单核对后才标记已付款。'); ?>
+          </div>
+        </div>
+
+        <div class="card prov-panel" data-group="pay" data-prov="wechat" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('微信支付'); ?><span class="pill <?php echo Pay::wechatReady() ? 'green' : ''; ?>"><?php echo Pay::wechatReady() ? t('可用') : t('未配置'); ?></span></div>
+          <?php sf_check('shop_pay_wechat', t('启用微信支付'), t('前台订单页出现「微信支付」，展示二维码给用户扫码')); ?>
+          <div class="form-row">
+            <?php sf_text('shop_wechat_appid', t('AppID'), t('公众号 / 开放平台应用的 AppID，需与商户号绑定'), 'text'); ?>
+            <?php sf_text('shop_wechat_mchid', t('商户号 MchID'), t('微信支付商户平台的商户号，10 位数字'), 'text'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('shop_wechat_serial', t('证书序列号'), t('商户 API 证书的序列号（不是证书内容）'), 'text'); ?>
+            <?php sf_text('shop_wechat_apiv3', t('APIv3 密钥'), t('商户平台 → 账户中心 → API安全 里设置的 32 位密钥，用于解密回调'), 'password'); ?>
+          </div>
+          <?php sf_area('shop_wechat_private', t('商户私钥 apiclient_key.pem'), t('下载证书时得到的 apiclient_key.pem 内容，整段粘贴（含 BEGIN/END）'), 4); ?>
+          <div class="hint" style="line-height:1.9">
+            <?php echo t('产品：Native 支付（扫码）。回调地址：'); ?><code><?php echo e(site_url('/pay/notify/wechat')); ?></code><br>
+            <?php echo t('回调只当提示：收到通知后会用商户私钥再查一次微信订单，确认 SUCCESS 且金额一致才标记已付款，避免伪造通知。'); ?><br>
+            <?php echo t('要求：服务器时间准确（误差 &lt; 5 分钟）、能出网访问 api.mch.weixin.qq.com，PHP 带 openssl 扩展。'); ?>
+          </div>
+        </div>
+
+        <div class="card prov-panel" data-group="pay" data-prov="qr" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('固定收款码'); ?></h2></div>
+          <?php sf_check('shop_pay_qr', t('启用收款码'), t('个人站没有支付资质时最实用：下单后展示你的微信 / 支付宝收款码，用户付款后你手动改订单状态')); ?>
+          <?php sf_upload('shop_pay_qr_img', t('收款码图片'), t('建议正方形、清晰可扫；微信和支付宝可以拼成一张图，或只放常用的一个')); ?>
+          <?php sf_area('shop_pay_note', t('付款说明'), t('显示在收款码下方，例如「付款后请把订单号发到微信 xxx，我会尽快发货」'), 3); ?>
+        </div>
+
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('怎么用'); ?></h2></div>
           <div class="hint" style="line-height:2">
             <div>1. <?php echo t('后台「内容管理 → 新建」，类型选「产品」，填写价格与库存（库存填 -1 表示不限量）。'); ?></div>
             <div>2. <?php echo t('产品详情页会自动出现购买表单，访客填收货信息提交即生成订单。'); ?></div>
             <div>3. <?php echo t('后台「订单管理」里把状态从「待付款」改为「已付款 / 已发货 / 已完成」；取消订单会自动回补库存。'); ?></div>
-            <div>4. <?php echo t('本程序不接支付网关（个人站接支付易被风控），收款走微信/支付宝当面或收款码，安全合规。'); ?></div>
+            <div>4. <?php echo t('有企业资质可在上面接入支付宝 / 微信支付，到账后订单自动变为「已付款」；没有资质就用收款码 + 手动改状态，同样能用。'); ?></div>
+            <div>5. <?php echo t('支付回调地址必须能被公网访问（https 最佳），本地调试收不到异步通知属于正常现象。'); ?></div>
           </div>
         </div>
       <?php elseif ($tab === 'code'): ?>
@@ -1192,3 +1281,91 @@ FLUSH PRIVILEGES;</pre>
     </div>
   </form>
 </div>
+
+<script>
+(function () {
+  var SMS_FIELDS = ['sms_key', 'sms_secret', 'sms_sign', 'sms_tpl_code', 'sms_appid', 'sms_region', 'sms_url'];
+  var CAPTCHA_FIELDS = ['captcha_bg', 'captcha_bg_tip'];
+  var smsMap = {
+    aliyun: ['sms_key', 'sms_secret', 'sms_sign', 'sms_tpl_code'],
+    tencent: ['sms_key', 'sms_secret', 'sms_sign', 'sms_tpl_code', 'sms_appid', 'sms_region'],
+    custom: ['sms_url'],
+    off: []
+  };
+  var captchaMap = {
+    slider: ['captcha_bg', 'captcha_bg_tip'],
+    image: [],
+    math: [],
+    off: []
+  };
+
+  function fieldOf(name) {
+    var el = document.querySelector('[name="' + name + '"]');
+    return el ? el.closest('.field') : null;
+  }
+  function setFields(names, showList) {
+    names.forEach(function (n) {
+      var f = fieldOf(n);
+      if (!f) return;
+      f.style.display = showList.indexOf(n) >= 0 ? '' : 'none';
+    });
+  }
+  function setPanels(group, prov) {
+    document.querySelectorAll('.prov-panel[data-group="' + group + '"]').forEach(function (p) {
+      var v = p.getAttribute('data-prov');
+      var on = (prov === 'all') || (v === prov) || (v === 'common' && prov !== 'off');
+      p.style.display = on ? '' : 'none';
+    });
+  }
+
+  var storageSel = document.querySelector('select[name="storage_driver"]');
+  if (storageSel) {
+    var syncStorage = function () { setPanels('storage', storageSel.value); };
+    storageSel.addEventListener('change', syncStorage);
+    syncStorage();
+  }
+
+  var smsSel = document.querySelector('select[name="sms_provider"]');
+  if (smsSel) {
+    var syncSms = function () {
+      setFields(SMS_FIELDS, smsMap[smsSel.value] || []);
+    };
+    smsSel.addEventListener('change', syncSms);
+    syncSms();
+  }
+
+  var capSel = document.querySelector('select[name="captcha_type"]');
+  if (capSel) {
+    var syncCap = function () {
+      setFields(CAPTCHA_FIELDS, captchaMap[capSel.value] || []);
+    };
+    capSel.addEventListener('change', syncCap);
+    syncCap();
+  }
+
+  var oauthSel = document.querySelector('.prov-select[data-group="oauth"]');
+  if (oauthSel) {
+    var syncOauth = function () { setPanels('oauth', oauthSel.value); };
+    oauthSel.addEventListener('change', syncOauth);
+    syncOauth();
+  }
+
+  var paySel = document.querySelector('.prov-select[data-group="pay"]');
+  if (paySel) {
+    var syncPay = function () { setPanels('pay', paySel.value); };
+    paySel.addEventListener('change', syncPay);
+    syncPay();
+  }
+
+  // 阻止 Chrome / 密码管理器把站长账号自动填进第三方密钥输入框
+  var form = document.querySelector('form[data-form="settings"]');
+  if (form) {
+    form.setAttribute('autocomplete', 'off');
+    form.querySelectorAll('input[type="password"]').forEach(function (i) {
+      i.setAttribute('autocomplete', 'new-password');
+      i.setAttribute('data-lpignore', 'true');
+      i.setAttribute('data-1p-ignore', 'true');
+    });
+  }
+})();
+</script>

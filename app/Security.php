@@ -241,9 +241,12 @@ class Security
     public static function sliderHtml()
     {
         $x = self::sliderNew();
-        $html = '<div class="slider-row" data-slider data-target="' . (int)$x . '">'
+        $bg = (string)opt('captcha_bg', '');
+        $bgUrl = $bg !== '' ? upload_url($bg) : '';
+        $html = '<div class="slider-row' . ($bgUrl !== '' ? ' slider-has-bg' : '') . '" data-slider data-target="' . (int)$x . '">'
             . '<label>' . t('安全验证') . '</label>'
-            . '<div class="slider-track" id="sliderTrack">'
+            . '<div class="slider-track" id="sliderTrack"' . ($bgUrl !== '' ? ' style="background-image:url(' . e($bgUrl) . ');background-size:cover;background-position:center"' : '') . '>'
+            . ($bgUrl !== '' ? '<span class="slider-bg-mask"></span>' : '')
             . '<div class="slider-fill"></div>'
             . '<div class="slider-handle" id="sliderHandle" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">→</div>'
             . '<span class="slider-tip">' . t('按住滑块，拖到最右侧') . '</span>'

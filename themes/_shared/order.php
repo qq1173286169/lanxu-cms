@@ -16,6 +16,58 @@ $cur = opt('shop_currency', '¥');
       <div class="order-row"><span><?php echo t('状态'); ?></span><span class="pill orange"><?php echo e(Shop::statusLabel($order['status'])); ?></span></div>
       <div class="order-row"><span><?php echo t('下单时间'); ?></span><span><?php echo e($order['created_at']); ?></span></div>
     </div>
+    <?php if ($order['status'] === 'pending' && Shop::enabled()): ?>
+      <?php $__ch = Pay::channels(); ?>
+      <div class="order-card" style="margin-top:14px" id="payBox">
+        <div class="order-row"><span><?php echo t('支付方式'); ?></span><strong><?php echo e(Shop::payLabel($order['pay_method'] !== '' ? $order['pay_method'] : 'manual')); ?></strong></div>
+        <div style="padding:14px">
+          <?php if (!empty($__ch['alipay'])): ?>
+            <a class="btn-primary" style="display:block;text-align:center;margin-bottom:10px" href="<?php echo e(site_url('/pay/alipay?no=' . urlencode($order['order_no']))); ?>"><?php echo t('用支付宝支付'); ?> <?php echo e($cur); ?><?php echo number_format((float)$order['amount'], 2); ?></a>
+          <?php endif; ?>
+          <?php if (!empty($__ch['wechat'])): ?>
+            <button class="btn-ghost" type="button" id="wxPayBtn" style="width:100%;margin-bottom:10px" data-no="<?php echo e($order['order_no']); ?>"><?php echo t('用微信扫码支付'); ?></button>
+            <div id="wxPayBox" style="display:none;text-align:center;padding:10px 0">
+              <div id="wxQr" style="display:inline-block;padding:10px;background:#fff;border:1px solid #e8ecf2;border-radius:12px"></div>
+              <p class="field-tip"><?php echo t('打开微信「扫一扫」，付款后本页刷新即可看到状态。'); ?></p>
+            </div>
+          <?php endif; ?>
+          <?php if (!empty($__ch['qr']) && opt('shop_pay_qr_img', '') !== ''): ?>
+            <div style="text-align:center;margin:6px 0 10px">
+              <img src="<?php echo e(upload_url(opt('shop_pay_qr_img'))); ?>" alt="<?php echo t('收款码'); ?>" style="max-width:220px;width:100%;border-radius:12px;border:1px solid #e8ecf2">
+              <?php if (opt('shop_pay_note', '') !== ''): ?><p class="field-tip"><?php echo nl2br(e(opt('shop_pay_note'))); ?></p><?php endif; ?>
+            </div>
+          <?php endif; ?>
+          <p class="field-tip"><?php echo t('付款时请备注订单号；到账后站长会在后台把订单改为「已付款」。'); ?></p>
+        </div>
+      </div>
+      <script src="<?php echo e(asset('/assets/js/qrcode.min.js')); ?>" defer></script>
+      <script>
+      (function () {
+        var btn = document.getElementById('wxPayBtn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          btn.textContent = '<?php echo t('正在生成二维码…'); ?>';
+          fetch('<?php echo e(site_url('/pay/wechat')); ?>?no=' + encodeURIComponent(btn.getAttribute('data-no')), {headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (!j.ok) { alert(j.msg || '生成失败'); btn.disabled = false; btn.textContent = '<?php echo t('用微信扫码支付'); ?>'; return; }
+              document.getElementById('wxPayBox').style.display = 'block';
+              var box = document.getElementById('wxQr');
+              box.innerHTML = '';
+              var wait = setInterval(function () {
+                if (window.QRCode) {
+                  clearInterval(wait);
+                  new QRCode(box, {text: j.code_url, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M});
+                }
+              }, 60);
+              btn.style.display = 'none';
+            })
+            .catch(function () { alert('<?php echo t('网络异常，请稍后再试'); ?>'); btn.disabled = false; });
+        });
+      })();
+      </script>
+    <?php endif; ?>
     <?php if (opt('shop_contact', '') !== ''): ?>
       <div class="notice" style="margin-top:12px"><?php echo t('客服联系方式：'); ?><?php echo e(opt('shop_contact')); ?></div>
     <?php endif; ?>

@@ -196,12 +196,27 @@ function redirect($to, $code = 302)
     if (!preg_match('#^https?://#i', $to)) {
         $to = site_url($to);
     }
-    header('Location: ' . $to, true, $code);
+    // 后台是先输出框架再 include 页面，保存表单时可能已经有部分 HTML 进了缓冲区。
+    // 这里清掉缓冲再发 Location，避免「保存成功却停在半截页面 / 跳转失效」。
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+    if (!headers_sent()) {
+        header('Location: ' . $to, true, $code);
+        exit;
+    }
+    // 极端情况下头已发出：用前端跳转兜底，保证用户仍能回到目标页
+    echo '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' . e($to) . '">'
+        . '<script>location.replace(' . json_encode($to) . ');</script></head>'
+        . '<body style="font-family:system-ui;padding:40px;text-align:center">正在跳转… <a href="' . e($to) . '">点这里</a></body></html>';
     exit;
 }
 
 function json_out($data, $code = 200)
 {
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -1001,45 +1016,138 @@ function police_link()
     return '<a href="' . e($link) . '" target="_blank" rel="noopener nofollow"><img src="' . asset('/assets/img/police.png') . '" alt="' . e(t('公安备案')) . '" class="police-icon" width="16" height="16">' . e($no) . '</a>';
 }
 
-function render_menu()
+/**
+ * 导航菜单：默认项（后台没保存自定义菜单时使用）
+ * 顺序：首页 → 顶级分类 → 产品中心 → 归档 → 标签 → 友链 → 第一个独立页面
+ */
+function nav_default_items()
 {
     $items = array();
-    $items[] = array('name' => t('首页'), 'url' => site_url('/'));
+    $items[] = array('type' => 'home', 'ref' => '', 'label' => t('首页'), 'visible' => 1);
     foreach (nav_categories() as $c) {
         if ((int)$c['parent_id'] === 0) {
-            $kids = category_children($c['id']);
-            $items[] = array('name' => $c['name'], 'url' => category_url($c), 'children' => $kids);
+            $items[] = array('type' => 'category', 'ref' => (string)$c['id'], 'label' => $c['name'], 'visible' => 1);
         }
     }
-    $items[] = array('name' => t('产品中心'), 'url' => site_url('/products'));
-    if (opt_bool('archives_enable', true)) {
-        $items[] = array('name' => t('归档'), 'url' => site_url('/archives'));
-    }
-    if (opt_bool('tags_enable', true)) {
-        $items[] = array('name' => t('标签'), 'url' => site_url('/tags'));
-    }
-    if (opt_bool('links_enable', true)) {
-        $items[] = array('name' => t('友链'), 'url' => site_url('/links'));
-    }
-    $page = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'page\' AND status=\'publish\' ORDER BY id ASC LIMIT 1');
+    $items[] = array('type' => 'products', 'ref' => '', 'label' => t('产品中心'), 'visible' => 1);
+    $items[] = array('type' => 'archives', 'ref' => '', 'label' => t('归档'), 'visible' => opt_bool('archives_enable', true) ? 1 : 0);
+    $items[] = array('type' => 'tags', 'ref' => '', 'label' => t('标签'), 'visible' => opt_bool('tags_enable', true) ? 1 : 0);
+    $items[] = array('type' => 'links', 'ref' => '', 'label' => t('友链'), 'visible' => opt_bool('links_enable', true) ? 1 : 0);
+    $page = DB::one('SELECT id, title, slug FROM ' . DB::table('posts') . ' WHERE type=\'page\' AND status=\'publish\' ORDER BY id ASC LIMIT 1');
     if ($page) {
-        $items[] = array('name' => $page['title'], 'url' => post_url($page));
+        $items[] = array('type' => 'page', 'ref' => (string)$page['id'], 'label' => $page['title'], 'visible' => 1);
     }
+    return $items;
+}
+
+/** 读取后台保存的导航菜单（JSON），坏数据自动回退默认 */
+function nav_items()
+{
+    $raw = trim((string)opt('nav_items', ''));
+    if ($raw === '') {
+        return nav_default_items();
+    }
+    $arr = json_decode($raw, true);
+    if (!is_array($arr) || !$arr) {
+        return nav_default_items();
+    }
+    $allow = array('home', 'category', 'page', 'products', 'archives', 'tags', 'links', 'custom');
+    $out = array();
+    foreach ($arr as $it) {
+        if (!is_array($it) || !isset($it['type']) || !in_array($it['type'], $allow, true)) {
+            continue;
+        }
+        $out[] = array(
+            'type' => $it['type'],
+            'ref' => isset($it['ref']) ? (string)$it['ref'] : '',
+            'label' => isset($it['label']) ? (string)$it['label'] : '',
+            'visible' => !empty($it['visible']) ? 1 : 0,
+        );
+    }
+    return $out ? $out : nav_default_items();
+}
+
+/** 单个菜单项的地址与显示名 */
+function nav_item_resolve($it)
+{
+    $name = $it['label'];
+    switch ($it['type']) {
+        case 'home':
+            return array($name !== '' ? $name : t('首页'), site_url('/'));
+        case 'products':
+            return array($name !== '' ? $name : t('产品中心'), site_url('/products'));
+        case 'archives':
+            return array($name !== '' ? $name : t('归档'), site_url('/archives'));
+        case 'tags':
+            return array($name !== '' ? $name : t('标签'), site_url('/tags'));
+        case 'links':
+            return array($name !== '' ? $name : t('友链'), site_url('/links'));
+        case 'category':
+            $c = DB::one('SELECT id, name, slug, parent_id FROM ' . DB::table('categories') . ' WHERE id=? LIMIT 1', array((int)$it['ref']));
+            if (!$c) {
+                return array('', '');
+            }
+            return array($name !== '' ? $name : $c['name'], category_url($c));
+        case 'page':
+            $p = DB::one('SELECT id, title, slug, type, status, published_at, created_at FROM ' . DB::table('posts') . ' WHERE id=? LIMIT 1', array((int)$it['ref']));
+            if (!$p || $p['type'] !== 'page' || $p['status'] !== 'publish') {
+                return array('', '');
+            }
+            return array($name !== '' ? $name : $p['title'], post_url($p));
+        case 'custom':
+            if (!preg_match('#^(https?://|/)#i', (string)$it['ref'])) {
+                return array('', '');
+            }
+            return array($name !== '' ? $name : $it['ref'], (strpos($it['ref'], 'http') === 0) ? $it['ref'] : site_url($it['ref']));
+    }
+    return array('', '');
+}
+
+function render_menu()
+{
     $html = '';
     $path = current_path();
-    foreach ($items as $it) {
-        $p = parse_url($it['url'], PHP_URL_PATH);
-        $active = ($p && strpos($path, $p) === 0) ? ' active' : '';
-        $sub = '';
-        if (!empty($it['children'])) {
-            $sub = '<ul class="nav-sub">';
-            foreach ($it['children'] as $kid) {
-                $sub .= '<li><a href="' . e(category_url($kid)) . '">' . e($kid['name']) . '</a></li>';
-            }
-            $sub .= '</ul>';
-            $active .= ' has-sub';
+    foreach (nav_items() as $it) {
+        if (empty($it['visible'])) {
+            continue;
         }
-        $html .= '<li class="nav-item' . $active . '"><a href="' . e($it['url']) . '">' . e($it['name']) . '</a>' . $sub . '</li>';
+        $r = nav_item_resolve($it);
+        if ($r[1] === '') {
+            continue;
+        }
+        list($name, $url) = $r;
+        $p = parse_url($url, PHP_URL_PATH);
+        $active = ($p && $p !== '/' && strpos($path, $p) === 0) ? ' active' : ($p === '/' && $path === '/' ? ' active' : '');
+        $sub = '';
+        if ($it['type'] === 'category') {
+            $kids = category_children((int)$it['ref']);
+            if ($kids) {
+                $sub = '<ul class="nav-sub">';
+                foreach ($kids as $kid) {
+                    $sub .= '<li><a href="' . e(category_url($kid)) . '">' . e($kid['name']) . '</a></li>';
+                }
+                $sub .= '</ul>';
+                $active .= ' has-sub';
+            }
+        }
+        $html .= '<li class="nav-item' . $active . '"><a href="' . e($url) . '">' . e($name) . '</a>' . $sub . '</li>';
+    }
+    return $html;
+}
+
+/** 手机端底部/抽屉菜单：与主菜单同源，扁平输出 */
+function render_menu_mobile()
+{
+    $html = '';
+    foreach (nav_items() as $it) {
+        if (empty($it['visible'])) {
+            continue;
+        }
+        $r = nav_item_resolve($it);
+        if ($r[1] === '') {
+            continue;
+        }
+        $html .= '<li><a href="' . e($r[1]) . '">' . e($r[0]) . '</a></li>';
     }
     return $html;
 }
@@ -1412,4 +1520,53 @@ function perf_footer()
     $html .= '<div class="perf-detail" hidden></div>';
     $html .= '</div>';
     return $html;
+}
+
+/**
+ * 检测对方网站是否放了本站链接（回链）
+ * @return array [bool|null 是否回链, int HTTP 状态码, string 说明]
+ */
+function link_backlink_check($url)
+{
+    $ourHost = strtolower((string)parse_url(site_url('/'), PHP_URL_HOST));
+    if ($ourHost === '' || !preg_match('#^https?://#i', $url)) {
+        return array(null, 0, t('地址不合法'));
+    }
+    $body = '';
+    $code = 0;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, array(
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 4,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MoYuCMS-LinkCheck/1.0; +' . site_url('/') . ')',
+        ));
+        $body = (string)curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($body === '' && $err !== '') {
+            return array(null, $code, t('访问失败：') . $err);
+        }
+    } else {
+        $ctx = stream_context_create(array('http' => array('timeout' => 10, 'follow_location' => 1, 'user_agent' => 'MoYuCMS-LinkCheck/1.0'), 'ssl' => array('verify_peer' => false, 'verify_peer_name' => false)));
+        $body = (string)@file_get_contents($url, false, $ctx);
+        if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
+            $code = (int)$m[1];
+        }
+    }
+    if ($body === '') {
+        return array(null, $code, t('对方页面打不开或返回空内容'));
+    }
+    if ($code >= 400) {
+        return array(null, $code, t('对方返回 HTTP ') . $code);
+    }
+    $plain = strtolower($body);
+    $hit = (strpos($plain, $ourHost) !== false);
+    return array($hit, $code, $hit ? t('已检测到本站链接') : t('页面中没有找到本站域名 ') . $ourHost);
 }

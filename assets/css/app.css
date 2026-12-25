@@ -557,6 +557,11 @@ h2:target,h3:target,h4:target{animation:anchorFlash 1.6s ease}
 .slider-handle.done{background:#2d6cdf;color:#fff;border-color:#2d6cdf}
 .slider-tip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#98a3b3;font-size:13px;pointer-events:none}
 .slider-track.ok .slider-tip{color:#1a9c62;font-weight:600}
+.slider-row.slider-has-bg .slider-track{border:1px solid rgba(255,255,255,.5)}
+.slider-has-bg .slider-bg-mask{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,20,40,.42),rgba(10,20,40,.12));z-index:0}
+.slider-has-bg .slider-fill,.slider-has-bg .slider-handle{z-index:2}
+.slider-has-bg .slider-tip{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.45);z-index:1}
+.slider-has-bg .slider-track.ok .slider-tip{color:#fff}
 .buy-box{margin-top:18px;border:1px solid #e8ecf2;border-radius:14px;padding:16px;background:#fbfcfe}
 .buy-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .buy-stock{font-size:12.5px;color:#7a8698}

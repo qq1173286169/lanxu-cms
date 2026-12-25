@@ -5,7 +5,11 @@ $__hot = Cache::remember('sidebar_hot_' . locale(), 600, function () {
 });
 $__cats = get_categories(true);
 $__tags = get_tags(24);
-$__links = DB::all('SELECT * FROM ' . DB::table('links') . ' WHERE status=1 ORDER BY sort ASC, id DESC LIMIT 12');
+$__lw = 'status=1';
+if (opt_bool('links_require_backlink') && has_col('links', 'backlink')) {
+    $__lw .= ' AND backlink=1';
+}
+$__links = DB::all('SELECT * FROM ' . DB::table('links') . ' WHERE ' . $__lw . ' ORDER BY sort ASC, id DESC LIMIT 12');
 $__stats = array(
     'posts' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\''),
     'comments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'approved\''),

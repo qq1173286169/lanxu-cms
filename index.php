@@ -521,6 +521,17 @@ if ($uri === '/api/chat') {
     if ($act !== 'poll' && !Security::csrfCheck()) {
         json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 419);
     }
+    // IP 黑名单：被拉黑的访客连轮询都拿不到数据，防止持续轰炸数据库
+    if (Chat::isBlocked(Security::ip())) {
+        json_out(array('ok' => false, 'msg' => t('当前网络已被限制使用在线客服，如有疑问请发邮件联系站长')), 403);
+    }
+    // 发言单独限流：比轮询更严，默认每分钟 12 条
+    if (in_array($act, array('send', 'upload', 'mail'), true)) {
+        $maxSend = max(3, min(60, (int)opt('chat_rate', 12)));
+        if (Security::throttle('chat_send', $maxSend, 60) === false) {
+            json_out(array('ok' => false, 'msg' => t('消息发得太快了，请等一分钟再试')));
+        }
+    }
     if (Security::throttle('chat', 40, 60) === false) {
         json_out(array('ok' => false, 'msg' => t('发送太频繁了，请稍后再试')));
     }
@@ -1093,6 +1104,73 @@ if ($uri === '/api/like' && is_post()) {
     json_out(array('ok' => true, 'likes' => (int)DB::val('SELECT likes FROM ' . DB::table('posts') . ' WHERE id=?', array($id))));
 }
 
+/* ---------------- 支付：发起、回调、返回 ---------------- */
+if ($uri === '/pay/alipay') {
+    $order = Shop::byNo((string)get_val('no'));
+    if (!$order || !Pay::alipayReady()) {
+        http_response_code(404);
+        exit(t('订单不存在或支付宝未启用'));
+    }
+    if ($order['status'] !== 'pending') {
+        redirect('/order/' . $order['order_no']);
+    }
+    $url = Pay::alipayUrl($order);
+    if ($url === '') {
+        flash('error', t('支付宝下单失败，请检查密钥格式或联系站长'));
+        redirect('/order/' . $order['order_no']);
+    }
+    header('Location: ' . $url);
+    exit;
+}
+
+if ($uri === '/pay/wechat') {
+    $order = Shop::byNo((string)get_val('no'));
+    if (!$order || !Pay::wechatReady()) {
+        json_out(array('ok' => false, 'msg' => t('订单不存在或微信支付未启用')));
+    }
+    if ($order['status'] !== 'pending') {
+        json_out(array('ok' => false, 'msg' => t('该订单已处理，无需重复支付')));
+    }
+    if (Security::throttle('pay_qr', 10, 60) === false) {
+        json_out(array('ok' => false, 'msg' => t('请求太频繁，请稍后再试')));
+    }
+    $res = Pay::wechatNative($order);
+    if (!$res[0]) {
+        json_out(array('ok' => false, 'msg' => $res[2]));
+    }
+    json_out(array('ok' => true, 'code_url' => $res[1], 'amount' => number_format((float)$order['amount'], 2, '.', '')));
+}
+
+if ($uri === '/pay/return/alipay') {
+    $no = preg_replace('/[^A-Za-z0-9]/', '', (string)get_val('out_trade_no'));
+    if ($no !== '') {
+        redirect('/order/' . $no);
+    }
+    redirect('/');
+}
+
+if ($uri === '/pay/notify/alipay' && is_post()) {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    $r = Pay::handleAlipayNotify($_POST);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo $r;
+    exit;
+}
+
+if ($uri === '/pay/notify/wechat' && is_post()) {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    $raw = file_get_contents('php://input');
+    $r = Pay::handleWechatNotify((string)$raw);
+    http_response_code($r[0]);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo $r[1];
+    exit;
+}
+
 /* ---------------- 下单与订单详情（轻量商城） ---------------- */
 if ($uri === '/order' && is_post()) {
     if (!Shop::enabled()) {
@@ -1308,7 +1386,11 @@ if ($uri === '/tags' && opt_bool('tags_enable', true)) {
 }
 
 if ($uri === '/links' && opt_bool('links_enable', true)) {
-    $links = DB::all('SELECT * FROM ' . DB::table('links') . ' WHERE status=1 ORDER BY sort ASC, id ASC');
+    $__lw = 'status=1';
+    if (opt_bool('links_require_backlink') && has_col('links', 'backlink')) {
+        $__lw .= ' AND backlink=1';
+    }
+    $links = DB::all('SELECT * FROM ' . DB::table('links') . ' WHERE ' . $__lw . ' ORDER BY sort ASC, id ASC');
     Seo::title(t('友情链接'));
     Seo::$desc = t('与 %s 交换友链的站点', array(opt('site_name')));
     theme_view('links', array('links' => $links));

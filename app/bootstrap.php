@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.3.0');
+define('APP_VERSION', '1.4.0');
 define('APP_NAME', 'MoYu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -31,6 +31,7 @@ require ROOT . '/app/EmailCode.php';
 require ROOT . '/app/Storage.php';
 require ROOT . '/app/Sms.php';
 require ROOT . '/app/Shop.php';
+require ROOT . '/app/Pay.php';
 require ROOT . '/app/Home.php';
 require ROOT . '/app/DbTool.php';
 require ROOT . '/app/Chat.php';
@@ -89,8 +90,9 @@ foreach (DB::all('SELECT k,v FROM ' . DB::table('options')) as $r) {
 $__schema = isset($OPTIONS['db_schema']) ? $OPTIONS['db_schema'] : '';
 if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_table('sms_codes')
     || !has_col('posts', 'stock') || !has_col('posts', 'sku') || !has_col('posts', 'password')
-    || !has_col('users', 'phone') || !has_col('orders', 'post_id')
-    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup'))) {
+    || !has_col('users', 'phone') || !has_col('orders', 'post_id') || !has_col('orders', 'pay_method')
+    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup')
+    || !has_col('links', 'backlink'))) {
     try {
         $__defaults = include ROOT . '/app/defaults.php';
         $__ins = DB::pdo()->prepare('INSERT IGNORE INTO ' . DB::table('options') . ' (`k`,`v`) VALUES (?,?)');
@@ -134,6 +136,30 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
                 }
             } catch (Exception $e) {
                 // 无 ALTER 权限时忽略，功能自动降级
+            }
+        }
+
+        // orders 增加支付相关字段：记录支付方式、到账时间与第三方流水号
+        foreach (array('pay_method' => "varchar(20) NOT NULL DEFAULT ''", 'paid_at' => "datetime DEFAULT NULL", 'transaction_id' => "varchar(64) NOT NULL DEFAULT ''") as $__c => $__def) {
+            try {
+                $__has = DB::all('SHOW COLUMNS FROM ' . DB::raw('orders') . " LIKE '" . $__c . "'");
+                if (empty($__has)) {
+                    DB::pdo()->exec('ALTER TABLE ' . DB::raw('orders') . ' ADD `' . $__c . '` ' . $__def);
+                }
+            } catch (Exception $e) {
+                // 忽略：没有 ALTER 权限时支付功能会自动降级为线下收款
+            }
+        }
+
+        // links 增加回链检测字段：站长可要求友链必须回链才在前台展示
+        foreach (array('backlink' => "tinyint(1) NOT NULL DEFAULT 0", 'checked_at' => "datetime DEFAULT NULL", 'http_code' => "smallint(6) NOT NULL DEFAULT 0") as $__c => $__def) {
+            try {
+                $__has = DB::all('SHOW COLUMNS FROM ' . DB::raw('links') . " LIKE '" . $__c . "'");
+                if (empty($__has)) {
+                    DB::pdo()->exec('ALTER TABLE ' . DB::raw('links') . ' ADD `' . $__c . '` ' . $__def);
+                }
+            } catch (Exception $e) {
+                // 无 ALTER 权限时忽略，前台自动降级为不按回链过滤
             }
         }
 
