@@ -87,8 +87,8 @@ $__stats = array(
   <div class="widget">
     <h3><?php echo t('站点信息'); ?></h3>
     <div class="body" style="font-size:12.5px;color:var(--muted);line-height:2">
-      <?php if (opt_bool('footer_show_sitemap', true)): ?><div><?php echo e(footer_sitemap_label()); ?>：<a href="<?php echo e(site_url('/sitemap.html')); ?>">HTML</a> · <a href="<?php echo e(site_url('/sitemap.xml')); ?>">XML</a></div><?php endif; ?>
-      <?php if (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?><div><?php echo e(footer_rss_label()); ?>：<a href="<?php echo e(site_url('/rss.xml')); ?>">rss.xml</a></div><?php endif; ?>
+      <?php if (opt_bool('footer_show_sitemap', true)): ?><div><?php echo e(footer_sitemap_label()); ?>：<a href="<?php echo e(site_url('/sitemap.html')); ?>" target="_blank" rel="noopener">HTML</a> · <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank" rel="noopener">XML</a></div><?php endif; ?>
+      <?php if (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?><div><?php echo e(footer_rss_label()); ?>：<a href="<?php echo e(site_url('/rss.xml')); ?>" target="_blank" rel="noopener">rss.xml</a></div><?php endif; ?>
       <?php if (opt('site_icp')): ?><div><?php echo t('备案号'); ?>：<?php echo icp_link(); ?></div><?php endif; ?>
     </div>
   </div>

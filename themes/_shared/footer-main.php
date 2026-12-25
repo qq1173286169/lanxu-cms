@@ -53,7 +53,7 @@ $__cols = max(1, $__cols);
         <?php echo icp_link(); ?>
         <?php echo police_link(); ?>
         <?php if (opt_bool('footer_show_sitemap', true)): ?>
-          <a href="<?php echo e(site_url('/sitemap.html')); ?>"><?php echo e(footer_sitemap_label()); ?></a>
+          <a href="<?php echo e(site_url('/sitemap.html')); ?>" target="_blank" rel="noopener"><?php echo e(footer_sitemap_label()); ?></a>
           <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank" rel="noopener">XML</a>
         <?php endif; ?>
         <?php if (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?>
