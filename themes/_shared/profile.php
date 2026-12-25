@@ -57,6 +57,7 @@ foreach ($protectPresets as $__pk => $__pv) {
       <?php if ($writeEnable): ?><a class="btn-primary" style="display:block;text-align:center;margin-bottom:8px" href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写文章'); ?></a><?php endif; ?>
       <a href="<?php echo e(site_url('/')); ?>">← <?php echo t('返回首页'); ?></a>
       <?php if (Auth::isAdmin()): ?><a href="<?php echo e(site_url('/admin/')); ?>"><?php echo t('进入后台'); ?> ↗</a><?php endif; ?>
+      <a href="<?php echo e(author_url($user)); ?>"><?php echo t('我的公开主页'); ?> ↗</a>
       <a href="<?php echo e(site_url('/logout')); ?>"><?php echo t('退出登录'); ?></a>
     </div>
   </aside>

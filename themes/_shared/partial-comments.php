@@ -15,7 +15,15 @@ $__renderComments = function ($parentId, $depth) use (&$__renderComments, &$__tr
         echo '<li class="comment-item" id="comment-' . (int)$__c['id'] . '">';
         echo '<img class="avatar" data-avatar src="' . e(avatar_url(array('email' => $__c['email'], 'avatar' => ''), 76)) . '" alt="" loading="lazy">';
         echo '<div class="comment-body">';
-        echo '<div class="comment-head"><strong>' . e($__c['author']) . '</strong>';
+        $__cUid = isset($__c['user_id']) ? (int)$__c['user_id'] : 0;
+        $__cHref = $__cUid > 0 ? user_home_url($__cUid) : '';
+        echo '<div class="comment-head"><strong>';
+        if ($__cHref !== '') {
+            echo '<a class="comment-author" href="' . e($__cHref) . '" rel="author" title="' . e(t('查看 %s 的主页', array($__c['author']))) . '">' . e($__c['author']) . '</a>';
+        } else {
+            echo e($__c['author']);
+        }
+        echo '</strong>';
         if (!empty($__c['user_role'])) {
             echo ' ' . Roles::badge($__c['user_role'], 'sm');
         }

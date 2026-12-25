@@ -45,7 +45,7 @@ return array(
     'asset_minify_js' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '30',
+    'static_version' => '31',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',

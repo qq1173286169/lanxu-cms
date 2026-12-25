@@ -1380,7 +1380,11 @@ if ($__permMatched) {
             'image' => $post['cover'] ? upload_url($post['cover']) : '',
             'datePublished' => $post['published_at'] ? date('c', strtotime($post['published_at'])) : '',
             'dateModified' => $post['updated_at'] ? date('c', strtotime($post['updated_at'])) : '',
-            'author' => array('@type' => 'Person', 'name' => $post['nickname'] ? $post['nickname'] : $post['username']),
+            'author' => array_filter(array(
+                '@type' => 'Person',
+                'name' => $post['nickname'] ? $post['nickname'] : $post['username'],
+                'url' => !empty($post['user_id']) ? author_url((int)$post['user_id']) : '',
+            )),
             'publisher' => array('@type' => 'Organization', 'name' => opt('site_name')),
             'mainEntityOfPage' => array('@type' => 'WebPage', '@id' => Seo::$canonical),
         );
@@ -1523,18 +1527,32 @@ if ($uri === '/search') {
     theme_view('search', array('posts' => $list, 'keyword' => $kw, 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/search?q=' . urlencode($kw))));
     exit;
 }
-if (preg_match('#^/author/(\d+)$#', $uri, $m)) {
-    $author = DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE id=? LIMIT 1', array((int)$m[1]));
+if (preg_match('#^/(?:author|user|u)/(\d+)$#', $uri, $m)) {
+    $author = DB::one('SELECT id,username,nickname,avatar,email,bio,website,role,created_at FROM ' . DB::table('users') . ' WHERE id=? AND status=1 LIMIT 1', array((int)$m[1]));
     if (!$author) {
         http_response_code(404);
+        Seo::title(t('用户不存在'));
+        Seo::$noindex = true;
         theme_view('404', array());
         exit;
     }
     $per = (int)opt('posts_per_page', 10);
     $total = count_posts(array('author' => $author['id']));
     $list = get_posts(array('author' => $author['id'], 'limit' => $per, 'offset' => ($page - 1) * $per));
-    Seo::title(t('%s 的文章', array($author['nickname'] ? $author['nickname'] : $author['username'])));
-    theme_view('archive', array('posts' => $list, 'title' => $author['nickname'] ? $author['nickname'] : $author['username'], 'desc' => $author['bio'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/author/' . $author['id']), 'kind' => 'author', 'author' => $author));
+    $stats = array(
+        'posts' => $total,
+        'views' => (int)DB::val('SELECT COALESCE(SUM(views),0) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=? AND status=?', array($author['id'], 'post', 'publish')),
+        'comments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' c INNER JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id WHERE p.user_id=? AND c.status=?', array($author['id'], 'approved')),
+    );
+    Seo::title(t('%s 的个人主页', array($author['nickname'] ? $author['nickname'] : $author['username'])));
+    Seo::$desc = trim((string)$author['bio']) !== '' ? $author['bio'] : t('%s 在 %s 发布的文章、阅读与评论数据', array($author['nickname'] ? $author['nickname'] : $author['username'], opt('site_name')));
+    Seo::$canonical = author_url($author);
+    Seo::$type = 'profile';
+    theme_view('author', array(
+        'posts' => $list, 'author' => $author, 'stats' => $stats, 'total' => $total,
+        'page' => $page, 'per' => $per, 'kind' => 'author',
+        'isSelf' => Auth::check() && (int)Auth::user()['id'] === (int)$author['id'],
+    ));
     exit;
 }
 

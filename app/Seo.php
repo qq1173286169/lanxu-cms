@@ -162,6 +162,11 @@ class Sitemap
         foreach (get_categories() as $c) {
             $rows[] = array('loc' => category_url($c), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.6');
         }
+        // 有已发布文章的作者主页；空主页不进 sitemap，避免薄内容
+        $authors = DB::all('SELECT u.id, MAX(p.updated_at) AS lastmod FROM ' . DB::table('users') . ' u INNER JOIN ' . DB::table('posts') . ' p ON p.user_id=u.id WHERE u.status=1 AND p.status=? AND p.type=? GROUP BY u.id ORDER BY u.id DESC LIMIT 1000', array('publish', 'post'));
+        foreach ($authors as $a) {
+            $rows[] = array('loc' => site_url('/author/' . (int)$a['id']), 'lastmod' => $a['lastmod'] ? date('c', strtotime($a['lastmod'])) : date('c'), 'freq' => 'weekly', 'pri' => '0.5');
+        }
         $rows[] = array('loc' => site_url('/products'), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.7');
         $rows[] = array('loc' => site_url('/sitemap.html'), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.3');
         if (opt_bool('archives_enable', true)) {

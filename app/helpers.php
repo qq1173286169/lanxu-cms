@@ -459,7 +459,7 @@ function url_encode_path($url)
 /** 按 ID 取文章（固定链接用数字 ID 时） */
 function find_post_by_id($id)
 {
-    return DB::one('SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar
+    return DB::one('SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar, u.role AS author_role
         FROM ' . DB::table('posts') . ' p
         LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
         LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
@@ -537,6 +537,29 @@ function tag_url($tag)
 {
     $slug = is_array($tag) ? $tag['slug'] : $tag;
     return site_url('/tag/' . $slug);
+}
+
+/** 作者公开主页（用户中心）地址 */
+function author_url($user)
+{
+    $id = is_array($user) ? (isset($user['id']) ? (int)$user['id'] : 0) : (int)$user;
+    return $id > 0 ? site_url('/author/' . $id) : '';
+}
+
+/** 点用户名时的落地页：自己进个人中心，别人进公开主页 */
+function user_home_url($user)
+{
+    $id = is_array($user) ? (isset($user['id']) ? (int)$user['id'] : 0) : (int)$user;
+    if ($id <= 0) {
+        return '';
+    }
+    if (Auth::check()) {
+        $me = Auth::user();
+        if ($me && (int)$me['id'] === $id) {
+            return site_url('/profile');
+        }
+    }
+    return author_url($id);
 }
 
 function avatar_url($user, $size = 80)
@@ -673,7 +696,7 @@ function paginate($page, $total, $per, $baseUrl)
 
 function find_post($slug, $type = null)
 {
-    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar
+    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar, u.role AS author_role
             FROM ' . DB::table('posts') . ' p
             LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
             LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
@@ -724,7 +747,7 @@ function get_posts($args = array())
         $params[] = $kw;
         $params[] = $kw;
     }
-    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.nickname, u.username
+    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.nickname, u.username, u.role AS author_role
             FROM ' . DB::table('posts') . ' p
             LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
             LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id

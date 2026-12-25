@@ -25,10 +25,24 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
       <header class="article-header">
         <h1><?php echo e($post['title']); ?></h1>
         <div class="article-meta">
-          <span class="author">
-            <img src="<?php echo e(avatar_url(array('email' => isset($post['email']) ? $post['email'] : '', 'avatar' => isset($post['avatar']) ? $post['avatar'] : ''), 56)); ?>" alt="" data-avatar>
-            <?php echo e($post['nickname'] ? $post['nickname'] : $post['username']); ?>
-          </span>
+          <?php
+          $__authorName = $post['nickname'] ? $post['nickname'] : $post['username'];
+          $__authorHref = user_home_url(isset($post['user_id']) ? (int)$post['user_id'] : 0);
+          $__authorAvatar = avatar_url(array('email' => isset($post['email']) ? $post['email'] : '', 'avatar' => isset($post['avatar']) ? $post['avatar'] : ''), 56);
+          ?>
+          <?php if ($__authorHref !== ''): ?>
+            <a class="author" href="<?php echo e($__authorHref); ?>" rel="author" title="<?php echo e(t('查看 %s 的主页', array($__authorName))); ?>">
+              <img src="<?php echo e($__authorAvatar); ?>" alt="" data-avatar>
+              <span><?php echo e($__authorName); ?></span>
+              <?php if (!empty($post['author_role'])): ?><?php echo Roles::badge($post['author_role'], 'sm'); ?><?php endif; ?>
+            </a>
+          <?php else: ?>
+            <span class="author">
+              <img src="<?php echo e($__authorAvatar); ?>" alt="" data-avatar>
+              <span><?php echo e($__authorName); ?></span>
+              <?php if (!empty($post['author_role'])): ?><?php echo Roles::badge($post['author_role'], 'sm'); ?><?php endif; ?>
+            </span>
+          <?php endif; ?>
           <span>📅 <time datetime="<?php echo e(date('c', strtotime($post['published_at']))); ?>"><?php echo date_fmt($post['published_at'], 'Y-m-d'); ?></time></span>
           <span>👁 <?php echo int_compact($post['views']); ?></span>
           <span>⏱ <?php echo reading_time($post['content']); ?></span>
