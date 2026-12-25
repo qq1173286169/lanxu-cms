@@ -34,7 +34,9 @@ $fieldsMap = array(
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'static_version', 'http3_alt_svc', 'preload_css'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
     'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
-        'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp'),
+        'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
+        'img_optimize', 'img_strip_meta', 'img_optimize_level', 'img_engine',
+        'email_verify_register', 'email_verify_logout', 'email_code_ttl', 'email_allow_suffix'),
     'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist'),
     'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret', 'oauth_auto_register'),
@@ -44,7 +46,7 @@ $fieldsMap = array(
         'push_baidu_site', 'push_baidu_token', 'push_indexnow_key', 'push_google_json'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
-    'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp',
+    'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
     'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view');
@@ -71,6 +73,27 @@ if (get_val('test') === 'redis') {
         }
     }
     redirect('/admin/index.php?p=settings&tab=cache');
+}
+
+/* 发送测试邮件：验证 SMTP 配置是否正确 */
+if (is_post() && post_val('act') === 'mailtest') {
+    $to = trim(post_val('test_to'));
+    if ($to === '') {
+        $me = Auth::user();
+        $to = $me ? $me['email'] : '';
+    }
+    $res = Mailer::send($to, '【' . opt('site_name') . '】SMTP 测试邮件', Mailer::wrap(t('SMTP 配置测试'), '<p style="line-height:1.9">' . t('如果你收到这封邮件，说明发信配置可用。发送时间：%s', array(date('Y-m-d H:i:s'))) . '</p>'));
+    audit('测试发信', '收件人：' . $to . '，结果：' . $res[1], 'mail');
+    flash($res[0] ? 'success' : 'error', $res[1]);
+    redirect('/admin/index.php?p=settings&tab=mail');
+}
+
+/* 批量无损压缩历史附件：只处理"没压过"的，压过的直接跳过 */
+if (is_post() && post_val('act') === 'imgbatch') {
+    $r = Image::optimizeAll(500);
+    audit('批量图片压缩', '扫描 ' . $r[0] . ' 张，压缩 ' . $r[1] . ' 张，节省 ' . Image::human($r[2]), 'image');
+    flash('success', t('扫描 %d 张：压缩 %d 张，共节省 %s（已压缩过的会自动跳过）', array($r[0], $r[1], Image::human($r[2]))));
+    redirect('/admin/index.php?p=settings&tab=security');
 }
 
 /* 测试推送：把首页推一次，验证 token / key 是否正确 */
@@ -389,8 +412,82 @@ function sf_upload($key, $label, $hint = '')
           <div class="form-row">
             <?php sf_text('image_quality', t('图片压缩质量'), t('40-100，建议 80-85'), 'number'); ?>
             <div class="field"><label class="f"><?php echo t('WebP 转换'); ?></label><label class="check" style="margin-top:8px"><input type="checkbox" name="image_webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><?php echo t('上传时自动转 WebP'); ?></span></label></div>
+          <?php $__img = Image::info(); ?>
+          <div class="notice" style="margin-top:16px">
+            <strong><?php echo t('无损压缩引擎'); ?>：</strong>
+            <?php
+            $__map = array('imagick' => 'Imagick（ImageMagick 扩展）', 'gd' => 'GD 扩展', 'pure' => t('纯 PHP（无扩展也能用）'));
+            echo e($__map[$__img['engine']]);
+            ?>
+            <span class="muted" style="margin-left:8px">
+              Imagick：<?php echo $__img['imagick'] ? '✓ ' . e($__img['imagick_ver']) : '✗ 未安装'; ?>　
+              GD：<?php echo $__img['gd'] ? '✓ ' . e($__img['gd_ver']) : '✗ 未安装'; ?>　
+              WebP 输出：<?php echo $__img['webp'] ? '✓ 支持' : '✗ 不支持'; ?>
+            </span>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label class="check"><input type="checkbox" name="img_optimize" value="1" <?php echo opt_bool('img_optimize', true) ? 'checked' : ''; ?>><span><?php echo t('上传时做无损压缩（推荐开启）'); ?></span></label>
+            <div class="hint"><?php echo t('开：新上传的图片自动剥掉 EXIF 等无用数据、PNG 用最高级别重压，像素完全不变；关：原图照存，一点不动。每张图只处理一次，已压缩的不会重复压。'); ?></div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label class="f"><?php echo t('PNG 压缩级别'); ?></label>
+              <select name="img_optimize_level">
+                <?php foreach (array(1 => '1（最快）', 6 => '6（平衡）', 9 => '9（最小体积，推荐）') as $__lv => $__txt): ?>
+                  <option value="<?php echo $__lv; ?>" <?php echo (int)opt('img_optimize_level', 9) === $__lv ? 'selected' : ''; ?>><?php echo e($__txt); ?></option>
+                <?php endforeach; ?>
+              </select>
+              <div class="hint"><?php echo t('只影响服务器 CPU 与体积，都不影响画质。'); ?></div>
+            </div>
+            <div class="field">
+              <label class="f"><?php echo t('处理引擎'); ?></label>
+              <select name="img_engine">
+                <?php foreach (array('auto' => t('自动（有 Imagick 用 Imagick，否则 GD / 纯 PHP）'), 'imagick' => 'Imagick', 'gd' => 'GD', 'pure' => t('纯 PHP')) as $__k => $__v): ?>
+                  <option value="<?php echo $__k; ?>" <?php echo opt('img_engine', 'auto') === $__k ? 'selected' : ''; ?>><?php echo e($__v); ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label class="check"><input type="checkbox" name="img_strip_meta" value="1" <?php echo opt_bool('img_strip_meta', true) ? 'checked' : ''; ?>><span><?php echo t('剥离图片元数据（EXIF / 拍摄信息 / 版权块）'); ?></span></label>
+            <div class="hint"><?php echo t('能去掉几十到几百 KB，同时隐去相机型号与拍摄地点，更安全。注意：去 EXIF 后照片方向可能变化，手机竖拍图建议保持开启（现代浏览器都按 EXIF 方向自动纠正，一般无碍）。'); ?></div>
+          </div>
+          <div class="notice" style="margin-top:8px">
+            <?php echo t('已累计压缩 %d 张，节省 %s。', array((int)opt('img_stat_count', 0), Image::human((int)opt('img_stat_saved', 0)))); ?>
+          </div>
+          <form method="post" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <?php echo Security::csrfField(); ?>
+            <button class="btn" name="act" value="imgbatch" type="submit" data-confirm="<?php echo t('将对历史附件中尚未压缩的图片做无损压缩，最多一次处理 500 张，确定继续？'); ?>"><?php echo t('批量压缩历史图片'); ?></button>
+            <span class="hint" style="margin:0"><?php echo t('只处理没压过的，压过的会跳过，不会越压越糊。'); ?></span>
+          </form>
+          <details style="margin-top:14px">
+            <summary style="cursor:pointer;font-weight:600;color:var(--brand)"><?php echo t('怎么装 Imagick 扩展？（可选，装了 WebP/大图处理更强）'); ?></summary>
+            <div class="hint" style="line-height:2;margin-top:8px">
+              <strong>宝塔面板：</strong>软件商店 → 你的 PHP 版本 → 设置 → 安装扩展 → 勾选 <code>imagick</code> → 安装，然后重载 PHP。<br>
+              <strong>Debian / Ubuntu：</strong><code>apt install -y php-imagick</code> 然后 <code>systemctl reload php8.2-fpm</code>（版本号按实际改）。<br>
+              <strong>CentOS / Alma：</strong><code>yum install -y php-pecl-imagick</code> 或 <code>pecl install imagick</code>，再在 php.ini 里加 <code>extension=imagick.so</code>。<br>
+              <strong>虚拟主机：</strong>大多不让装扩展，此时程序自动走 GD 或纯 PHP，功能一样能用，不需要折腾。
+            </div>
+          </details>
           </div>
         </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('注册与注销验证（邮箱验证码）'); ?></h2>
+            <span class="pill <?php echo Mailer::ready() ? 'green' : 'orange'; ?>"><?php echo Mailer::ready() ? t('发信已就绪') : t('未配置 SMTP'); ?></span>
+          </div>
+          <?php if (!Mailer::ready()): ?>
+            <div class="notice warn"><?php echo t('还没有配置 SMTP，验证码发不出去，所以程序会自动跳过验证（不会把用户挡在门外）。请先到「⑪ 邮件通知」填好 SMTP 并发送测试邮件，再来这里开启强制验证。'); ?></div>
+          <?php endif; ?>
+          <?php sf_check('email_verify_register', t('注册必须通过邮箱验证码'), t('开启后，注册页会出现「获取验证码」，6 位码校验通过才允许创建账号')); ?>
+          <?php sf_check('email_verify_logout', t('注销必须通过邮箱验证码'), t('开启后，点「退出登录」不会直接退出，而是进入确认页，向账号邮箱发送验证码，验证通过才真正登出')); ?>
+          <?php sf_text('email_code_ttl', t('验证码有效期（分钟）'), t('默认 10 分钟，过期需重新获取；每个码只能使用一次'), 'number'); ?>
+          <?php sf_text('email_allow_suffix', t('允许注册的邮箱后缀'), t('留空 = 不限制。多个用英文逗号分隔，例如：qq.com,163.com,gmail.com,outlook.com。支持子域匹配：填 qq.com 时 vips.qq.com 也会通过'), 'text', 'qq.com,163.com,gmail.com'); ?>
+          <div class="hint" style="line-height:1.9">
+            <?php echo t('当前允许的后缀：'); ?><strong><?php echo e(EmailCode::suffixHint()); ?></strong>
+            <br><?php echo t('防刷机制：同一邮箱 60 秒只能发一封、每小时最多 5 封；同一 IP 每小时最多 20 封；验证码 6 位数字，随机生成、一次性使用。'); ?>
+          </div>
+        </div>
+
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('MySQL 防护建议'); ?></h2></div>
           <div class="hint" style="line-height:1.9">
@@ -465,9 +562,25 @@ FLUSH PRIVILEGES;</pre>
             <?php sf_text('mail_from', t('发件人邮箱'), '', 'email'); ?>
           </div>
           <?php sf_check('notify_comment', t('新评论邮件提醒管理员'), t('需服务器允许外发 25/465/587 端口')); ?>
-          <div class="hint"><?php echo t('本版本内置 SMTP 配置项，若需完整发信队列可在后续版本扩展；当前建议搭配云厂商邮件推送服务。'); ?></div>
+          <div class="hint"><?php echo t('程序内置纯 socket 实现的 SMTP 客户端，填好即可直接发信，无需装任何扩展。'); ?></div>
+          <form method="post" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <?php echo Security::csrfField(); ?>
+            <div class="field" style="flex:1;min-width:220px;margin:0">
+              <label class="f"><?php echo t('收件邮箱（测试用）'); ?></label>
+              <input type="email" name="test_to" placeholder="<?php echo t('留空则发到当前管理员邮箱'); ?>">
+            </div>
+            <button class="btn" name="act" value="mailtest" type="submit"><?php echo t('发送测试邮件'); ?></button>
+          </form>
+          <div class="hint" style="margin-top:10px;line-height:1.9">
+            <strong><?php echo t('各邮箱怎么填：'); ?></strong><br>
+            QQ 邮箱：服务器 <code>smtp.qq.com</code>、端口 <code>465</code>、加密 <code>ssl</code>，密码填「授权码」（QQ 邮箱设置 → 账号 → 开启 SMTP 服务后生成），<strong>不是 QQ 密码</strong>。<br>
+            163 邮箱：<code>smtp.163.com</code>、<code>465</code>、<code>ssl</code>，同样用授权码。<br>
+            Gmail：<code>smtp.gmail.com</code>、<code>587</code>、加密 <code>tls</code>，密码填应用专用密码。<br>
+            企业邮 / 阿里云：<code>smtp.mxhichina.com</code>、<code>465</code>、<code>ssl</code>。<br>
+            发件邮箱必须与 SMTP 账号一致，否则会被拒。
+          </div>
         </div>
-      <?php elseif ($tab === 'rewrite'): ?>
+<?php elseif ($tab === 'rewrite'): ?>
         <?php
         // 手动点「重新检测」时强制刷新探测结果
         if (get_val('check') === '1') {

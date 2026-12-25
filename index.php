@@ -198,13 +198,31 @@ if ($uri === '/register') {
         } elseif (Security::throttle('register', 5, 600) === false) {
             $error = t('注册过于频繁，请稍后再试');
         } else {
-            $res = Auth::register(post_val('username'), post_val('email'), isset($_POST['password']) ? (string)$_POST['password'] : '');
-            if ($res[0]) {
-                Auth::login(post_val('username'), isset($_POST['password']) ? (string)$_POST['password'] : '');
-                flash('success', t('注册成功，欢迎加入'));
-                redirect('/');
+            // 邮箱验证码：后台开启且 SMTP 可用时强制校验，验证通过才允许注册
+            $codeId = 0;
+            if (opt_bool('email_verify_register', true) && Mailer::ready()) {
+                if (!EmailCode::suffixAllowed(post_val('email'))) {
+                    $error = t('本站只接受这些邮箱后缀：%s', array(EmailCode::suffixHint()));
+                } else {
+                    $codeId = EmailCode::check(post_val('email'), post_val('email_code'), 'register');
+                    if (!$codeId) {
+                        $error = t('邮箱验证码不正确或已过期，请重新获取');
+                    }
+                }
             }
-            $error = $res[1];
+            if ($error === '') {
+                $res = Auth::register(post_val('username'), post_val('email'), isset($_POST['password']) ? (string)$_POST['password'] : '');
+                if ($res[0]) {
+                    if ($codeId) {
+                        EmailCode::consume($codeId);
+                    }
+                    Auth::login(post_val('username'), isset($_POST['password']) ? (string)$_POST['password'] : '');
+                    audit('用户注册', '注册成功：' . post_val('username'), 'user#' . $res[1]);
+                    flash('success', t('注册成功，欢迎加入'));
+                    redirect('/');
+                }
+                $error = $res[1];
+            }
         }
     }
     Seo::title(t('注册'));
@@ -213,8 +231,36 @@ if ($uri === '/register') {
     exit;
 }
 if ($uri === '/logout') {
-    Auth::logout();
-    redirect('/');
+    if (!Auth::check()) {
+        redirect('/');
+    }
+    // 没开验证或邮件不可用时，保留「点一下就退出」的老行为
+    if (!opt_bool('email_verify_logout', true) || !Mailer::ready()) {
+        Auth::logout();
+        redirect('/');
+    }
+    $error = '';
+    if (is_post()) {
+        if (!Security::csrfCheck()) {
+            $error = t('表单已过期，请刷新后重试');
+        } else {
+            $u = Auth::user();
+            if (!EmailCode::suffixAllowed($u['email'])) {
+                $error = t('当前账号邮箱不在允许的后缀范围内，请先在个人中心更换邮箱');
+            } elseif (EmailCode::verify($u['email'], post_val('email_code'), 'logout')) {
+                audit('退出登录', '用户 ' . $u['username'] . ' 通过邮箱验证码验证后退出', 'user#' . $u['id']);
+                Auth::logout();
+                flash('success', t('已安全退出登录'));
+                redirect('/');
+            } else {
+                $error = t('验证码不正确或已过期，请重新获取');
+            }
+        }
+    }
+    Seo::title(t('退出登录'));
+    Seo::$noindex = true;
+    theme_view('logout', array('error' => $error));
+    exit;
 }
 if ($uri === '/profile') {
     Auth::requireLogin();
@@ -364,6 +410,18 @@ if ($uri === '/api/captcha') {
         json_out(array('ok' => false, 'msg' => 'disabled'));
     }
     json_out(array('ok' => true, 'q' => Security::captchaNew() . ' = ?'));
+}
+
+if ($uri === '/api/emailcode' && is_post()) {
+    if (!Security::csrfCheck()) {
+        json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 403);
+    }
+    $purpose = post_val('purpose') === 'logout' ? 'logout' : 'register';
+    if ($purpose === 'logout' && !Auth::check()) {
+        json_out(array('ok' => false, 'msg' => t('请先登录')), 403);
+    }
+    $res = EmailCode::issue(post_val('email'), $purpose);
+    json_out(array('ok' => $res[0], 'msg' => $res[1]));
 }
 
 if ($uri === '/api/like' && is_post()) {

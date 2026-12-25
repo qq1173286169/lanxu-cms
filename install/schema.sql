@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS `{{p}}attachments` (
   `size` int(11) unsigned NOT NULL DEFAULT '0',
   `width` int(11) NOT NULL DEFAULT '0',
   `height` int(11) NOT NULL DEFAULT '0',
+  `optimized` tinyint(1) NOT NULL DEFAULT '0',
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_post` (`post_id`),
@@ -193,6 +194,20 @@ CREATE TABLE IF NOT EXISTS `{{p}}push_logs` (
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_url_platform` (`url`(191),`platform`),
+  KEY `idx_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `{{p}}email_codes` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `email` varchar(120) NOT NULL,
+  `code` varchar(10) NOT NULL,
+  `purpose` varchar(20) NOT NULL DEFAULT 'register',
+  `ip` varchar(64) DEFAULT '',
+  `used` tinyint(1) NOT NULL DEFAULT '0',
+  `expires_at` datetime DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_email` (`email`,`purpose`),
   KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -65,8 +65,17 @@ class Uploader
             $height = (int)$info[1];
             $maxW = (int)opt('image_max_width', 1600);
             $quality = (int)opt('image_quality', 82);
+            $optimized = 0;
             if ($ext !== 'gif') {
-                $target = self::compress($target, $ext, $maxW, $quality);
+                // 只有超过最大宽度才缩放；没超就原样保存，不做任何有损重编码
+                if ($maxW > 0 && $width > $maxW) {
+                    $target = self::resize($target, $ext, $maxW, $quality);
+                    $info2 = @getimagesize($target);
+                    if ($info2) {
+                        $width = (int)$info2[0];
+                        $height = (int)$info2[1];
+                    }
+                }
                 if (opt_bool('image_webp') && $ext !== 'webp') {
                     $webp = self::toWebp($target, $quality);
                     if ($webp) {
@@ -76,20 +85,32 @@ class Uploader
                         $filename = pathinfo($target, PATHINFO_BASENAME);
                     }
                 }
+                // 无损压缩：后台开关控制；处理过就记标记，同一张图绝不压第二次
+                if (opt_bool('img_optimize', true)) {
+                    $res = Image::optimizeFile($target);
+                    if ($res !== null) {
+                        $optimized = 1;
+                    }
+                }
             }
         }
         $rel = $dir . '/' . $filename;
-        $id = DB::insert('attachments', array(
+        $data = array(
             'post_id' => (int)$postId, 'user_id' => (int)$userId, 'path' => $rel, 'url' => site_url($rel),
             'name' => mb_substr($name, 0, 200), 'mime' => $mime, 'ext' => $ext,
             'size' => filesize($target), 'width' => $width, 'height' => $height,
             'created_at' => date('Y-m-d H:i:s'),
-        ));
+        );
+        if (has_col('attachments', 'optimized')) {
+            $data['optimized'] = isset($optimized) ? (int)$optimized : 0;
+        }
+        $id = DB::insert('attachments', $data);
         audit('上传附件', '文件：' . $name . '（' . round(filesize($target) / 1024, 1) . ' KB）', 'attachment#' . $id);
         return array('ok' => true, 'id' => $id, 'path' => $rel, 'url' => site_url($rel), 'msg' => t('上传成功'));
     }
 
-    private static function compress($path, $ext, $maxW, $quality)
+    /** 仅等比缩小到指定宽度（不做无损处理，无损走 Image::optimizeFile） */
+    private static function resize($path, $ext, $maxW, $quality)
     {
         if (!function_exists('imagecreatetruecolor')) {
             return $path;
@@ -117,7 +138,11 @@ class Uploader
         if (!$src) {
             return $path;
         }
-        if ($maxW > 0 && $w > $maxW) {
+        if ($maxW <= 0 || $w <= $maxW) {
+            imagedestroy($src);
+            return $path;
+        }
+        {
             $nh = (int)round($h * $maxW / $w);
             $dst = imagecreatetruecolor($maxW, $nh);
             if ($ext === 'png') {

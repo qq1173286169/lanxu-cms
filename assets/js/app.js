@@ -323,3 +323,61 @@
     history.replaceState(null, '', a.getAttribute('href'));
   });
 })();
+
+/* 邮箱验证码：注册 / 注销共用 */
+(function () {
+  var btns = document.querySelectorAll('[data-send-code]');
+  Array.prototype.forEach.call(btns, function (btn) {
+    btn.addEventListener('click', function () {
+      var card = btn.closest('form') || document;
+      var emailInput = card.querySelector('input[type="email"]');
+      var email = emailInput ? emailInput.value.trim() : '';
+      var purpose = btn.getAttribute('data-send-code') || 'register';
+      if (!email && purpose === 'register') {
+        if (emailInput) emailInput.focus();
+        alert('请先填写邮箱');
+        return;
+      }
+      var tokenEl = card.querySelector('input[name="_token"]');
+      var body = new URLSearchParams();
+      body.append('email', email);
+      body.append('purpose', purpose);
+      if (tokenEl) body.append('_token', tokenEl.value);
+      btn.disabled = true;
+      var label = btn.textContent;
+      btn.textContent = '发送中…';
+      var __form = btn.closest('form');
+      var __action = __form ? (__form.getAttribute('action') || '') : '';
+      var __base = __action.replace(/\/(register|logout)\/?$/, '');
+      fetch(__base + '/api/emailcode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        credentials: 'same-origin'
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        alert(d.msg || (d.ok ? '验证码已发送' : '发送失败'));
+        if (d.ok) {
+          var left = 60;
+          btn.textContent = left + 's 后重发';
+          var timer = setInterval(function () {
+            left--;
+            if (left <= 0) {
+              clearInterval(timer);
+              btn.disabled = false;
+              btn.textContent = label;
+            } else {
+              btn.textContent = left + 's 后重发';
+            }
+          }, 1000);
+        } else {
+          btn.disabled = false;
+          btn.textContent = label;
+        }
+      }).catch(function () {
+        alert('网络错误，请稍后重试');
+        btn.disabled = false;
+        btn.textContent = label;
+      });
+    });
+  });
+})();

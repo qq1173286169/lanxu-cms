@@ -34,7 +34,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '6',
+    'static_version' => '7',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -103,6 +103,13 @@ return array(
     'image_max_width' => '1600',
     'image_quality' => '82',
     'image_webp' => '0',
+    // 图片无损压缩：开了才处理，处理过的记标记，绝不再压缩第二次
+    'img_optimize' => '1',
+    'img_strip_meta' => '1',
+    'img_optimize_level' => '9',
+    'img_engine' => 'auto',
+    'img_stat_saved' => '0',
+    'img_stat_count' => '0',
     'keep_attachment_on_post_delete' => '0',
     // 文章未设置封面时使用的默认图，留空使用内置 assets/img/cover-default.png
     'default_cover' => '',
@@ -148,6 +155,11 @@ return array(
 
     // 邮件
     'mail_enable' => '0',
+    // 注册 / 注销邮箱验证与邮箱后缀限制
+    'email_verify_register' => '1',
+    'email_verify_logout' => '1',
+    'email_code_ttl' => '10',
+    'email_allow_suffix' => '',
     'smtp_host' => '',
     'smtp_port' => '465',
     'smtp_user' => '',

@@ -535,3 +535,12 @@ h2:target,h3:target,h4:target{animation:anchorFlash 1.6s ease}
 .toast{position:fixed;left:50%;bottom:38px;transform:translate(-50%,14px);background:rgba(17,26,43,.93);color:#fff;
   padding:10px 20px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:999}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* 邮箱验证码 */
+.code-row{display:flex;gap:8px;align-items:stretch}
+.code-row input{flex:1;min-width:0}
+.btn-code{flex:0 0 auto;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);
+  color:var(--brand);font-size:13px;cursor:pointer;white-space:nowrap;transition:.2s}
+.btn-code:hover{border-color:var(--brand);background:var(--brand-soft)}
+.btn-code[disabled]{color:var(--muted);cursor:not-allowed;background:var(--bg)}
+.code-hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.7}

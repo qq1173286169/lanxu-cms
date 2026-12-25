@@ -852,6 +852,22 @@ function render_menu()
 }
 
 /** 给正文标题加锚点 id 与可复制的 # 链接（TOC 与分享定位都依赖它） */
+/** 判断某表是否有某列（带请求级缓存，老库升级缺列时用来兜底） */
+function has_col($table, $col)
+{
+    static $memo = array();
+    $key = $table . '.' . $col;
+    if (!isset($memo[$key])) {
+        try {
+            $rows = DB::all('SHOW COLUMNS FROM `' . DB::table($table) . "` LIKE '" . addslashes($col) . "'");
+            $memo[$key] = !empty($rows);
+        } catch (Exception $e) {
+            $memo[$key] = false;
+        }
+    }
+    return $memo[$key];
+}
+
 function add_heading_anchors($html)
 {
     if ($html === '' || strpos($html, '<h') === false) {

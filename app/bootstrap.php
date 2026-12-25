@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.5');
+define('APP_VERSION', '1.0.6');
 define('APP_NAME', 'MoYu CMS');
 
 if (!is_dir(ROOT . '/storage')) {
@@ -21,6 +21,9 @@ require ROOT . '/app/Seo.php';
 require ROOT . '/app/Uploader.php';
 require ROOT . '/app/OAuth.php';
 require ROOT . '/app/Pusher.php';
+require ROOT . '/app/Image.php';
+require ROOT . '/app/Mailer.php';
+require ROOT . '/app/EmailCode.php';
 require ROOT . '/app/helpers.php';
 
 $configFile = ROOT . '/config/config.php';
@@ -94,6 +97,29 @@ if ($__schema !== APP_VERSION && DB::pdo()) {
             `created_at` datetime DEFAULT NULL,
             PRIMARY KEY (`id`),
             UNIQUE KEY `uk_url_platform` (`url`(191),`platform`),
+            KEY `idx_created` (`created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        // attachments 增加 optimized 标记：压缩过的附件不再重复压缩
+        try {
+            $__col = DB::all("SHOW COLUMNS FROM `" . DB::table('attachments') . "` LIKE 'optimized'");
+            if (!$__col) {
+                DB::pdo()->exec('ALTER TABLE `' . DB::table('attachments') . "` ADD `optimized` tinyint(1) NOT NULL DEFAULT '0' AFTER `height`");
+            }
+        } catch (Exception $e) {
+            // 某些只读账号没 ALTER 权限，忽略即可，不影响使用
+        }
+        // 新增表：邮箱验证码（注册 / 注销验证）
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS `' . DB::table('email_codes') . "` (
+            `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+            `email` varchar(120) NOT NULL,
+            `code` varchar(10) NOT NULL,
+            `purpose` varchar(20) NOT NULL DEFAULT 'register',
+            `ip` varchar(64) DEFAULT '',
+            `used` tinyint(1) NOT NULL DEFAULT '0',
+            `expires_at` datetime DEFAULT NULL,
+            `created_at` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_email` (`email`,`purpose`),
             KEY `idx_created` (`created_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         $__ins->execute(array('db_schema', APP_VERSION));

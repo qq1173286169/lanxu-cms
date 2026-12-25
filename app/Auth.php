@@ -135,6 +135,9 @@ class Auth
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return array(false, t('邮箱格式不正确'));
         }
+        if (!EmailCode::suffixAllowed($email)) {
+            return array(false, t('本站只接受这些邮箱后缀：%s', array(EmailCode::suffixHint())));
+        }
         if (mb_strlen($password) < 6) {
             return array(false, t('密码至少 6 位'));
         }

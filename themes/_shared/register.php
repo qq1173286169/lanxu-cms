@@ -16,6 +16,16 @@ theme_include('header');
         <input type="text" name="username" required maxlength="20" value="<?php echo e(post_val('username')); ?>">
         <label><?php echo t('邮箱'); ?></label>
         <input type="email" name="email" required maxlength="120" value="<?php echo e(post_val('email')); ?>">
+        <?php if (opt_bool('email_verify_register', true) && Mailer::ready()): ?>
+        <label><?php echo t('邮箱验证码'); ?></label>
+        <div class="code-row">
+          <input type="text" name="email_code" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="<?php echo t('6 位数字验证码'); ?>" autocomplete="one-time-code">
+          <button type="button" class="btn-code" data-send-code="register"><?php echo t('获取验证码'); ?></button>
+        </div>
+        <div class="hint code-hint"><?php echo t('验证码 10 分钟内有效，收不到请查看垃圾邮件箱。'); ?><?php if (trim(opt('email_allow_suffix', '')) !== ''): ?> <?php echo t('本站仅接受：%s', array(EmailCode::suffixHint())); ?><?php endif; ?></div>
+        <?php elseif (trim(opt('email_allow_suffix', '')) !== ''): ?>
+        <div class="hint code-hint"><?php echo t('本站仅接受这些邮箱后缀：%s', array(EmailCode::suffixHint())); ?></div>
+        <?php endif; ?>
         <label><?php echo t('密码'); ?></label>
         <input type="password" name="password" required minlength="6">
         <div class="hint" style="font-size:11.5px;color:var(--muted);margin-top:8px"><?php echo t('注册即表示同意本站用户协议与隐私政策，请勿发布违规内容。'); ?></div>
