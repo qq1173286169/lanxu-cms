@@ -779,3 +779,26 @@ html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!im
 .chat-quick .pill{cursor:pointer;background:#fff;border:1px solid var(--line);color:#334155;font-size:12px}
 .chat-quick .pill:hover{border-color:#2563eb;color:#2563eb}
 .admin .chat-quick .pill{background:#fff}
+
+/* ================= v1.3.0 在线客服：头像 / 主题色 / 图片消息 / 移动端全屏 ================= */
+.chat-widget .chat-fab{background:linear-gradient(135deg,var(--chat-color,#3b6cf0),#6d5efc);box-shadow:0 10px 24px rgba(59,108,240,.35)}
+.chat-widget .chat-head{background:linear-gradient(135deg,var(--chat-color,#3b6cf0),#6d5efc)}
+.chat-widget .chat-msg.me .chat-bubble{background:var(--chat-color,#3b6cf0)}
+.chat-widget .chat-send{background:var(--chat-color,#3b6cf0)}
+.chat-widget .chat-input textarea:focus{border-color:var(--chat-color,#3b6cf0)}
+.chat-id{display:flex;align-items:center;gap:9px;min-width:0}
+.chat-ava{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-weight:700;font-size:14px;overflow:hidden;flex:0 0 auto}
+.chat-ava img{width:100%;height:100%;object-fit:cover}
+.chat-bubble-img{padding:3px!important;background:transparent!important;box-shadow:none!important;max-width:82%}
+.chat-bubble-img img{display:block;max-width:100%;max-height:220px;border-radius:10px;border:1px solid rgba(17,24,39,.08);cursor:zoom-in}
+.chat-img-btn{width:34px;height:34px;border:1px solid #e5eaf2;background:#fff;border-radius:9px;cursor:pointer;font-size:15px;line-height:1;flex:0 0 auto}
+.chat-img-btn:hover{border-color:var(--chat-color,#3b6cf0)}
+.chat-img-btn[disabled]{opacity:.5;cursor:wait}
+@media (max-width:520px){
+  .chat-widget.chat-mobile{right:0;bottom:0;left:0;pointer-events:none}
+  .chat-widget.chat-mobile .chat-fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));pointer-events:auto;width:52px;height:52px}
+  .chat-widget.chat-mobile .chat-panel{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;max-width:100%;height:78vh;max-height:78vh;border-radius:16px 16px 0 0;pointer-events:auto;padding-bottom:env(safe-area-inset-bottom)}
+  .chat-widget.chat-mobile .chat-log{padding:12px}
+  .chat-widget.chat-mobile .chat-bubble{max-width:84%;font-size:14px}
+  .chat-widget.chat-mobile .chat-close{width:30px;height:30px;font-size:18px}
+}

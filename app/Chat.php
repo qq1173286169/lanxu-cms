@@ -116,6 +116,55 @@ class Chat
         return $id;
     }
 
+    /** 客服图片目录（相对站点根） */
+    public static function imageDir($month = '')
+    {
+        return '/uploads/chat/' . ($month !== '' ? $month . '/' : '');
+    }
+
+    /** 访客 / 站长在客服里发图片：只接受常见图片格式，落到 uploads/chat/年月/ */
+    public static function saveImage($file)
+    {
+        if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            return array(false, '', t('没有收到文件'));
+        }
+        if ((int)$file['error'] !== UPLOAD_ERR_OK) {
+            return array(false, '', t('上传失败，错误码：%d', array((int)$file['error'])));
+        }
+        $maxMb = max(1, (float)opt('chat_img_max', 2));
+        if ($file['size'] > $maxMb * 1024 * 1024) {
+            return array(false, '', t('图片超过 %s MB，请压缩后再发', array($maxMb)));
+        }
+        $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp'), true)) {
+            return array(false, '', t('只支持 jpg / png / gif / webp 图片'));
+        }
+        $info = @getimagesize($file['tmp_name']);
+        if (!$info || empty($info['mime']) || strpos((string)$info['mime'], 'image/') !== 0) {
+            return array(false, '', t('这个文件不是有效的图片'));
+        }
+        $month = date('Ym');
+        $dir = ROOT . '/uploads/chat/' . $month;
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+            return array(false, '', t('目录不可写，请检查 uploads 权限'));
+        }
+        $name = date('d') . '-' . bin2hex(random_bytes(6)) . '.' . ($ext === 'jpeg' ? 'jpg' : $ext);
+        if (!@move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
+            return array(false, '', t('保存失败，请稍后重试'));
+        }
+        @chmod($dir . '/' . $name, 0644);
+        return array(true, '/uploads/chat/' . $month . '/' . $name, '');
+    }
+
+    /** 判断一条消息是否是图片消息，是则返回图片地址 */
+    public static function imageOf($content)
+    {
+        if (preg_match('#^\[img\](/uploads/chat/[A-Za-z0-9_\-/\.]+\.(?:jpg|jpeg|png|gif|webp))\[/img\]$#i', trim((string)$content), $m)) {
+            return $m[1];
+        }
+        return '';
+    }
+
     public static function messages($convId, $since = 0)
     {
         return DB::all('SELECT id, sender, content, created_at FROM ' . DB::table('chat_messages') . '

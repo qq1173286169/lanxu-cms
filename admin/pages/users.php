@@ -5,6 +5,8 @@ if (!Auth::isSuper()) {
     return;
 }
 
+echo '<div class="notice" style="margin-bottom:14px">' . t('站长（超级管理员）拥有全部权限：系统设置、数据库优化、用户与客服设置、删除客服图片、查看安全审计；编辑只能管理文章、评论、附件与客服会话。') . '</div>';
+
 if (is_post()) {
     $uid = (int)post_val('id');
     $act = post_val('act');

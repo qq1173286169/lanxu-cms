@@ -43,16 +43,28 @@ if (opt_bool('chat_enable', true)):
     $__online = class_exists('Chat') ? Chat::adminOnline() : false;
     $__me = Auth::check() ? Auth::user() : null;
 ?>
-<div class="chat-widget" id="chatWidget" data-online="<?php echo $__online ? '1' : '0'; ?>">
+<div class="chat-widget<?php echo opt_bool('chat_mobile', true) ? ' chat-mobile' : ''; ?>" id="chatWidget"
+     data-online="<?php echo $__online ? '1' : '0'; ?>" data-autopopup="<?php echo opt_bool('chat_autopopup') ? '1' : '0'; ?>"
+     style="--chat-color:<?php echo e(opt('chat_color', '#3b6cf0')); ?>">
   <button class="chat-fab" id="chatFab" type="button" aria-label="<?php echo t('在线客服'); ?>">
     <span class="chat-fab-icon">💬</span>
     <span class="chat-fab-tip"><?php echo t('在线客服'); ?></span>
   </button>
   <section class="chat-panel" id="chatPanel" hidden>
     <header class="chat-head">
-      <div>
-        <strong><?php echo e(opt('site_name')); ?></strong>
-        <span class="chat-state" id="chatState"><?php echo $__online ? t('在线，马上回复') : t('当前不在线，可留言'); ?></span>
+      <div class="chat-id">
+        <span class="chat-ava"><?php
+          $__ava = trim((string)opt('chat_avatar', ''));
+          if ($__ava !== '') {
+              echo '<img src="' . e($__ava) . '" alt="">';
+          } else {
+              echo e(mb_substr((string)opt('chat_name', opt('site_name')), 0, 1));
+          }
+        ?></span>
+        <div>
+          <strong><?php echo e(opt('chat_name', '') !== '' ? opt('chat_name') : opt('site_name')); ?></strong>
+          <span class="chat-state" id="chatState"><?php echo $__online ? t('在线，马上回复') : t('当前不在线，可留言'); ?></span>
+        </div>
       </div>
       <button type="button" class="chat-close" id="chatClose" aria-label="<?php echo t('关闭'); ?>">×</button>
     </header>
@@ -61,7 +73,13 @@ if (opt_bool('chat_enable', true)):
       <div class="chat-hint" id="chatHint"><?php echo t('服务时间：%s', array(opt('chat_worktime', ''))); ?></div>
     </div>
     <div class="chat-quick" id="chatQuickV">
-      <?php foreach (array(t('怎么投稿？'), t('能转载文章吗？'), t('广告合作怎么联系？'), t('网站打不开怎么办？')) as $__q): ?>
+      <?php
+      $__quick = preg_split('/\r\n|\r|\n/', (string)opt('chat_quick', ''));
+      $__quick = array_values(array_filter(array_map('trim', $__quick), function ($v) { return $v !== ''; }));
+      if (!$__quick) {
+          $__quick = array(t('怎么投稿？'), t('能转载文章吗？'), t('广告合作怎么联系？'));
+      }
+      foreach ($__quick as $__q): ?>
         <button type="button" class="pill" data-q="<?php echo e($__q); ?>"><?php echo e($__q); ?></button>
       <?php endforeach; ?>
     </div>
@@ -71,6 +89,10 @@ if (opt_bool('chat_enable', true)):
         <input type="text" name="contact" maxlength="120" placeholder="<?php echo t('邮箱/微信/QQ（选填，方便回复你）'); ?>" value="<?php echo $__me ? e($__me['email']) : ''; ?>">
       </div>
       <div class="chat-input">
+        <?php if (opt_bool('chat_img', true)): ?>
+          <button type="button" class="chat-img-btn" id="chatImgBtn" title="<?php echo t('发送图片'); ?>" aria-label="<?php echo t('发送图片'); ?>">🖼</button>
+          <input type="file" id="chatImgFile" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
+        <?php endif; ?>
         <textarea name="content" rows="1" maxlength="1000" placeholder="<?php echo $__online ? t('输入消息，回车发送') : t('留下你的问题与联系方式，站长看到会回复'); ?>" required></textarea>
         <button type="submit" class="chat-send" aria-label="<?php echo t('发送'); ?>">➤</button>
       </div>
@@ -108,7 +130,18 @@ if (opt_bool('chat_enable', true)):
     wrap.className = 'chat-msg ' + (sender === 'admin' ? 'them' : 'me');
     var b = document.createElement('div');
     b.className = 'chat-bubble';
-    b.textContent = text;
+    var mm = /^\[img\](\/uploads\/chat\/[A-Za-z0-9_\-\/\.]+\.(?:jpg|jpeg|png|gif|webp))\[\/img\]$/i.exec((text || '').trim());
+    if (mm) {
+      b.className += ' chat-bubble-img';
+      var im = document.createElement('img');
+      im.src = mm[1];
+      im.alt = <?php echo json_encode(t('图片')); ?>;
+      im.loading = 'lazy';
+      im.addEventListener('load', scroll);
+      b.appendChild(im);
+    } else {
+      b.textContent = text;
+    }
     wrap.appendChild(b);
     log.appendChild(wrap);
     scroll();
@@ -198,6 +231,40 @@ if (opt_bool('chat_enable', true)):
       form.content.dispatchEvent(new Event('input'));
     });
   }
+  // 发图片：先上传，再以图片消息写入会话
+  var imgBtn = document.getElementById('chatImgBtn');
+  var imgFile = document.getElementById('chatImgFile');
+  if (imgBtn && imgFile) {
+    imgBtn.addEventListener('click', function () { imgFile.click(); });
+    imgFile.addEventListener('change', function () {
+      var f = imgFile.files && imgFile.files[0];
+      if (!f) return;
+      var fd = new FormData();
+      fd.append('act', 'upload');
+      fd.append('_token', token);
+      fd.append('file', f);
+      imgBtn.disabled = true;
+      setTip(T.sending);
+      fetch(api, { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          imgBtn.disabled = false;
+          imgFile.value = '';
+          if (!res || !res.ok) { setTip((res && res.msg) || T.fail, true); return; }
+          bubble('user', '[img]' + res.url + '[/img]');
+          setTip('');
+          if (online) poll();
+        })
+        .catch(function () { imgBtn.disabled = false; imgFile.value = ''; setTip(T.neterr, true); });
+    });
+  }
+
+  // 首次进入自动展开一次（后台可关）
+  if (root.getAttribute('data-autopopup') === '1' && !sessionStorage.getItem('moyu_chat_auto')) {
+    sessionStorage.setItem('moyu_chat_auto', '1');
+    setTimeout(open, 2500);
+  }
+
   form.content.addEventListener('input', function () {
     this.style.height = 'auto';
     this.style.height = Math.min(110, this.scrollHeight) + 'px';

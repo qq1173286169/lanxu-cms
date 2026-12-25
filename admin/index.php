@@ -172,10 +172,15 @@ $titleMap = array(
     'dashboard' => t('控制台'), 'posts' => t('文章管理'), 'post-edit' => t('编辑内容'),
     'categories' => t('分类管理'), 'comments' => t('评论审核'), 'attachments' => t('附件管理'),
     'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
-    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'),
+    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'), 'chat-settings' => t('客服设置'),
     'profile' => t('个人资料'), 'chat' => t('在线客服'),
 );
 $pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
+// 站长专属页面：即使手输地址，编辑账号也进不去
+if (in_array($p, array('settings', 'optimize', 'users', 'logs', 'chat-settings'), true) && !Auth::isSuper()) {
+    $p = 'dashboard';
+}
+
 $pageFile = __DIR__ . '/pages/' . $p . '.php';
 ?>
 <!doctype html>
@@ -208,12 +213,15 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <a class="nav-link <?php echo $p === 'attachments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=attachments')); ?>"><i class="ico">🖼</i><?php echo t('附件管理'); ?><span class="badge"><?php echo $counts['attachments']; ?></span></a>
     <a class="nav-link <?php echo $p === 'ads' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=ads')); ?>"><i class="ico">▣</i><?php echo t('广告位'); ?></a>
     <a class="nav-link <?php echo $p === 'links' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=links')); ?>"><i class="ico">🔗</i><?php echo t('友情链接'); ?></a>
-    <div class="nav-group"><?php echo t('系统'); ?></div>
-    <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><i class="ico">⚙</i><?php echo t('系统设置'); ?></a>
-    <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><i class="ico">⚡</i><?php echo t('数据库优化'); ?></a>
-    <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><i class="ico">👤</i><?php echo t('用户管理'); ?></a>
+    <div class="nav-group"><?php echo t('运营'); ?></div>
     <a class="nav-link <?php echo $p === 'chat' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat')); ?>"><i class="ico">💬</i><?php echo t('在线客服'); ?><?php if ($counts['chat_unread']): ?><span class="badge warn"><?php echo $counts['chat_unread']; ?></span><?php endif; ?></a>
-    <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><i class="ico">📋</i><?php echo t('安全审计'); ?></a>
+    <?php if (Auth::isSuper()): ?>
+      <a class="nav-link <?php echo $p === 'chat-settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat-settings')); ?>"><i class="ico">🛠</i><?php echo t('客服设置'); ?></a>
+      <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><i class="ico">⚙</i><?php echo t('系统设置'); ?></a>
+      <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><i class="ico">⚡</i><?php echo t('数据库优化'); ?></a>
+      <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><i class="ico">👤</i><?php echo t('用户管理'); ?></a>
+      <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><i class="ico">📋</i><?php echo t('安全审计'); ?></a>
+    <?php endif; ?>
     <a class="nav-link <?php echo $p === 'seo-check' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=seo-check')); ?>"><i class="ico">◎</i><?php echo t('SEO 体检'); ?></a>
     <div class="side-foot">
       <a href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('访问站点'); ?> ↗</a>

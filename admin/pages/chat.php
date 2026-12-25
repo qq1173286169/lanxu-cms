@@ -3,6 +3,31 @@
 Chat::ensure();
 Chat::touchAdmin();
 
+if (is_post() && post_val('act') === 'delimg') {
+    if (!Security::csrfCheck()) {
+        flash('error', t('页面已过期，请刷新后重试'));
+        redirect(admin_url('p=chat'));
+    }
+    if (!Auth::isSuper()) {
+        flash('error', t('只有站长可以删除客服图片'));
+        redirect(admin_url('p=chat'));
+    }
+    $img = (string)post_val('img');
+    // 只允许删除 uploads/chat 下的图片，防止路径穿越
+    if (preg_match('#^/uploads/chat/[A-Za-z0-9_\-/\.]+\.(?:jpg|jpeg|png|gif|webp)$#i', $img)) {
+        $abs = ROOT . $img;
+        if (is_file($abs)) {
+            @unlink($abs);
+        }
+        DB::run('UPDATE ' . DB::table('chat_messages') . ' SET content=? WHERE content=?', array('[图片已删除]', '[img]' . $img . '[/img]'));
+        audit('删除客服图片', $img, 'chat');
+        flash('success', t('图片已删除'));
+    } else {
+        flash('error', t('图片地址不合法'));
+    }
+    redirect(admin_url('p=chat&c=' . (int)post_val('conv_id')));
+}
+
 if (is_post()) {
     if (!Security::csrfCheck()) {
         flash('error', t('页面已过期，请刷新后重试'));
@@ -86,8 +111,26 @@ $online = Chat::adminOnline();
       </div>
       <div id="chatBox" style="height:56vh;overflow:auto;padding:16px;background:#f8fafc">
         <?php foreach ($msgs as $m): ?>
+          <?php $__img = Chat::imageOf($m['content']); ?>
           <div class="cmsg <?php echo $m['sender'] === 'admin' ? 'me' : 'you'; ?>" data-id="<?php echo (int)$m['id']; ?>">
-            <div class="bubble"><?php echo nl2br(e($m['content'])); ?></div>
+            <div class="bubble">
+              <?php if ($__img !== ''): ?>
+                <a href="<?php echo e(upload_url($__img)); ?>" target="_blank" rel="noopener"><img src="<?php echo e(upload_url($__img)); ?>" alt="" style="max-width:220px;max-height:220px;border-radius:8px;display:block"></a>
+                <?php if (Auth::isSuper()): ?>
+                  <form method="post" style="margin-top:4px">
+                    <?php echo Security::csrfField(); ?>
+                    <input type="hidden" name="act" value="delimg">
+                    <input type="hidden" name="conv_id" value="<?php echo (int)$cid; ?>">
+                    <input type="hidden" name="img" value="<?php echo e($__img); ?>">
+                    <button class="btn small" type="submit" onclick="return confirm('删除这张图片？消息会显示为「图片已删除」')"><?php echo t('删除图片'); ?></button>
+                  </form>
+                <?php endif; ?>
+              <?php elseif (trim((string)$m['content']) === '[图片已删除]'): ?>
+                <span class="muted">[<?php echo t('图片已删除'); ?>]</span>
+              <?php else: ?>
+                <?php echo nl2br(e($m['content'])); ?>
+              <?php endif; ?>
+            </div>
             <div class="t"><?php echo e($m['created_at']); ?></div>
           </div>
         <?php endforeach; ?>
@@ -129,7 +172,16 @@ $online = Chat::adminOnline();
           d.setAttribute('data-id', m.id);
           var b = document.createElement('div');
           b.className = 'bubble';
-          b.textContent = m.content;
+          var mm = /^\[img\](\/uploads\/chat\/[A-Za-z0-9_\-\/\.]+\.(?:jpg|jpeg|png|gif|webp))\[\/img\]$/i.exec((m.content || '').trim());
+          if (mm) {
+            var im = document.createElement('img');
+            im.src = mm[1];
+            im.alt = '';
+            im.style.cssText = 'max-width:220px;max-height:220px;border-radius:8px;display:block';
+            b.appendChild(im);
+          } else {
+            b.textContent = m.content;
+          }
           var t = document.createElement('div');
           t.className = 't';
           t.textContent = m.created_at;

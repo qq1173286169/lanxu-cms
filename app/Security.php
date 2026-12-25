@@ -218,8 +218,15 @@ class Security
         if (!opt_bool('login_captcha', true)) {
             return 'off';
         }
-        $t2 = (string)opt('captcha_type', 'math');
-        return in_array($t2, array('math', 'slider', 'off'), true) ? $t2 : 'math';
+        $t2 = (string)opt('captcha_type', 'slider');
+        if (!in_array($t2, array('math', 'slider', 'image', 'off'), true)) {
+            $t2 = 'slider';
+        }
+        // 服务器没装 GD 时，图形验证码自动降级为算术题，不让访客卡在登录页
+        if ($t2 === 'image' && !function_exists('imagecreatetruecolor')) {
+            $t2 = 'math';
+        }
+        return $t2;
     }
 
     /** 滑动解锁：生成目标位置并写入 session */
@@ -263,6 +270,78 @@ class Security
         return $v >= 90 && $v <= 105;
     }
 
+    /* ---------------- 图形字符验证码（需要 GD） ---------------- */
+
+    /** 生成 4 位字符并存入 session，返回字符（仅服务端用，不输出给前端） */
+    public static function imageNew()
+    {
+        $pool = 'ABCDEFGHJKLMNPQRSTUVWXY3456789';
+        $code = '';
+        for ($i = 0; $i < 4; $i++) {
+            $code .= $pool[random_int(0, strlen($pool) - 1)];
+        }
+        $_SESSION['_capimg'] = array('v' => strtolower($code), 't' => time());
+        return $code;
+    }
+
+    /** 直接输出 PNG（供 /api/captcha 调用） */
+    public static function imagePng()
+    {
+        $code = self::imageNew();
+        $w = 132;
+        $h = 46;
+        $im = imagecreatetruecolor($w, $h);
+        $bg = imagecolorallocate($im, 246, 249, 253);
+        imagefilledrectangle($im, 0, 0, $w, $h, $bg);
+        // 干扰线
+        for ($i = 0; $i < 5; $i++) {
+            $c = imagecolorallocate($im, random_int(180, 220), random_int(190, 225), random_int(200, 235));
+            imageline($im, random_int(0, $w), random_int(0, $h), random_int(0, $w), random_int(0, $h), $c);
+        }
+        // 噪点
+        for ($i = 0; $i < 120; $i++) {
+            $c = imagecolorallocate($im, random_int(170, 225), random_int(180, 230), random_int(190, 240));
+            imagesetpixel($im, random_int(0, $w - 1), random_int(0, $h - 1), $c);
+        }
+        $chars = str_split($code);
+        $font = self::captchaFont();
+        foreach ($chars as $i => $ch) {
+            $c = imagecolorallocate($im, random_int(20, 90), random_int(60, 120), random_int(90, 160));
+            $x = 14 + $i * 28 + random_int(-2, 2);
+            if ($font !== '') {
+                imagettftext($im, random_int(20, 26), random_int(-18, 18), $x, random_int(31, 39), $c, $font, $ch);
+            } else {
+                // 没有字体文件时用 GD 内置字体，保证任何环境都能出图
+                imagestring($im, 5, $x, random_int(12, 20), $ch, $c);
+            }
+        }
+        header('Content-Type: image/png');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        imagepng($im);
+        imagedestroy($im);
+    }
+
+    /** 找一个可用的 TTF 字体，找不到就用内置字体 */
+    private static function captchaFont()
+    {
+        // GD 没编译 FreeType 时 imagettftext 不存在，直接用内置字体画字
+        if (!function_exists('imagettftext')) {
+            return '';
+        }
+        $cands = array(
+            ROOT . '/assets/fonts/captcha.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        );
+        foreach ($cands as $f) {
+            if (is_file($f)) {
+                return $f;
+            }
+        }
+        return '';
+    }
+
     /** 输出验证码表单片段（未启用时返回空串） */
     public static function captchaHtml()
     {
@@ -272,6 +351,17 @@ class Security
         }
         if ($type === 'slider') {
             return self::sliderHtml();
+        }
+        if ($type === 'image') {
+            return '<div class="captcha-row">'
+                . '<label>' . t('安全验证') . '</label>'
+                . '<div class="captcha-box">'
+                . '<img class="captcha-img" id="captchaImg" src="' . e(site_url('/api/captcha?img=1&r=' . random_int(1000, 9999))) . '" alt="' . e(t('验证码')) . '" width="132" height="46">'
+                . '<input type="text" name="captcha" id="captchaInput" maxlength="6" autocomplete="off" required placeholder="' . e(t('输入图中字符')) . '" style="width:120px">'
+                . '<button type="button" class="captcha-refresh" id="captchaRefresh" data-url="' . e(site_url('/api/captcha')) . '">' . t('换一张') . '</button>'
+                . '</div>'
+                . '<p class="field-tip">' . t('看不清可以点「换一张」，不区分大小写。') . '</p>'
+                . '</div>';
         }
         $q = self::captchaNew();
         return '<div class="captcha-row">'
@@ -290,6 +380,14 @@ class Security
     {
         if (self::captchaType() === 'slider') {
             return self::sliderCheck(isset($_POST['slide_x']) ? $_POST['slide_x'] : 0);
+        }
+        if (self::captchaType() === 'image') {
+            $c = isset($_SESSION['_capimg']) ? $_SESSION['_capimg'] : null;
+            unset($_SESSION['_capimg']);
+            if (!$c || time() - (int)$c['t'] > 600) {
+                return false;
+            }
+            return strtolower(trim((string)$input)) === (string)$c['v'];
         }
         $c = isset($_SESSION['_cap']) ? $_SESSION['_cap'] : null;
         unset($_SESSION['_cap']);

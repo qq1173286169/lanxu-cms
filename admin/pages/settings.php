@@ -498,13 +498,11 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_check('user_upload_enable', t('允许注册用户上传附件'), t('关闭后前台投稿编辑器与头像上传都不可用，仅管理员可上传')); ?>
 
           <div class="card-head" style="margin-top:18px"><h2><?php echo t('在线客服'); ?></h2></div>
-          <?php sf_check('chat_enable', t('开启右下角在线客服'), t('访客点右下角气泡即可对话；站长在后台「在线客服」页保持打开即算在线')); ?>
-          <?php sf_check('chat_offline_email', t('站长离线时允许邮件留言'), t('访客留言会写库，并尝试发送到下面填写的收件邮箱（需已配置 SMTP）')); ?>
-          <div class="form-row">
-            <?php sf_text('chat_email', t('接收留言的邮箱'), '', 'email', ''); ?>
-            <?php sf_text('chat_worktime', t('显示的服务时间'), '', 'text', '每天 9:00 - 22:00'); ?>
+          <div class="notice" style="margin:0 0 8px">
+            <?php echo t('客服的开关、名称、主题色、快捷问题、图片与留言邮箱，已独立到「客服设置」页面，避免和其它开关混在一起。'); ?>
+            <a href="<?php echo e(admin_url('p=chat-settings')); ?>"><?php echo t('打开客服设置'); ?> →</a>
           </div>
-          <?php sf_text('chat_welcome', t('欢迎语'), '', 'text', '你好，请问有什么可以帮你？'); ?>
+          <?php sf_check('chat_enable', t('开启右下角在线客服'), t('这是总开关；关掉后前台不出现气泡，后台仍可查看历史会话')); ?>
           <div class="hint">
             <?php echo t('生成文件：'); ?><a href="<?php echo e(site_url('/manifest.webmanifest')); ?>" target="_blank">manifest.webmanifest</a> ·
             <a href="<?php echo e(site_url('/sw.js')); ?>" target="_blank">sw.js</a> ·
@@ -1070,11 +1068,12 @@ FLUSH PRIVILEGES;</pre>
       <?php elseif ($tab === 'login'): ?>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('验证码形式'); ?></h2></div>
-          <?php sf_select('captcha_type', t('登录 / 注册验证码'), array(
-              'math' => t('算术题（默认，零依赖）'),
-              'slider' => t('滑动解锁（拖到最右侧，体验更好）'),
+          <?php sf_select('captcha_type', t('登录 / 注册 / 找回密码验证码'), array(
+              'slider' => t('滑动解锁（默认，手机友好）'),
+              'image' => t('图形字符（4 位字母数字，需 GD）'),
+              'math' => t('算术题（零依赖，最省资源）'),
               'off' => t('关闭（不推荐，易被撞库）'),
-          ), t('滑动解锁不依赖第三方服务、不需要境外网络，服务端会校验滑动轨迹与签名，比算术题更难被脚本绕过。')); ?>
+          ), t('三种方式都自带服务端校验与 10 分钟有效期；滑动解锁不需要第三方服务，图形字符不区分大小写，服务器缺 GD 时会自动退回算术题。')); ?>
           <div class="hint"><?php echo t('后台登录同样受此设置影响；如果你把自己锁在外面，可在数据库 options 表把 login_captcha 改回 0 应急。'); ?></div>
         </div>
 

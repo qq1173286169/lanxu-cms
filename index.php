@@ -515,7 +515,7 @@ if ($uri === '/api/chat') {
         json_out(array('ok' => false, 'msg' => t('本站暂未开启在线客服')));
     }
     $act = is_post() ? post_val('act', 'send') : get_val('act', 'poll');
-    if (!in_array($act, array('poll', 'send', 'mail', 'open'), true)) {
+    if (!in_array($act, array('poll', 'send', 'mail', 'open', 'upload'), true)) {
         json_out(array('ok' => false, 'msg' => t('未知操作')));
     }
     if ($act !== 'poll' && !Security::csrfCheck()) {
@@ -539,6 +539,26 @@ if ($uri === '/api/chat') {
         $msgs = Chat::messages((int)$conv['id'], $since);
         Chat::markRead((int)$conv['id'], 'user');
         json_out(array('ok' => true, 'online' => $online, 'id' => (int)$conv['id'], 'messages' => $msgs));
+    }
+
+    // 客服里发图片：先上传拿到地址，再以 [img]...[/img] 的形式作为一条消息发出
+    if ($act === 'upload') {
+        if (!opt_bool('chat_img', true)) {
+            json_out(array('ok' => false, 'msg' => t('本站未开启图片发送')));
+        }
+        if (empty($_FILES['file'])) {
+            json_out(array('ok' => false, 'msg' => t('没有收到文件')));
+        }
+        $up = Chat::saveImage($_FILES['file']);
+        if (!$up[0]) {
+            json_out(array('ok' => false, 'msg' => $up[2]));
+        }
+        $conv = Chat::conv(true);
+        if (!$conv) {
+            json_out(array('ok' => false, 'msg' => t('会话创建失败，请刷新页面重试')));
+        }
+        Chat::addMessage((int)$conv['id'], 'user', '[img]' . $up[1] . '[/img]');
+        json_out(array('ok' => true, 'url' => $up[1]));
     }
 
     if ($act === 'send') {
@@ -987,6 +1007,15 @@ if ($uri === '/comment' && is_post()) {
 if ($uri === '/api/captcha') {
     if (!opt_bool('login_captcha', true)) {
         json_out(array('ok' => false, 'msg' => 'disabled'));
+    }
+    // 图形验证码：直接输出 PNG；算术题：返回新的题面 JSON
+    if (get_val('img') === '1' || Security::captchaType() === 'image') {
+        // 图片是二进制，必须丢掉页面缓冲，否则会被 sanitize_output 当成 HTML 处理导致图片损坏
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        Security::imagePng();
+        exit;
     }
     json_out(array('ok' => true, 'q' => Security::captchaNew() . ' = ?'));
 }

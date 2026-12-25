@@ -265,3 +265,18 @@ body.editor-lock{overflow:hidden}
 .chat-quick + form{padding-top:8px}
 #chatInput{font-family:inherit;line-height:1.6}
 .review-words-hint code{background:#f1f5f9;padding:1px 5px;border-radius:4px}
+
+/* ================= v1.3.0 客服设置页 / 附件上传 ================= */
+.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin:0 0 16px;flex-wrap:wrap}
+.page-head h1{font-size:20px;margin:0;color:#111827}
+.page-head p{margin:4px 0 0;font-size:12.5px}
+.page-head .btn{flex:0 0 auto}
+.color-input{height:40px;padding:4px;border-radius:10px;cursor:pointer}
+#dropZone{transition:border-color .15s,background .15s}
+#dropZone:hover{border-color:#3b6cf0;background:#f5f9ff}
+#upList{word-break:break-all}
+@media (max-width:640px){
+  .page-head{align-items:flex-start}
+  .page-head h1{font-size:18px}
+  .color-input{height:44px}
+}

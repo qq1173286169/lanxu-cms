@@ -18,6 +18,51 @@ if (is_post()) {
         flash('success', t('附件设置已保存'));
         redirect('/admin/index.php?p=attachments');
     }
+    // 后台直接上传：图片、压缩包、文档、音视频都走这里（按后台「允许的后缀」校验）
+    if (post_val('act') === 'upload') {
+        if (!Security::csrfCheck()) {
+            flash('error', t('页面已过期，请刷新后重试'));
+            redirect(admin_url('p=attachments'));
+        }
+        if (!Auth::isAdmin()) {
+            flash('error', t('当前账号没有上传权限'));
+            redirect(admin_url('p=attachments'));
+        }
+        $files = isset($_FILES['files']) ? $_FILES['files'] : null;
+        if (!$files || !isset($files['name'])) {
+            flash('error', t('没有选择文件'));
+            redirect(admin_url('p=attachments'));
+        }
+        $names = (array)$files['name'];
+        $ok = 0;
+        $errs = array();
+        foreach ($names as $i => $nm) {
+            if ($nm === '' || (int)$files['error'][$i] === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $one = array(
+                'name' => $nm,
+                'type' => $files['type'][$i],
+                'tmp_name' => $files['tmp_name'][$i],
+                'error' => $files['error'][$i],
+                'size' => $files['size'][$i],
+            );
+            $res = Uploader::save($one, 0, (int)(Auth::user()['id']));
+            if (!empty($res[0])) {
+                $ok++;
+            } else {
+                $errs[] = $nm . '：' . $res[1];
+            }
+        }
+        audit('后台上传附件', '成功 ' . $ok . ' 个' . ($errs ? '；失败：' . implode('、', array_slice($errs, 0, 3)) : ''), 'attachment');
+        if ($ok > 0) {
+            flash('success', t('已上传 %d 个文件', array($ok)) . ($errs ? '；' . implode('；', array_slice($errs, 0, 3)) : ''));
+        } else {
+            flash('error', $errs ? implode('；', array_slice($errs, 0, 3)) : t('上传失败'));
+        }
+        redirect(admin_url('p=attachments'));
+    }
+
     if (post_val('act') === 'clean_orphan') {
         $rows = DB::all('SELECT * FROM ' . DB::table('attachments') . ' WHERE post_id=0 AND created_at < ?', array(date('Y-m-d H:i:s', time() - 86400 * (int)post_val('days', 30))));
         foreach ($rows as $r) {
@@ -112,6 +157,28 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
 ?>
 <div class="two-col">
   <div>
+    <div class="card" id="uploadCard">
+      <div class="card-head">
+        <h2><?php echo t('上传附件'); ?></h2>
+        <span class="hint"><?php echo t('支持图片、压缩包、文档、音视频，单个不超过 %s MB', array((int)opt('upload_max_size', 5))); ?></span>
+      </div>
+      <form method="post" enctype="multipart/form-data" id="upForm">
+        <?php echo Security::csrfField(); ?>
+        <input type="hidden" name="act" value="upload">
+        <label id="dropZone" for="upInput" style="display:block;border:2px dashed #d7e0ee;border-radius:12px;padding:22px;text-align:center;cursor:pointer;background:#fbfcff">
+          <div style="font-size:26px;line-height:1">📎</div>
+          <div style="margin-top:6px;font-weight:600"><?php echo t('点击选择文件，或把文件拖到这里'); ?></div>
+          <div class="hint" style="margin-top:4px"><?php echo t('可一次选多个；压缩包 .zip/.rar/.7z 也可以'); ?></div>
+          <input type="file" id="upInput" name="files[]" multiple style="display:none">
+        </label>
+        <div id="upList" class="hint" style="margin-top:8px"></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+          <button class="btn primary" type="submit"><?php echo t('开始上传'); ?></button>
+          <span class="hint"><?php echo t('允许的后缀：'); ?><?php echo e(opt('upload_exts', 'jpg,png,zip,pdf')); ?></span>
+        </div>
+      </form>
+    </div>
+
     <div class="card">
       <div class="card-head">
         <h2><?php echo t('附件库'); ?> <span class="pill"><?php echo (int)$sum['c']; ?> <?php echo t('个'); ?> · <?php echo Uploader::humanSize((int)$sum['s']); ?></span></h2>
@@ -153,6 +220,33 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
         <?php if (!$rows): ?><div class="empty" style="grid-column:1/-1"><?php echo t('暂无附件'); ?></div><?php endif; ?>
       </div>
       <?php echo admin_pager($page, $total, $per, admin_url('p=attachments' . ($filter ? '&filter=' . $filter : ''))); ?>
+      <script>
+      (function () {
+        var input = document.getElementById('upInput');
+        var zone = document.getElementById('dropZone');
+        var list = document.getElementById('upList');
+        if (!input) return;
+        function show() {
+          var fs = input.files || [];
+          var names = [];
+          for (var i = 0; i < fs.length; i++) names.push(fs[i].name);
+          list.textContent = names.length ? '已选择 ' + names.length + ' 个：' + names.join('、') : '';
+        }
+        input.addEventListener('change', show);
+        ['dragenter', 'dragover'].forEach(function (ev) {
+          zone.addEventListener(ev, function (e) { e.preventDefault(); zone.style.borderColor = '#3b6cf0'; zone.style.background = '#f2f6ff'; });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+          zone.addEventListener(ev, function (e) { e.preventDefault(); zone.style.borderColor = '#d7e0ee'; zone.style.background = '#fbfcff'; });
+        });
+        zone.addEventListener('drop', function (e) {
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            input.files = e.dataTransfer.files;
+            show();
+          }
+        });
+      })();
+      </script>
     </div>
   </div>
 

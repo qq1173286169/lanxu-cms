@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '19',
+    'static_version' => '20',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -100,6 +100,15 @@ return array(
     'lite_auto' => '0',
     // 在线客服
     'chat_enable' => '1',
+    'chat_name' => '',
+    'chat_avatar' => '',
+    'chat_color' => '#3b6cf0',
+    'chat_autopopup' => '0',
+    'chat_mobile' => '1',
+    'chat_img' => '1',
+    'chat_img_max' => '2',
+    'chat_quick' => '怎么投稿？\n能转载文章吗？\n广告合作怎么联系？\n网站打不开怎么办？',
+
     'chat_offline_email' => '1',
     'chat_email' => '',
     'chat_welcome' => '你好，请问有什么可以帮你？',
@@ -220,7 +229,7 @@ return array(
     'webdav_url' => '',
     'webdav_user' => '',
     'webdav_pass' => '',
-    'captcha_type' => 'math',
+    'captcha_type' => 'slider',
     'sms_provider' => 'off',
     'sms_key' => '',
     'sms_secret' => '',
