@@ -1122,6 +1122,7 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
     if (!$post) {
         http_response_code(404);
         Seo::title(t('页面不存在'));
+        Seo::$noindex = true;
         theme_view('404', array());
         exit;
     }
@@ -1165,7 +1166,7 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
             });
         }
     }
-    Seo::title((string)$post['seo_title'] !== '' ? $post['seo_title'] : $post['title']);
+    Seo::title(Seo::pick($post['seo_title'], $post['title']));
     Seo::$desc = (string)$post['seo_description'] !== '' ? $post['seo_description'] : excerpt($post, 160);
     $tags = post_tags($post['id']);
     $kw = array();
@@ -1271,6 +1272,7 @@ if (preg_match('#^/category/([^/]+)(?:/([^/]+))?$#', $uri, $m)) {
     if (!$cat) {
         http_response_code(404);
         Seo::title(t('分类不存在'));
+        Seo::$noindex = true;
         theme_view('404', array());
         exit;
     }
@@ -1279,7 +1281,7 @@ if (preg_match('#^/category/([^/]+)(?:/([^/]+))?$#', $uri, $m)) {
     $catIds = category_ids($cat);
     $total = count_posts(array('category' => $catIds));
     $list = get_posts(array('category' => $catIds, 'limit' => $per, 'offset' => ($page - 1) * $per));
-    Seo::title((string)$cat['seo_title'] !== '' ? $cat['seo_title'] : $cat['name']);
+    Seo::title(Seo::pick($cat['seo_title'], $cat['name']));
     Seo::$desc = (string)$cat['seo_description'] !== '' ? $cat['seo_description'] : ($cat['description'] ? $cat['description'] : opt('site_description'));
     Seo::$keywords = $cat['seo_keywords'];
     Seo::$canonical = category_url($cat);
@@ -1296,6 +1298,7 @@ if (preg_match('#^/tag/([^/]+)$#', $uri, $m)) {
     if (!$tag) {
         http_response_code(404);
         Seo::title(t('标签不存在'));
+        Seo::$noindex = true;
         theme_view('404', array());
         exit;
     }
@@ -1338,7 +1341,7 @@ if ($uri === '/' || $uri === '/index.php') {
     $total = count_posts();
     $list = get_posts(array('limit' => $per, 'offset' => ($page - 1) * $per));
     $top = get_posts(array('limit' => 3, 'orderby' => 'p.is_top DESC, p.views DESC'));
-    Seo::title(opt('seo_home_title', '') !== '' ? opt('seo_home_title') : '');
+    Seo::title(Seo::clean(opt('seo_home_title', '')));
     Seo::$desc = opt('seo_home_desc', '') !== '' ? opt('seo_home_desc') : opt('site_description');
     Seo::$keywords = opt('seo_home_keywords', '');
     Seo::$canonical = $page > 1 ? site_url('/?page=' . $page) : site_url('/');
@@ -1359,4 +1362,5 @@ if ($uri === '/' || $uri === '/index.php') {
 
 http_response_code(404);
 Seo::title(t('页面不存在'));
+Seo::$noindex = true;
 theme_view('404', array());

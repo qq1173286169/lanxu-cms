@@ -105,7 +105,7 @@ foreach ($tags as $tg) {
 $atts = $id ? DB::all('SELECT * FROM ' . DB::table('attachments') . ' WHERE post_id=? ORDER BY id DESC', array($id)) : array();
 $isProduct = $post['type'] === 'product';
 $editorContent = isset($_POST['content']) ? Security::cleanHtml($_POST['content']) : $post['content'];
-$previewTitle = $post['seo_title'] !== '' ? $post['seo_title'] : ($post['title'] !== '' ? $post['title'] : t('文章标题'));
+$previewTitle = class_exists('Seo') ? Seo::pick($post['seo_title'], $post['title']) : ($post['seo_title'] !== '' ? $post['seo_title'] : ($post['title'] !== '' ? $post['title'] : t('文章标题')));
 $previewDesc = $post['seo_description'] !== '' ? $post['seo_description'] : ($post['summary'] !== '' ? $post['summary'] : t('这里会展示文章摘要或 TDK 描述，建议 80-160 字。'));
 $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
 ?>

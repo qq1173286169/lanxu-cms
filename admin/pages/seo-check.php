@@ -8,10 +8,11 @@ $stat = array('total' => count($rows), 'no_title' => 0, 'long_title' => 0, 'no_d
 $titles = array();
 
 foreach ($rows as $r) {
-    $t = trim((string)$r['seo_title']) !== '' ? trim($r['seo_title']) : trim($r['title']);
+    $t = class_exists('Seo') ? Seo::pick($r['seo_title'], $r['title']) : trim((string)$r['seo_title'] !== '' ? $r['seo_title'] : $r['title']);
     $d = trim((string)$r['seo_description']) !== '' ? trim($r['seo_description']) : trim((string)$r['summary']);
     $len = mb_strlen($t);
-    if (trim((string)$r['seo_title']) === '') { $stat['no_title']++; }
+    // SEO 标题为空不算错误：前台会自动回退成「文章标题 - 站点名」，这里只做统计
+    if (Seo::clean($r['seo_title']) === '') { $stat['no_title']++; }
     if ($len > 32) { $stat['long_title']++; }
     if ($d === '') { $stat['no_desc']++; }
     if ($d !== '' && mb_strlen($d) < 40) { $issues[] = array($r, '描述偏短（' . mb_strlen($d) . ' 字，建议 60-120 字）'); }
@@ -31,6 +32,7 @@ $checks = array(
     array(t('sitemap 可访问'), true, '<a href="' . e(site_url('/sitemap.xml')) . '" target="_blank">sitemap.xml</a> · <a href="' . e(site_url('/sitemap.html')) . '" target="_blank">sitemap.html</a>', ''),
     array(t('robots.txt 未屏蔽全站'), stripos(opt('robots_text'), 'Disallow: /') === false, t('若自定义 robots 写了 Disallow: / 会导致整站不被收录'), admin_url('p=settings&tab=seo')),
     array(t('文章默认封面已设置或使用内置图'), true, t('无封面文章自动使用内置默认封面，不会出现空白卡片'), admin_url('p=settings&tab=general')),
+    array(t('标题兜底已生效'), true, t('未填 SEO 标题、或只填了「-」这类符号时，前台自动显示「文章标题 - 站点名」，不会出现只剩站点名的情况'), admin_url('p=settings&tab=seo')),
     array(t('已填写备案号'), opt('site_icp') !== '' || opt('site_police') !== '', t('国内服务器必须展示 ICP 备案号'), admin_url('p=settings&tab=general')),
     array(t('整页缓存与静态版本号就绪'), true, t('静态版本 %s；修改样式后系统会自动递增', array(opt('static_version', '3'))), admin_url('p=settings&tab=cdn')),
 );
@@ -41,7 +43,7 @@ $checks = array(
     <?php
     $cards = array(
         array(t('已发布内容'), $stat['total'], ''),
-        array(t('未填 SEO 标题'), $stat['no_title'], ''),
+        array(t('SEO 标题为空（自动用文章标题）'), $stat['no_title'], ''),
         array(t('标题过长（>32字）'), $stat['long_title'], ''),
         array(t('缺描述'), $stat['no_desc'], ''),
         array(t('无封面文章'), $stat['no_cover'], ''),

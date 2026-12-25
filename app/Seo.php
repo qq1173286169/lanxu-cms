@@ -17,18 +17,76 @@ class Seo
     public static $prev = '';
     public static $next = '';
 
+    /**
+     * 清洗标题：去掉首尾空白、隐藏字符；如果只剩分隔符（- — | · : ： / 等）就当空
+     * 目的：后台 SEO 标题里误填一个「-」时，不能把整站标题变成「- 站点名」
+     */
+    public static function clean($t)
+    {
+        $t = trim(str_replace(array("\xE2\x80\x8B", "\xC2\xA0", "\t", "\r", "\n"), ' ', (string)$t));
+        $t = trim($t);
+        if ($t === '') {
+            return '';
+        }
+        // 整串没有任何文字/数字（只剩 - — | · : / 等符号）视为空标题
+        if (!preg_match('/[\p{L}\p{N}]/u', $t)) {
+            return '';
+        }
+        return $t;
+    }
+
+    /** SEO 标题优先，没填或只填了分隔符时用内容标题兜底（和 WordPress 一样） */
+    public static function pick($seo, $fallback)
+    {
+        $seo = self::clean($seo);
+        if ($seo !== '') {
+            return $seo;
+        }
+        $fb = self::clean($fallback);
+        // 内容标题也没有时，用「无标题」，保证 <title> 里永远有内容标题
+        return $fb !== '' ? $fb : t('无标题');
+    }
+
     public static function title($t)
     {
-        self::$title = $t;
+        self::$title = self::clean($t);
     }
 
     public static function render()
     {
         $site = opt('site_name', 'MoYu CMS');
-        $tpl = opt('seo_title_tpl', '{title} - {site}');
-        $__t = trim((string)self::$title);
         $__sub = trim((string)opt('site_subtitle', ''));
-        $title = $__t !== '' ? str_replace(array('{title}', '{site}'), array($__t, $site), $tpl) : ($__sub !== '' ? $site . ' - ' . $__sub : $site);
+        $__t = self::clean(self::$title);
+
+        // 标题模板：没有 {title} 占位符（例如只写了「- {site}」）直接回退到默认模板
+        $tpl = trim((string)opt('seo_title_tpl', '{title} - {site}'));
+        if ($tpl === '' || strpos($tpl, '{title}') === false) {
+            $tpl = '{title} - {site}';
+        }
+
+        if ($__t === '') {
+            // 没标题：首页/无标题页面用「站点名 - 副标题」
+            $title = $__sub !== '' ? $site . ' - ' . $__sub : $site;
+        } else {
+            $title = str_replace(array('{title}', '{site}'), array($__t, $site), $tpl);
+            // 清理拼接后可能出现的重复分隔符、首尾悬挂分隔符
+            $title = preg_replace('/\s*([\-–—|·•:：])\s*(?:\1\s*)+/u', '$1 ', $title);
+            $title = preg_replace('/^[\s\-–—|·•:：]+/u', '', $title);
+            $title = preg_replace('/[\s\-–—|·•:：]+$/u', '', $title);
+            $title = trim(preg_replace('/\s{2,}/u', ' ', $title));
+            // 兜底：万一模板把标题弄丢，强制补「标题 - 站点名」
+            if ($title === '' || mb_strpos($title, $__t) === false) {
+                $title = $__t . ' - ' . $site;
+            }
+        }
+        // 列表翻页：标题补「第 N 页」，避免第 2 页与第 1 页标题完全重复
+        $__pg = (int)get_val('page', 0);
+        if ($__pg < 2 && isset($_SERVER['REQUEST_URI']) && preg_match('#/page/(\d+)#', (string)$_SERVER['REQUEST_URI'], $__m)) {
+            $__pg = (int)$__m[1];
+        }
+        if ($__pg > 1 && !self::$noindex) {
+            $title .= ' - ' . t('第 %d 页', array($__pg));
+        }
         $desc = self::$desc !== '' ? self::$desc : opt('site_description', '');
         $kw = self::$keywords !== '' ? self::$keywords : opt('site_keywords', '');
         $canonical = self::$canonical !== '' ? self::$canonical : current_url();

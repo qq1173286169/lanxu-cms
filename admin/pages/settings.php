@@ -371,7 +371,8 @@ function sf_upload($key, $label, $hint = '')
       <?php elseif ($tab === 'seo'): ?>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('标题与首页 TDK'); ?></h2></div>
-          <?php sf_text('seo_title_tpl', t('标题模板'), t('可用变量：{title} 内容标题，{site} 站点名称'), 'text', '{title} - {site}'); ?>
+          <?php sf_text('seo_title_tpl', t('标题模板'), t('可用变量：{title} 内容标题，{site} 站点名称；默认「{title} - {site}」。模板里必须保留 {title}，否则系统自动回退到默认模板'), 'text', '{title} - {site}'); ?>
+          <div class="hint"><?php echo t('举例：文章《播放器测试》+ 模板「{title} - {site}」→「播放器测试 - 陈雄博客」。没填 SEO 标题、或只填了一个「-」时，会自动用文章标题兜底，不会只剩站点名。列表第 2 页起自动追加「- 第 N 页」。'); ?></div>
           <?php sf_text('seo_home_title', t('首页 SEO 标题'), t('留空则使用「站点名称 + 副标题」')); ?>
           <?php sf_area('seo_home_desc', t('首页描述 Description'), t('建议 80-160 字，包含核心业务关键词'), 3); ?>
           <?php sf_text('seo_home_keywords', t('首页关键词')); ?>
