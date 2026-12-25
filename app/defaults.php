@@ -30,9 +30,11 @@ return array(
     'footer_show_categories' => '0',
     'footer_categories_title' => '分类',
     'footer_show_language' => '1',
-    // 语言包缺失词条时可选调用 Google 官方翻译；不提供 IP / hosts / 代理配置
+    // 语言包缺失词条时可选调用 Google 官方翻译；可为官方域名指定 IP，不做全局 hosts/代理
     'translate_google_enable' => '0',
     'translate_google_key' => '',
+    // 可选：为 translation.googleapis.com 指定可访问的出口 IP（每行一个）
+    'translate_google_ips' => '',
     'footer_show_privacy' => '1',
     'privacy_enable' => '1',
     'privacy_title' => '隐私政策',
