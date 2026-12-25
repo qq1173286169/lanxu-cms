@@ -4,6 +4,7 @@ if (!empty($post['cover']) && function_exists('lite_active') && !lite_active()) 
 }
 /** 文章详情（通用） */
 theme_include('header');
+
 $__content = $post['content'];
 $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $__content);
 $__content = add_heading_anchors($__content);
@@ -11,6 +12,10 @@ $__content = highlight_code_blocks($__content);
 $__cat = $post['category_name'] ? array('name' => $post['category_name'], 'slug' => $post['category_slug']) : null;
 $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE post_id=? AND status=\'approved\'', array($post['id']));
 ?>
+<?php if (!empty($preview)): ?>
+<div class="preview-banner" role="status"><b><?php echo t('草稿预览'); ?></b><span><?php echo t('仅自己可见；发布前不会出现在前台、搜索结果或 RSS 中。'); ?></span></div>
+<?php endif; ?>
+
 <div class="breadcrumb">
   <a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a>
   <span>/</span>

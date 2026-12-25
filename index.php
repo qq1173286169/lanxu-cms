@@ -1411,12 +1411,21 @@ if (preg_match('#^/post/(\d{4})/(\d{1,2})/([^/]+)$#', $__perm, $m)) {
 }
 
 if ($__permMatched) {
-    if (!$post || $post['status'] !== 'publish') {
+    // 草稿 / 私密内容默认 404；只有作者本人或管理员带 ?preview=1 才能预览，避免预览链接被公开访问
+    $__previewReq = isset($_GET['preview']) && (string)$_GET['preview'] === '1';
+    $__previewOk = $__previewReq && $post && Auth::check()
+        && (Auth::isAdmin() || (int)$post['user_id'] === (int)Auth::user()['id']);
+    if (!$post || ($post['status'] !== 'publish' && !$__previewOk)) {
         $post = null;
     } elseif ($post) {
-        // 固定链接规范化：结构/后缀/别名有变化时 301 到唯一地址，避免同一篇文章多个 URL
+        if ($__previewOk && $post['status'] !== 'publish') {
+            header('X-Robots-Tag: noindex, nofollow', true);
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            Seo::$noindex = true;
+        }
+        // 固定链接规范化：结构/后缀/别名有变化时 301 到唯一地址；预览不跳转，避免丢掉 ?preview=1
         $__canon = post_permalink_path($post);
-        if ($uri !== $__canon) {
+        if (!$__previewOk && $uri !== $__canon) {
             header('Location: ' . site_url($__canon), true, 301);
             exit;
         }
@@ -1453,7 +1462,7 @@ if ($__permMatched) {
             exit;
         }
     }
-    if ($post['type'] === 'post') {
+    if ($post['type'] === 'post' && !$__previewOk) {
         // 浏览量先累加到缓存，满 10 次再一次性写库，避免每次访问都产生一次写操作
         bump_views($post['id']);
         // 收录推送兜底：访客首次访问该文时补推一次；先 flush 输出再推送，不拖慢页面
@@ -1500,11 +1509,11 @@ if ($__permMatched) {
         );
     }
     if ($post['type'] === 'page') {
-        theme_view('page', array('post' => $post));
+        theme_view('page', array('post' => $post, 'preview' => $__previewOk && $post['status'] !== 'publish'));
         exit;
     }
     if ($post['type'] === 'product') {
-        theme_view('product-single', array('post' => $post));
+        theme_view('product-single', array('post' => $post, 'preview' => $__previewOk && $post['status'] !== 'publish'));
         exit;
     }
     $prev = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' AND published_at<? ORDER BY published_at DESC LIMIT 1', array($post['published_at']));
@@ -1513,6 +1522,7 @@ if ($__permMatched) {
     theme_view('single', array(
         'post' => $post, 'tags' => $tags, 'prev' => $prev, 'next' => $next,
         'comments' => $comments, 'related' => related_posts($post, 4),
+        'preview' => $__previewOk && $post['status'] !== 'publish',
     ));
     exit;
 }

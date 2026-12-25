@@ -344,7 +344,7 @@ foreach ($__mediaRows as $__m) {
 
     <div>
       <div class="card">
-        <div class="card-head"><h2><?php echo t('发布'); ?></h2><?php if ($id): ?><a class="btn small" href="<?php echo e(post_url($post)); ?>" target="_blank"><?php echo t('预览'); ?> ↗</a><?php endif; ?></div>
+        <div class="card-head"><h2><?php echo t('发布'); ?></h2><?php if ($id): ?><a class="btn small" href="<?php echo e($post['status'] === 'publish' ? post_url($post) : post_preview_url($post)); ?>" target="_blank"><?php echo $post['status'] === 'publish' ? t('预览') : t('预览（仅自己可见）'); ?> ↗</a><?php endif; ?></div>
         <div class="field">
           <label class="f"><?php echo t('状态'); ?></label>
           <select name="status">

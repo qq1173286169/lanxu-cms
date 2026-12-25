@@ -562,6 +562,21 @@ function post_url($post)
     return site_url(post_permalink_path($post));
 }
 
+/** 草稿 / 私密内容的预览地址：带 ?preview=1，仅作者本人或管理员能打开，不进入公开缓存与收录 */
+function post_preview_url($post)
+{
+    $id = is_array($post) && isset($post['id']) ? (int)$post['id'] : 0;
+    $type = is_array($post) && isset($post['type']) ? (string)$post['type'] : 'post';
+    $slug = is_array($post) && isset($post['slug']) ? (string)$post['slug'] : '';
+    if ($type === 'page' && $slug !== '') {
+        return site_url('/page/' . rawurlencode($slug) . '?preview=1');
+    }
+    if ($type === 'product' && $slug !== '') {
+        return site_url('/product/' . rawurlencode($slug) . '?preview=1');
+    }
+    return site_url('/post/' . $id . '?preview=1');
+}
+
 /** 把 URL 路径里的中文等字符做百分号编码（sitemap / canonical 用，兼容性更好） */
 function url_encode_path($url)
 {

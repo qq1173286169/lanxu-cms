@@ -227,6 +227,8 @@ html[data-theme="dark"] .site-header{background:rgba(21,29,40,.88)}
 .btn.small{padding:6px 12px;font-size:12.5px;border-radius:8px}
 .btn-primary:hover{color:#fff;filter:brightness(1.05)}
 .btn-ghost{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--card);color:var(--text-2);padding:10px 18px;border-radius:9px;font-size:13.5px;cursor:pointer}
+.preview-banner{max-width:1200px;margin:18px auto 0;padding:11px 18px;border-radius:12px;background:var(--brand-soft);border:1px solid rgba(59,125,221,.18);color:var(--brand-2);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.preview-banner b{font-weight:700}
 .notice{padding:11px 14px;border-radius:9px;background:var(--brand-soft);color:var(--brand-2);font-size:13px;margin-bottom:14px;border:1px solid rgba(59,125,221,.15)}
 .notice.error{background:#fff1f2;border-color:#fecdd3;color:#b91c1c}
 .notice.success{background:#ecfdf5;border-color:#d1fae5;color:#047857}

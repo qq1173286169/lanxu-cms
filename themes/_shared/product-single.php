@@ -4,6 +4,7 @@ if (!empty($post['cover']) && function_exists('lite_active') && !lite_active()) 
 }
 /** 产品详情（通用） */
 theme_include('header');
+
 $__gallery = array();
 if ($post['cover']) {
     $__gallery[] = $post['cover'];
@@ -18,6 +19,10 @@ $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decod
 $__content = add_heading_anchors($__content);
 $__content = highlight_code_blocks($__content);
 ?>
+<?php if (!empty($preview)): ?>
+<div class="preview-banner" role="status"><b><?php echo t('草稿预览'); ?></b><span><?php echo t('仅自己可见；发布前不会出现在前台、搜索结果或 RSS 中。'); ?></span></div>
+<?php endif; ?>
+
 <div class="breadcrumb">
   <a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a><span>/</span>
   <a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a><span>/</span>

@@ -181,7 +181,7 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
             <td><span class="muted"><?php echo date_fmt($r['published_at'], 'Y-m-d H:i'); ?></span></td>
             <td>
               <div class="row-actions">
-                <a href="<?php echo e(post_url($r)); ?>" target="_blank"><?php echo t('查看'); ?></a>
+                <a href="<?php echo e($r['status'] === 'publish' ? post_url($r) : post_preview_url($r)); ?>" target="_blank"><?php echo $r['status'] === 'publish' ? t('查看') : t('预览'); ?></a>
                 <a href="<?php echo e(admin_url('p=post-edit&id=' . $r['id'])); ?>"><?php echo t('编辑'); ?></a>
                 <a class="danger" href="<?php echo e(admin_url('p=posts&type=' . $type . '&action=delete&id=' . $r['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo t('确定删除这篇内容？相关评论会一并删除，附件按「删除文章是否保留附件」设置处理。'); ?>"><?php echo t('删除'); ?></a>
               </div>
