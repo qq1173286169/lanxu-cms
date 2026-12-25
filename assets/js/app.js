@@ -1037,3 +1037,31 @@
   }
   inspect(slow);
 })();
+
+/* 个人中心：选头像后本地预览并自动提交，2MB / 类型前端先拦一道 */
+(function () {
+  var input = document.querySelector('[data-avatar-input]');
+  if (!input) return;
+  input.addEventListener('change', function () {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) {
+      alert('头像只支持 jpg / png / webp / gif');
+      input.value = '';
+      return;
+    }
+    if (f.size > 2 * 1024 * 1024) {
+      alert('头像不能超过 2 MB，请先压缩');
+      input.value = '';
+      return;
+    }
+    var img = document.getElementById('avatarPreview');
+    if (img && window.FileReader) {
+      var r = new FileReader();
+      r.onload = function (e) { img.src = e.target.result; };
+      r.readAsDataURL(f);
+    }
+    var form = input.closest('form');
+    if (form) form.submit();
+  });
+})();

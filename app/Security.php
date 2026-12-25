@@ -57,6 +57,11 @@ class Security
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('X-XSS-Protection: 1; mode=block');
         header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+        // HTTPS 下告诉浏览器一年内只走 HTTPS，避免被降级劫持（不加 includeSubDomains，防止误伤子域）
+        $https = !empty($_SERVER['HTTPS']) || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+        if ($https) {
+            header('Strict-Transport-Security: max-age=31536000');
+        }
         if (opt('force_https', '0') === '1' && empty($_SERVER['HTTPS']) && (empty($_SERVER['HTTP_X_FORWARDED_PROTO']) || $_SERVER['HTTP_X_FORWARDED_PROTO'] !== 'https')) {
             $url = 'https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
             header('Location: ' . $url, true, 301);

@@ -773,11 +773,42 @@ if ($uri === '/profile') {
             flash('error', t('页面已过期，请刷新后重试'));
             redirect('/profile');
         }
+        // 个人中心所有写操作统一限流，防止脚本刷资料 / 验证码 / 删文章
+        if (!Security::throttle('profile_post', 20, 300)) {
+            flash('error', t('操作太频繁，请稍后再试'));
+            redirect('/profile');
+        }
         $act = post_val('act') === '' ? 'profile' : post_val('act');
         $err = '';
         $okMsg = '';
 
-        if ($act === 'profile') {
+        if ($act === 'avatar') {
+            // 头像单独入口：限流 + 专用校验，避免通用上传被绕成任意文件
+            if (!Security::throttle('avatar_upload', 6, 300)) {
+                $err = t('换头像太频繁了，请过几分钟再试');
+            } elseif (empty($_FILES['avatar']['name'])) {
+                $err = t('请选择一张图片');
+            } else {
+                $r = Uploader::saveAvatar($_FILES['avatar'], (int)$u['id']);
+                if (!empty($r['ok'])) {
+                    $oldAvatar = (string)$u['avatar'];
+                    DB::update('users', array('avatar' => $r['url']), 'id=:w_id', array('w_id' => $u['id']));
+                    if ($oldAvatar !== '' && $oldAvatar !== $r['url']) {
+                        Uploader::deleteAvatar($oldAvatar);
+                    }
+                    audit('更换头像', '用户 ' . $u['username'] . ' 更新了头像', 'user#' . $u['id']);
+                    $okMsg = t('头像已更新');
+                } else {
+                    $err = t('头像上传失败：%s', array(isset($r['msg']) ? $r['msg'] : t('未知错误')));
+                }
+            }
+        } elseif ($act === 'avatar_remove') {
+            $oldAvatar = (string)$u['avatar'];
+            DB::update('users', array('avatar' => ''), 'id=:w_id', array('w_id' => $u['id']));
+            Uploader::deleteAvatar($oldAvatar);
+            audit('移除头像', '用户 ' . $u['username'] . ' 移除了头像', 'user#' . $u['id']);
+            $okMsg = t('已恢复默认头像');
+        } elseif ($act === 'profile') {
             $data = array(
                 'nickname' => mb_substr(Review::replace(trim(post_val('nickname'))), 0, 60),
                 'bio' => mb_substr(Review::replace(trim(post_val('bio'))), 0, 255),
@@ -785,20 +816,7 @@ if ($uri === '/profile') {
             if ($data['nickname'] === '') {
                 $data['nickname'] = $u['username'];
             }
-            if (!empty($_FILES['avatar']['name'])) {
-                try {
-                    $r = Uploader::save($_FILES['avatar'], 0, (int)$u['id']);
-                } catch (Exception $e) {
-                    $r = array('ok' => false, 'msg' => $e->getMessage());
-                } catch (Error $e) {
-                    $r = array('ok' => false, 'msg' => $e->getMessage());
-                }
-                if (!empty($r['ok'])) {
-                    $data['avatar'] = $r['url'];
-                } else {
-                    $err = t('头像上传失败：%s', array(isset($r['msg']) ? $r['msg'] : t('未知错误')));
-                }
-            }
+            // 头像改成独立入口（act=avatar），资料保存不再顺带上传文件
             $email = strtolower(trim(post_val('email')));
             if ($err === '' && $email !== strtolower(trim((string)$u['email']))) {
                 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -821,7 +839,9 @@ if ($uri === '/profile') {
         } elseif ($act === 'password') {
             $old = (string)post_val('old_password');
             $new = (string)post_val('new_password');
-            if (!Security::verify($old, $u['password'])) {
+            if ((string)$u['password'] === '') {
+                $err = t('当前账号是第三方登录创建的，还没有本站密码；请先用「忘记密码」设置一个');
+            } elseif (!Security::verify($old, $u['password'])) {
                 $err = t('当前密码不正确');
             } elseif (mb_strlen($new) < 6) {
                 $err = t('新密码至少 6 位');

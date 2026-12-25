@@ -14,3 +14,11 @@ RemoveType .php .phtml .phar
     php_flag engine off
 </IfModule>
 Options -ExecCGI -Indexes
+
+# SVG 里可能带脚本：单独加 CSP，直接在浏览器打开也不会执行
+<IfModule mod_headers.c>
+    <FilesMatch "\.svg$">
+        Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>

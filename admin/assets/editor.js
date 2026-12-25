@@ -171,6 +171,25 @@
         break;
       case 'hr': exec('insertHorizontalRule'); break;
       case 'clear': exec('removeFormat'); wrapBlock('p'); break;
+      case 'slash':
+        focusArea();
+        if (!currentBlockNode()) {
+          area.insertAdjacentHTML('beforeend', '<p><br></p>');
+          var last = area.lastElementChild;
+          if (last) {
+            var r = document.createRange();
+            r.selectNodeContents(last);
+            r.collapse(false);
+            var sl = window.getSelection();
+            sl.removeAllRanges();
+            sl.addRange(r);
+          }
+        }
+        openSlash();
+        break;
+      case 'more':
+        box.classList.toggle('ed-expanded');
+        break;
       case 'full': toggleFull(); break;
     }
     refreshState();
@@ -520,6 +539,7 @@
       var toSource = tab.getAttribute('data-mode') === 'source';
       if (toSource === sourceMode) return;
       sourceMode = toSource;
+      box.classList.toggle('source-mode', sourceMode);
       Array.prototype.slice.call(document.querySelectorAll('.ed-tab')).forEach(function (t) {
         t.classList.toggle('active', t === tab);
       });

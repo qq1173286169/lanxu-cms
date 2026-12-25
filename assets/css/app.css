@@ -812,3 +812,57 @@ html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!im
 .mobile-nav .m-sub{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;gap:2px}
 .mobile-nav .m-sub a{padding:8px 10px;font-size:13.5px;opacity:.88}
 .mobile-nav .m-sub a:hover,.mobile-nav .m-sub a:active{opacity:1}
+
+/* 个人中心头像：点击图片即可换，移动端也够大 */
+.avatar-wrap{position:relative;display:inline-block;margin-bottom:6px}
+.avatar-wrap img{width:86px;height:86px;border-radius:50%;object-fit:cover;display:block;border:3px solid #fff;box-shadow:0 4px 14px rgba(20,40,80,.12)}
+.avatar-edit{position:relative;display:block;cursor:pointer;border-radius:50%;overflow:hidden}
+.avatar-edit input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.avatar-mask{position:absolute;left:0;right:0;bottom:0;background:rgba(15,23,42,.62);color:#fff;font-size:11px;text-align:center;padding:4px 0;transform:translateY(100%);transition:transform .18s}
+.avatar-edit:hover .avatar-mask,.avatar-edit:focus-within .avatar-mask{transform:translateY(0)}
+.avatar-remove{background:none;border:0;color:#94a3b8;font-size:11.5px;cursor:pointer;padding:2px 4px;text-decoration:underline}
+.avatar-remove:hover{color:#e02424}
+.avatar-hint{font-size:11px;color:var(--muted);margin-top:4px}
+.kv-list{display:grid;gap:0}
+.kv-list>div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line,#eef2f8);font-size:13px}
+.kv-list>div:last-child{border-bottom:0}
+.kv-list span{color:var(--muted,#6b7280)}
+.kv-list strong{font-weight:600;text-align:right;word-break:break-all}
+@media(max-width:782px){
+  .avatar-wrap img{width:96px;height:96px}
+  .avatar-mask{transform:translateY(0);background:rgba(15,23,42,.5);font-size:10.5px}
+}
+
+/* ===== 个人中心表单（原来只给评论框写了样式，资料/密码表单是裸的） ===== */
+.profile-grid .card form label{display:block;margin:0 0 14px;font-size:13px;font-weight:600;color:#374151}
+.profile-grid .card input[type=text],
+.profile-grid .card input[type=email],
+.profile-grid .card input[type=password],
+.profile-grid .card input[type=tel],
+.profile-grid .card textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid #dfe4ec;border-radius:9px;background:#fff;font-size:14px;font-weight:400;color:#111827;outline:none;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+.profile-grid .card input:focus,.profile-grid .card textarea:focus{border-color:var(--brand,#2563eb);box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+.profile-grid .card textarea{min-height:80px;resize:vertical;line-height:1.7}
+.profile-grid .card input:disabled{background:#f3f5f9;color:#8b95a5;cursor:not-allowed}
+.profile-grid .card .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.profile-grid .card .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap}
+.profile-grid .card .hint{font-size:12px;color:var(--muted,#6b7280);margin-top:6px}
+.profile-grid .card .inline-code{display:flex;gap:8px;margin-top:8px}
+.profile-grid .card .inline-code input{flex:1;margin-top:0}
+.profile-grid .card .inline-code .btn{flex:0 0 auto;white-space:nowrap}
+@media (max-width:700px){
+  .profile-grid .card .form-row{grid-template-columns:1fr}
+  .profile-grid .card .foot{align-items:stretch;flex-direction:column}
+  .profile-grid .card .foot .btn-primary{width:100%}
+}
+
+/* ===== 前台投稿编辑器：手机端底部固定工具栏 ===== */
+@media (max-width:780px){
+  /* 投稿页手机端：工具栏吸顶、两行铺开，所有按钮都点得到，也不会被客服气泡挡住 */
+  .write-toolbar{position:sticky;top:56px;z-index:30;display:flex;flex-wrap:wrap;overflow:visible;gap:4px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line,#eef2f8);box-shadow:0 4px 12px rgba(20,40,80,.05)}
+  .write-toolbar button{flex:0 0 auto;height:40px;min-width:40px;font-size:15px;border-radius:9px;border:1px solid #eef1f6;background:#fafbfd}
+  .write-toolbar button:active{background:#eef3fb}
+  .write-toolbar .sep{flex:0 0 1px;margin:6px 3px;background:#e5e9f0}
+  .write-toolbar .w-count{display:none}
+  .write-area{min-height:56vh;font-size:16px;line-height:1.95;padding:16px 14px}
+  .write-title{font-size:19px}
+}

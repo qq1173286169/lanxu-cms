@@ -316,6 +316,82 @@ class Uploader
         audit('清理附件', '文章 #' . $postId . ' 删除，同时删除 ' . count($rows) . ' 个附件', 'post#' . $postId);
     }
 
+    /**
+     * 头像专用上传：只收 jpg/png/webp/gif，校验真实图片，居中裁成 320×320 的 jpg。
+     * 不走通用附件库，避免产生附件记录，也避免 SVG 之类带脚本的文件变成头像。
+     */
+    public static function saveAvatar($file, $userId = 0)
+    {
+        if (!isset($file['tmp_name']) || $file['error'] !== UPLOAD_ERR_OK) {
+            return array('ok' => false, 'msg' => t('上传失败，请重试（错误码 %d）', array(isset($file['error']) ? (int)$file['error'] : -1)));
+        }
+        if ((int)$file['size'] <= 0 || (int)$file['size'] > 2 * 1024 * 1024) {
+            return array('ok' => false, 'msg' => t('头像不能超过 2 MB'));
+        }
+        $name = isset($file['name']) ? (string)$file['name'] : 'avatar';
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (!in_array($ext, array('jpg', 'jpeg', 'png', 'webp', 'gif'), true)) {
+            return array('ok' => false, 'msg' => t('头像只支持 jpg / png / webp / gif'));
+        }
+        $info = @getimagesize($file['tmp_name']);
+        if (!$info || empty($info[0]) || empty($info[1])) {
+            return array('ok' => false, 'msg' => t('这不是有效的图片文件'));
+        }
+        if ($info[0] > 8000 || $info[1] > 8000) {
+            return array('ok' => false, 'msg' => t('图片尺寸过大，请先压缩后再上传'));
+        }
+        $dir = '/uploads/avatar/' . date('Y');
+        $absDir = ROOT . $dir;
+        if (!is_dir($absDir) && !@mkdir($absDir, 0755, true)) {
+            return array('ok' => false, 'msg' => t('无法创建头像目录，请检查 uploads 权限'));
+        }
+        $filename = 'u' . (int)$userId . '-' . bin2hex(random_bytes(6)) . '.jpg';
+        $target = $absDir . '/' . $filename;
+
+        $ok = false;
+        if (function_exists('imagecreatefromstring') && function_exists('imagecreatetruecolor') && function_exists('imagejpeg')) {
+            $src = @imagecreatefromstring(file_get_contents($file['tmp_name']));
+            if ($src) {
+                $w = imagesx($src);
+                $h = imagesy($src);
+                $side = min($w, $h);
+                $sx = (int)(($w - $side) / 2);
+                $sy = (int)(($h - $side) / 2);
+                $dst = imagecreatetruecolor(320, 320);
+                // 透明 PNG 铺白底，避免头像边缘发黑
+                $white = imagecolorallocate($dst, 255, 255, 255);
+                imagefill($dst, 0, 0, $white);
+                imagecopyresampled($dst, $src, 0, 0, $sx, $sy, 320, 320, $side, $side);
+                $ok = imagejpeg($dst, $target, 88);
+                imagedestroy($dst);
+                imagedestroy($src);
+            }
+        }
+        if (!$ok) {
+            // 没有 GD 或解码失败：保留原文件，但仍然只允许已验证的图片类型
+            $safeExt = $ext === 'jpeg' ? 'jpg' : $ext;
+            $filename = 'u' . (int)$userId . '-' . bin2hex(random_bytes(6)) . '.' . $safeExt;
+            $target = $absDir . '/' . $filename;
+            $ok = @move_uploaded_file($file['tmp_name'], $target);
+        }
+        if (!$ok) {
+            return array('ok' => false, 'msg' => t('头像保存失败，请检查目录权限'));
+        }
+        @chmod($target, 0644);
+        return array('ok' => true, 'url' => $dir . '/' . $filename);
+    }
+
+    /** 删除旧头像：只允许删 uploads/avatar/ 下的文件，防止被拿来删别的附件 */
+    public static function deleteAvatar($url)
+    {
+        $url = (string)$url;
+        if (!preg_match('#^/uploads/avatar/[0-9]{4}/[A-Za-z0-9_\-\.]+\.(?:jpg|jpeg|png|gif|webp)$#i', $url)) {
+            return false;
+        }
+        $abs = ROOT . $url;
+        return is_file($abs) ? @unlink($abs) : false;
+    }
+
     public static function humanSize($bytes)
     {
         $bytes = (int)$bytes;

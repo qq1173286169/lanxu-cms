@@ -150,8 +150,8 @@ foreach ($__mediaRows as $__m) {
           </div>
 
           <div class="editor-toolbar" id="editorToolbar">
-            <div class="ed-group">
-              <span class="ed-label"><?php echo t('段落'); ?></span>
+            <div class="ed-primary">
+              <button type="button" class="ed-plus" data-cmd="slash" title="<?php echo t('插入区块（标题、图片、表格、提示框…）'); ?>">＋</button>
               <select id="blockType" class="ed-select" title="<?php echo t('把当前这一段变成标题/引用/代码'); ?>">
                 <option value="p"><?php echo t('正文'); ?></option>
                 <option value="h2"><?php echo t('大标题'); ?></option>
@@ -160,44 +160,59 @@ foreach ($__mediaRows as $__m) {
                 <option value="blockquote"><?php echo t('引用'); ?></option>
                 <option value="pre"><?php echo t('代码块'); ?></option>
               </select>
+              <span class="ed-divider"></span>
+              <button type="button" data-cmd="bold" title="Ctrl+B"><b>B</b></button>
+              <button type="button" data-cmd="italic" title="Ctrl+I"><i>I</i></button>
+              <button type="button" data-cmd="link" title="Ctrl+K">🔗 <span class="ed-txt"><?php echo t('链接'); ?></span></button>
+              <button type="button" data-cmd="image">🖼 <span class="ed-txt"><?php echo t('图片'); ?></span></button>
+              <button type="button" class="ed-more-btn" data-cmd="more"><?php echo t('更多'); ?> ▾</button>
             </div>
-            <div class="ed-group">
-              <span class="ed-label"><?php echo t('文字'); ?></span>
-              <button type="button" data-cmd="bold" title="Ctrl+B"><b>B</b><?php echo t('加粗'); ?></button>
-              <button type="button" data-cmd="italic" title="Ctrl+I"><i>I</i><?php echo t('斜体'); ?></button>
-              <button type="button" data-cmd="underline" title="Ctrl+U"><u>U</u><?php echo t('下划线'); ?></button>
-              <button type="button" data-cmd="strike"><s>S</s><?php echo t('删除线'); ?></button>
-              <button type="button" data-cmd="highlight"><?php echo t('高亮'); ?></button>
-              <button type="button" data-cmd="color" class="ed-color"><span class="ed-swatch"></span><?php echo t('颜色'); ?></button>
+
+            <div class="ed-more">
+              <div class="ed-group">
+                <span class="ed-label"><?php echo t('文字'); ?></span>
+                <button type="button" data-cmd="underline"><u>U</u></button>
+                <button type="button" data-cmd="strike"><s>S</s></button>
+                <button type="button" data-cmd="highlight"><?php echo t('高亮'); ?></button>
+                <button type="button" data-cmd="color" class="ed-color"><span class="ed-swatch"></span><?php echo t('颜色'); ?></button>
+              </div>
+              <div class="ed-group">
+                <span class="ed-label"><?php echo t('对齐'); ?></span>
+                <button type="button" data-cmd="align-left"><?php echo t('左'); ?></button>
+                <button type="button" data-cmd="align-center"><?php echo t('中'); ?></button>
+                <button type="button" data-cmd="align-right"><?php echo t('右'); ?></button>
+              </div>
+              <div class="ed-group">
+                <span class="ed-label"><?php echo t('列表'); ?></span>
+                <button type="button" data-cmd="ul">• <?php echo t('无序'); ?></button>
+                <button type="button" data-cmd="ol">1. <?php echo t('有序'); ?></button>
+                <button type="button" data-cmd="outdent"><?php echo t('减缩进'); ?></button>
+                <button type="button" data-cmd="indent"><?php echo t('加缩进'); ?></button>
+              </div>
+              <div class="ed-group">
+                <span class="ed-label"><?php echo t('插入'); ?></span>
+                <button type="button" data-cmd="media"><?php echo t('媒体库'); ?></button>
+                <button type="button" data-cmd="file"><?php echo t('附件'); ?></button>
+                <button type="button" data-cmd="video"><?php echo t('视频'); ?></button>
+                <button type="button" data-cmd="table"><?php echo t('表格'); ?></button>
+                <button type="button" data-cmd="callout"><?php echo t('提示框'); ?></button>
+                <button type="button" data-cmd="anchor"><?php echo t('锚点'); ?></button>
+                <button type="button" data-cmd="hr"><?php echo t('分隔线'); ?></button>
+              </div>
+              <div class="ed-group">
+                <button type="button" data-cmd="clear"><?php echo t('清除格式'); ?></button>
+              </div>
             </div>
-            <div class="ed-group">
-              <span class="ed-label"><?php echo t('对齐'); ?></span>
-              <button type="button" data-cmd="align-left" title="<?php echo t('左对齐'); ?>"><?php echo t('左'); ?></button>
-              <button type="button" data-cmd="align-center" title="<?php echo t('居中'); ?>"><?php echo t('中'); ?></button>
-              <button type="button" data-cmd="align-right" title="<?php echo t('右对齐'); ?>"><?php echo t('右'); ?></button>
+
+            <div class="ed-mobile-inner">
+              <button type="button" data-cmd="bold"><b>B</b></button>
+              <button type="button" data-cmd="italic"><i>I</i></button>
+              <button type="button" data-cmd="link">🔗</button>
+              <button type="button" data-cmd="image">🖼</button>
+              <button type="button" class="ed-plus" data-cmd="slash">＋</button>
+              <button type="button" data-cmd="more">⋯</button>
             </div>
-            <div class="ed-group">
-              <span class="ed-label"><?php echo t('列表'); ?></span>
-              <button type="button" data-cmd="ul" title="<?php echo t('无序列表'); ?>">• <?php echo t('无序'); ?></button>
-              <button type="button" data-cmd="ol" title="<?php echo t('有序列表'); ?>">1. <?php echo t('有序'); ?></button>
-              <button type="button" data-cmd="outdent" title="<?php echo t('减少缩进'); ?>"><?php echo t('减缩进'); ?></button>
-              <button type="button" data-cmd="indent" title="<?php echo t('增加缩进'); ?>"><?php echo t('加缩进'); ?></button>
-            </div>
-            <div class="ed-group">
-              <span class="ed-label"><?php echo t('插入'); ?></span>
-              <button type="button" data-cmd="link" title="Ctrl+K"><?php echo t('链接'); ?></button>
-              <button type="button" data-cmd="image"><?php echo t('图片'); ?></button>
-              <button type="button" data-cmd="media"><?php echo t('媒体库'); ?></button>
-              <button type="button" data-cmd="file"><?php echo t('附件'); ?></button>
-              <button type="button" data-cmd="video"><?php echo t('视频'); ?></button>
-              <button type="button" data-cmd="table"><?php echo t('表格'); ?></button>
-              <button type="button" data-cmd="callout"><?php echo t('提示框'); ?></button>
-              <button type="button" data-cmd="anchor" title="<?php echo t('跳到本文某个标题'); ?>"><?php echo t('锚点'); ?></button>
-              <button type="button" data-cmd="hr"><?php echo t('分隔线'); ?></button>
-            </div>
-            <div class="ed-group">
-              <button type="button" data-cmd="clear"><?php echo t('清除格式'); ?></button>
-            </div>
+
             <div class="ed-palette" id="colorPalette" hidden>
               <span data-color="#111827" style="background:#111827"></span>
               <span data-color="#dc2626" style="background:#dc2626"></span>

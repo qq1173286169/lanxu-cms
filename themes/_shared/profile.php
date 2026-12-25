@@ -12,7 +12,25 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
 ?>
 <div class="profile-grid">
   <aside class="profile-side">
-    <img src="<?php echo e(avatar_url($user, 148)); ?>" alt="<?php echo e($displayName); ?>">
+    <div class="avatar-wrap">
+      <form method="post" action="<?php echo e(site_url('/profile?tab=' . $tab)); ?>" enctype="multipart/form-data" class="avatar-form">
+        <?php echo Security::csrfField(); ?>
+        <input type="hidden" name="act" value="avatar">
+        <label class="avatar-edit" title="<?php echo t('点击更换头像'); ?>">
+          <img src="<?php echo e(avatar_url($user, 148)); ?>" alt="<?php echo e($displayName); ?>" id="avatarPreview">
+          <span class="avatar-mask"><?php echo t('更换头像'); ?></span>
+          <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-input>
+        </label>
+      </form>
+      <?php if ((string)$user['avatar'] !== ''): ?>
+        <form method="post" action="<?php echo e(site_url('/profile?tab=' . $tab)); ?>" class="avatar-remove-form">
+          <?php echo Security::csrfField(); ?>
+          <input type="hidden" name="act" value="avatar_remove">
+          <button type="submit" class="avatar-remove" data-confirm="<?php echo t('恢复默认头像？当前头像文件会被删除。'); ?>"><?php echo t('恢复默认'); ?></button>
+        </form>
+      <?php endif; ?>
+      <div class="avatar-hint"><?php echo t('jpg / png / webp，2MB 以内'); ?></div>
+    </div>
     <h3><?php echo e($displayName); ?></h3>
     <p><?php echo e($user['bio'] !== '' ? $user['bio'] : t('这个人很懒，什么都没写')); ?></p>
     <div class="pstats">
@@ -45,6 +63,21 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
         <div class="pc"><span><?php echo t('总阅读'); ?></span><strong><?php echo (int)$stats['views']; ?></strong></div>
         <div class="pc"><span><?php echo t('获赞'); ?></span><strong><?php echo (int)$stats['likes']; ?></strong></div>
       </div>
+
+      <?php if ($myPosts): ?>
+      <div class="card pad" style="margin-top:16px">
+        <div class="section-head"><h2><?php echo t('最近文章'); ?></h2><a class="more" href="<?php echo e(site_url('/profile?tab=posts')); ?>"><?php echo t('全部'); ?> →</a></div>
+        <?php foreach (array_slice($myPosts, 0, 4) as $p): $st = isset($stMap[$p['status']]) ? $stMap[$p['status']] : array($p['status'], ''); ?>
+          <div class="pitem" style="display:flex;gap:10px;align-items:center;justify-content:space-between">
+            <div style="min-width:0">
+              <a href="<?php echo e(post_url($p)); ?>" style="font-weight:600"><?php echo e($p['title']); ?></a>
+              <div class="pmuted" style="font-size:12px"><?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?> · <?php echo (int)$p['views']; ?> <?php echo t('阅读'); ?></div>
+            </div>
+            <span class="pill <?php echo e($st[1]); ?>"><?php echo e(t($st[0])); ?></span>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
 
       <div class="card pad" style="margin-top:16px">
         <div class="section-head"><h2><?php echo t('快速开始'); ?></h2></div>
@@ -129,7 +162,7 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
           <input type="hidden" name="act" value="profile">
           <div class="form-row">
             <label><?php echo t('昵称'); ?><input type="text" name="nickname" value="<?php echo e($user['nickname']); ?>" maxlength="60"></label>
-            <label><?php echo t('头像'); ?><input type="file" name="avatar" accept="image/*"></label>
+            <label><?php echo t('用户名（登录用，不可改）'); ?><input type="text" value="<?php echo e($user['username']); ?>" disabled></label>
           </div>
           <label><?php echo t('个人简介'); ?><textarea name="bio" style="min-height:70px" maxlength="255"><?php echo e($user['bio']); ?></textarea></label>
           <label><?php echo t('邮箱（登录账号）'); ?><input type="email" name="email" value="<?php echo e($user['email']); ?>" id="pEmail"></label>
@@ -140,6 +173,18 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
           <div class="hint"><?php echo t('不改邮箱可以留空验证码；邮箱后缀限制与注册一致：%s', array(EmailCode::suffixHint())); ?></div>
           <div class="foot"><span class="hint"><?php echo t('昵称、简介会显示在文章与评论旁'); ?></span><button class="btn-primary" type="submit"><?php echo t('保存资料'); ?></button></div>
         </form>
+      </div>
+
+      <div class="card pad" style="margin-top:16px">
+        <div class="section-head"><h2><?php echo t('账号信息'); ?></h2></div>
+        <div class="kv-list">
+          <div><span><?php echo t('账号角色'); ?></span><strong><?php echo e($user['role'] === 'admin' ? t('管理员') : ($user['role'] === 'editor' ? t('编辑') : t('普通用户'))); ?></strong></div>
+          <div><span><?php echo t('注册时间'); ?></span><strong><?php echo e($user['created_at'] ? date_fmt($user['created_at'], 'Y-m-d H:i') : '—'); ?></strong></div>
+          <div><span><?php echo t('上次登录'); ?></span><strong><?php echo e($user['last_login_at'] ? date_fmt($user['last_login_at'], 'Y-m-d H:i') : '—'); ?></strong></div>
+          <div><span><?php echo t('上次登录 IP'); ?></span><strong><?php echo e($user['last_login_ip'] !== '' ? $user['last_login_ip'] : '—'); ?></strong></div>
+          <div><span><?php echo t('已绑定第三方'); ?></span><strong><?php echo count($bindings); ?> <?php echo t('个'); ?></strong></div>
+        </div>
+        <div class="hint" style="margin-top:10px"><?php echo t('如果不是你本人登录，请立即修改密码，并在「第三方账号」里检查有没有陌生的绑定。'); ?></div>
       </div>
 
       <div class="card pad" style="margin-top:16px">
