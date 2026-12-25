@@ -72,7 +72,7 @@ $fieldsMap = array(
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret',
         'oauth_gitee_enable', 'oauth_gitee_appid', 'oauth_gitee_appsecret',
         'oauth_github_enable', 'oauth_github_appid', 'oauth_github_appsecret', 'oauth_auto_register'),
-    'mail' => array('mail_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
+    'mail' => array('mail_enable', 'mail_fallback', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
     'code' => array('custom_css', 'custom_js', 'header_html', 'footer_html'),
     'push' => array('push_enable', 'push_on_publish', 'push_on_view', 'push_daily_limit',
         'push_baidu_site', 'push_baidu_token', 'push_indexnow_key', 'push_google_json'),
@@ -93,7 +93,7 @@ $fieldsMap = array(
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
     'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'asset_minify', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
-    'review_enable', 'report_enable', 'mail_enable', 'notify_comment',
+    'review_enable', 'report_enable', 'mail_enable', 'mail_fallback', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
     'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_categories', 'footer_show_language', 'footer_show_privacy',
     'pwa_update_tip', 'pwa_pull_refresh',
@@ -137,7 +137,7 @@ if (is_post() && post_val('act') === 'mailtest') {
         $me = Auth::user();
         $to = $me ? $me['email'] : '';
     }
-    $res = Mailer::send($to, '【' . opt('site_name') . '】SMTP 测试邮件', Mailer::wrap(t('SMTP 配置测试'), '<p style="line-height:1.9">' . t('如果你收到这封邮件，说明发信配置可用。发送时间：%s', array(date('Y-m-d H:i:s'))) . '</p>'));
+    $res = Mailer::send($to, '【' . opt('site_name') . '】' . t('发信测试'), Mailer::wrap(t('发信测试'), '<p style="line-height:1.9">' . t('如果你收到这封邮件，说明当前发信通道可用（SMTP 优先，主机 mail() 兜底）。发送时间：%s', array(date('Y-m-d H:i:s'))) . '</p>'));
     audit('测试发信', '收件人：' . $to . '，结果：' . $res[1], 'mail');
     flash($res[0] ? 'success' : 'error', $res[1]);
     redirect('/admin/index.php?p=settings&tab=mail');
@@ -177,6 +177,7 @@ if (is_post() && post_val('act') === 'save') {
         $postTab = 'general';
     }
     $changed = array();
+    $__securityChanges = array();
     $__captchaRemoved = array();
     // 验证码图库：只接受 uploads 下的图片路径，最多 12 张；删除的图片在保存后清理文件
     if ($postTab === 'login' && isset($_POST['captcha_bgs'])) {
@@ -265,22 +266,39 @@ if (is_post() && post_val('act') === 'save') {
         }
         if ((string)$old !== (string)$new) {
             opt_set($k, $new);
+            if ($k === 'site_url' && $old !== '' && $new !== '' && rtrim((string)$old, '/') !== rtrim((string)$new, '/')) {
+                $__securityChanges[] = array('type' => 'site_url', 'old' => (string)$old, 'new' => (string)$new);
+            }
         }
-        // 后台入口变更时，生成/清理入口文件
+        // 后台入口变更时，先生成新入口文件，确认写入成功后再删除旧入口，避免写失败把站长锁在门外
         if ($k === 'admin_path') {
             $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower($new));
             if (strlen($slug) < 3 || strlen($slug) > 30 || $slug === 'admin') {
                 $slug = 'admin';
-                opt_set('admin_path', 'admin');
-            } else {
-                opt_set('admin_path', $slug);
             }
-            if ($old !== '' && $old !== 'admin' && is_file(ROOT . '/' . $old . '.php')) {
-                @unlink(ROOT . '/' . $old . '.php');
+            $oldSlug = preg_replace('/[^a-z0-9_\-]/', '', strtolower($old !== '' ? (string)$old : 'admin'));
+            if ($oldSlug === '') {
+                $oldSlug = 'admin';
             }
+            $entryOk = true;
             if ($slug !== 'admin') {
                 $code = "<?php\n// 自定义后台入口（由系统生成，删除本文件后台将不可用）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire __DIR__ . '/admin/index.php';\n";
-                @file_put_contents(ROOT . '/' . $slug . '.php', $code);
+                $written = @file_put_contents(ROOT . '/' . $slug . '.php', $code);
+                if ($written === false || !is_file(ROOT . '/' . $slug . '.php')) {
+                    $entryOk = false;
+                    $slug = $oldSlug;
+                    flash('error', t('新后台入口文件写入失败，已保留原来的后台入口。请检查网站根目录是否可写'));
+                } else {
+                    @chmod(ROOT . '/' . $slug . '.php', 0644);
+                }
+            }
+            opt_set('admin_path', $slug);
+            // 只有新入口确认可用时才删旧自定义入口；/admin 始终会跳转到当前入口
+            if ($entryOk && $oldSlug !== 'admin' && $oldSlug !== $slug && is_file(ROOT . '/' . $oldSlug . '.php')) {
+                @unlink(ROOT . '/' . $oldSlug . '.php');
+            }
+            if ($entryOk && $oldSlug !== $slug) {
+                $__securityChanges[] = array('type' => 'admin_path', 'old' => $oldSlug, 'new' => $slug);
             }
         }
     }
@@ -292,6 +310,11 @@ if (is_post() && post_val('act') === 'save') {
         }
     }
     Cache::flush();
+    // 地址类设置一旦变化，必须让站长收到邮件；SMTP 不可用时由 SiteAlert 强制走主机 mail()
+    if ($__securityChanges) {
+        $__alert = SiteAlert::notifyChanges($__securityChanges);
+        flash($__alert[0] ? 'success' : 'error', $__alert[1]);
+    }
     audit('修改系统设置', '标签：' . $postTab . '；变更 ' . count($changed) . ' 项' . ($changed ? '：' . implode('；', array_slice($changed, 0, 12)) : ''), 'settings');
     flash('success', t('设置已保存，缓存已刷新'));
     redirect('/admin/index.php?p=settings&tab=' . $postTab);
@@ -373,8 +396,8 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('site_name', t('站点名称'), '', 'text', '岚序'); ?>
             <?php sf_text('site_subtitle', t('副标题 / Slogan'), '', 'text', '记录、思考与分享'); ?>
           </div>
-          <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改。'), 'url'); ?>
-          <?php sf_text('admin_path', t('后台入口文件名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的：保存后后台地址变成 /mypanel-8f3k.php，旧地址会自动跳转。只能用字母、数字、-、_，3-30 位'), 'text', 'admin'); ?>
+          <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改；保存时会给站长邮箱发安全提醒（SMTP 不可用时走主机 mail()）。'), 'url'); ?>
+          <?php sf_text('admin_path', t('后台入口文件名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k.php。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 始终跳转到新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
           <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍')); ?>
           <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
           <div class="form-row">
@@ -713,10 +736,10 @@ function sf_upload($key, $label, $hint = '')
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('注册与注销验证（邮箱验证码）'); ?></h2>
-            <span class="pill <?php echo Mailer::ready() ? 'green' : 'orange'; ?>"><?php echo Mailer::ready() ? t('发信已就绪') : t('未配置 SMTP'); ?></span>
+            <span class="pill <?php echo Mailer::ready() ? 'green' : 'orange'; ?>"><?php echo e(Mailer::channelLabel()); ?></span>
           </div>
           <?php if (!Mailer::ready()): ?>
-            <div class="notice warn"><?php echo t('还没有配置 SMTP，验证码发不出去，所以程序会自动跳过验证（不会把用户挡在门外）。请先到「⑪ 邮件通知」填好 SMTP 并发送测试邮件，再来这里开启强制验证。'); ?></div>
+            <div class="notice warn"><?php echo t('当前没有可用的发信通道，验证码发不出去，所以程序会自动跳过验证（不会把用户挡在门外）。请到「⑪ 邮件通知」配置 SMTP，或确认主机开放 PHP mail()，然后发送测试邮件。'); ?></div>
           <?php endif; ?>
           <?php sf_check('email_verify_register', t('注册必须通过邮箱验证码'), t('开启后，注册页会出现「获取验证码」，6 位码校验通过才允许创建账号')); ?>
           <?php sf_check('email_verify_logout', t('注销必须通过邮箱验证码'), t('开启后，点「退出登录」不会直接退出，而是进入确认页，向账号邮箱发送验证码，验证通过才真正登出')); ?>
@@ -837,8 +860,9 @@ FLUSH PRIVILEGES;</pre>
 
       <?php elseif ($tab === 'mail'): ?>
         <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('SMTP 邮件'); ?></h2></div>
-          <?php sf_check('mail_enable', t('启用 SMTP 发信'), t('用于评论通知、密码重置等')); ?>
+          <div class="card-head"><h2><?php echo t('SMTP / 主机发信'); ?></h2><span class="pill <?php echo Mailer::ready() ? 'green' : 'orange'; ?>"><?php echo e(Mailer::channelLabel()); ?></span></div>
+          <?php sf_check('mail_enable', t('启用 SMTP 发信'), t('开启后优先走 SMTP；关闭后普通通知不再走 SMTP，但后台入口 / 站点地址变更的安全提醒仍会尝试主机 mail()')); ?>
+          <?php sf_check('mail_fallback', t('没有 SMTP 时用主机 mail() 兜底'), t('适合虚拟主机 / 宝塔：主机开放 sendmail 时，不填 SMTP 也能发注册验证码、评论通知。关掉后普通通知不再走主机 mail()，但安全提醒仍会强制尝试。')); ?>
           <div class="form-row">
             <?php sf_text('smtp_host', t('SMTP 服务器'), '', 'text', 'smtp.qq.com'); ?>
             <?php sf_text('smtp_port', t('端口'), '', 'number', '465'); ?>
@@ -851,14 +875,14 @@ FLUSH PRIVILEGES;</pre>
             <?php sf_select('smtp_secure', t('加密方式'), array('ssl' => 'SSL（465）', 'tls' => 'STARTTLS（587）', 'none' => '不加密')); ?>
             <?php sf_text('mail_from', t('发件人邮箱'), '', 'email'); ?>
           </div>
-          <?php sf_check('notify_comment', t('新评论邮件提醒管理员'), t('需服务器允许外发 25/465/587 端口')); ?>
-          <div class="hint"><?php echo t('程序内置纯 socket 实现的 SMTP 客户端，填好即可直接发信，无需装任何扩展。'); ?></div>
+          <?php sf_check('notify_comment', t('新评论邮件提醒管理员'), t('需服务器允许外发 25/465/587 端口，或开放主机 mail()')); ?>
+          <div class="hint"><?php echo t('程序内置纯 socket 实现的 SMTP 客户端，填好即可直接发信，无需装任何扩展。SMTP 连不上时会自动尝试主机 mail()；两条通道都不可用才提示失败，不会 500。'); ?></div>
           <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
             <div class="field" style="flex:1;min-width:220px;margin:0">
               <label class="f"><?php echo t('收件邮箱（测试用）'); ?></label>
               <input type="email" name="test_to" placeholder="<?php echo t('留空则发到当前管理员邮箱'); ?>">
             </div>
-            <button class="btn" name="act" value="mailtest" type="submit"><?php echo t('发送测试邮件'); ?></button>
+            <button class="btn" name="act" value="mailtest" type="submit"><?php echo t('发送测试邮件（SMTP / 主机 mail()）'); ?></button>
           </div>
           <div class="hint" style="margin-top:10px;line-height:1.9">
             <strong><?php echo t('各邮箱怎么填：'); ?></strong><br>

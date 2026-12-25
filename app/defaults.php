@@ -333,6 +333,8 @@ return array(
 
     // 邮件
     'mail_enable' => '0',
+    // SMTP 不可用时是否允许走主机 PHP mail() 兜底（安全提醒不受此开关限制）
+    'mail_fallback' => '1',
     // 注册 / 注销邮箱验证与邮箱后缀限制
     'email_verify_register' => '1',
     'email_verify_logout' => '1',

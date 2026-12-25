@@ -31,7 +31,7 @@ if (is_post()) {
             flash('error', t('还没有可用的收件邮箱，请先填写提醒邮箱'));
             redirect('/admin/index.php?p=login-alert');
         }
-        $html = '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto"><h2 style="font-size:17px">登录提醒测试</h2><p>这是一封测试邮件。收到它说明 SMTP 与收件地址都正常，之后管理员换 IP 登录或当天登录次数超限时会自动提醒。</p><p style="color:#98a2b3;font-size:12px">' . e(opt('site_name')) . ' · ' . date('Y-m-d H:i:s') . '</p></div>';
+        $html = '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto"><h2 style="font-size:17px">登录提醒测试</h2><p>这是一封测试邮件。收到它说明当前发信通道（SMTP 或主机 mail()）与收件地址都正常，之后管理员换 IP 登录或当天登录次数超限时会自动提醒。</p><p style="color:#98a2b3;font-size:12px">' . e(opt('site_name')) . ' · ' . date('Y-m-d H:i:s') . '</p></div>';
         $res = Mailer::send($to, '【' . opt('site_name') . '】登录提醒测试', $html);
         audit('测试登录提醒', ($res[0] ? '成功' : '失败') . '：' . $res[1] . '；收件：' . $to, 'settings');
         flash($res[0] ? 'success' : 'error', $res[0] ? t('测试邮件已发送到 %s，请查收', array($to)) : $res[1]);
@@ -53,11 +53,11 @@ if ($to === '') {
     <div class="card">
       <div class="card-head">
         <h2><?php echo t('登录提醒'); ?></h2>
-        <span class="pill <?php echo Mailer::ready() ? 'green' : 'orange'; ?>"><?php echo Mailer::ready() ? t('SMTP 已配置') : t('SMTP 未配置'); ?></span>
+        <span class="pill <?php echo Mailer::ready() ? 'green' : 'orange'; ?>"><?php echo e(Mailer::channelLabel()); ?></span>
       </div>
-      <div class="hint" style="margin-bottom:14px"><?php echo t('管理员账号登录时，系统会记录 IP 与归属地；换 IP 登录、或当天登录次数达到阈值时，自动往站长邮箱发一封提醒。提醒失败不会影响登录。'); ?></div>
+      <div class="hint" style="margin-bottom:14px"><?php echo t('管理员账号登录时，系统会记录 IP 与归属地；换 IP 登录、或当天登录次数达到阈值时，自动往站长邮箱发一封提醒。后台入口 / 站点地址变更也会强制发安全提醒，且不受这里的开关限制。提醒失败不会影响登录。'); ?></div>
       <?php if (!Mailer::ready()): ?>
-        <div class="notice" style="margin-bottom:14px"><?php echo t('当前没有可用的发信配置，提醒不会发出。'); ?> <a href="<?php echo e(admin_url('p=settings&tab=mail')); ?>"><?php echo t('去配置 SMTP'); ?></a></div>
+        <div class="notice" style="margin-bottom:14px"><?php echo t('当前没有可用的发信通道，登录提醒和地址变更提醒都可能发不出去。'); ?> <a href="<?php echo e(admin_url('p=settings&tab=mail')); ?>"><?php echo t('去配置 SMTP / 主机 mail()'); ?></a></div>
       <?php endif; ?>
       <form method="post" autocomplete="off">
         <?php echo Security::csrfField(); ?>
