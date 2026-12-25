@@ -773,6 +773,8 @@ h2:target,h3:target,h4:target{animation:anchorFlash 1.6s ease}
 .write-side .hint{font-size:11.5px;color:#7b8798;line-height:1.6}
 .write-side input,.write-side select,.write-side textarea{width:100%;border:1px solid #dfe5ef;border-radius:9px;background:#fff;color:#1f2937;padding:9px 11px;font-size:13px;font-family:inherit;outline:none}
 .write-side input:focus,.write-side select:focus,.write-side textarea:focus{border-color:#9db9f8;box-shadow:0 0 0 3px rgba(59,125,221,.10)}
+.write-side label.check{display:flex;gap:8px;align-items:flex-start;font-weight:600;margin:10px 0 4px;cursor:pointer}
+.write-side label.check input[type=checkbox]{width:16px;height:16px;min-width:16px;padding:0;margin-top:2px;border:0;background:none;accent-color:var(--brand)}
 @media (max-width:900px){.write-form{grid-template-columns:1fr}.write-side{order:2}}
 
 /* ================= v1.2.0 在线客服 ================= */
