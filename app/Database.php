@@ -8,10 +8,13 @@ class DB
     private static $pdo = null;
     public static $prefix = '';
     public static $error = '';
+    /** 最近一次连接参数，断线重连时复用 */
+    public static $config = array();
 
     public static function init(array $c)
     {
         self::$prefix = $c['prefix'];
+        self::$config = $c;
         $dsn = 'mysql:host=' . $c['host'] . ';port=' . (int)$c['port'] . ';dbname=' . $c['name'] . ';charset=' . $c['charset'];
         try {
             self::$pdo = new PDO($dsn, $c['user'], $c['pass'], array(
@@ -21,7 +24,8 @@ class DB
                 PDO::ATTR_STRINGIFY_FETCHES => false,
                 PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4, sql_mode='NO_ENGINE_SUBSTITUTION'",
                 // 强制缓冲查询：避免「其他未缓冲查询仍活动」导致后续 SHOW/ALTER 失败（维护页、迁移常见）
-                PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
+                // 老版本 PDO 没有该常量时自动跳过，不影响连接
+                (defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY') ? PDO::MYSQL_ATTR_USE_BUFFERED_QUERY : 1000) => true,
             ));
         } catch (PDOException $e) {
             self::$error = $e->getMessage();
@@ -50,27 +54,91 @@ class DB
         if (!self::$pdo) {
             return null;
         }
-        $st = self::$pdo->prepare($sql);
-        $st->execute($params);
-        return $st;
+        try {
+            $st = self::$pdo->prepare($sql);
+            $st->execute($params);
+            return $st;
+        } catch (PDOException $e) {
+            // 连接被服务端断开（wait_timeout / 数据库重启）：自动重连并重试一次
+            $m = $e->getMessage();
+            if (strpos($m, '2006') !== false || strpos($m, '2013') !== false || stripos($m, 'gone away') !== false) {
+                if (self::reconnect()) {
+                    $st = self::$pdo->prepare($sql);
+                    $st->execute($params);
+                    return $st;
+                }
+            }
+            throw $e;
+        }
     }
 
     public static function all($sql, array $params = array())
     {
         $st = self::run($sql, $params);
-        return $st ? $st->fetchAll() : array();
+        if (!$st) {
+            return array();
+        }
+        $rows = $st->fetchAll();
+        $st->closeCursor(); // 及时释放结果集，避免「unbuffered queries are active」
+        return $rows;
     }
 
     public static function one($sql, array $params = array())
     {
         $st = self::run($sql, $params);
-        return $st ? $st->fetch() : null;
+        if (!$st) {
+            return null;
+        }
+        $row = $st->fetch();
+        $st->closeCursor();
+        return $row;
     }
 
     public static function val($sql, array $params = array())
     {
         $st = self::run($sql, $params);
-        return $st ? $st->fetchColumn() : null;
+        if (!$st) {
+            return null;
+        }
+        $v = $st->fetchColumn();
+        $st->closeCursor();
+        return $v;
+    }
+
+    /** 新建一条独立连接（维护页 CHECK / OPTIMIZE 专用，彻底避开主连接上残留的结果集） */
+    public static function fresh()
+    {
+        $c = self::$config;
+        if (!$c) {
+            return null;
+        }
+        $dsn = 'mysql:host=' . $c['host'] . ';port=' . (int)$c['port'] . ';dbname=' . $c['name'] . ';charset=' . $c['charset'];
+        try {
+            return new PDO($dsn, $c['user'], $c['pass'], array(
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4",
+                (defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY') ? PDO::MYSQL_ATTR_USE_BUFFERED_QUERY : 1000) => true,
+            ));
+        } catch (Exception $e) {
+            self::$error = $e->getMessage();
+            return null;
+        }
+    }
+
+    /**
+     * 断线/结果集卡住时重连
+     * 维护页执行 CHECK / OPTIMIZE 时，某些 MySQL 版本会报 2014（unbuffered queries），重连一次即可继续
+     */
+    public static function reconnect()
+    {
+        if (!self::$config) {
+            return false;
+        }
+        self::$pdo = null;
+        self::init(self::$config);
+        return self::$pdo !== null;
     }
 
     public static function insert($table, array $data)

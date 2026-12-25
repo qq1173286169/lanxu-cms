@@ -766,9 +766,32 @@ function save_post_tags($postId, $tags)
 
 function related_posts($post, $limit = 4)
 {
-    $rows = DB::all('SELECT p.*, c.name AS category_name FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
-        WHERE p.status=\'publish\' AND p.type=\'post\' AND p.id<>? AND (p.category_id=? OR p.id IN (SELECT pt.post_id FROM ' . DB::table('post_tags') . ' pt WHERE pt.tag_id IN (SELECT tag_id FROM ' . DB::table('post_tags') . ' WHERE post_id=?)))
-        ORDER BY p.published_at DESC LIMIT ' . (int)$limit, array($post['id'], $post['category_id'], $post['id']));
+    // 先取标签 ID，再取同标签文章 ID，最后一次性查文章：
+    // 拆分后没有嵌套子查询，MySQL 执行计划更稳，也避开了部分数据库对嵌套 IN 的兼容问题
+    $tagIds = array();
+    foreach (DB::all('SELECT tag_id FROM ' . DB::table('post_tags') . ' WHERE post_id=?', array((int)$post['id'])) as $r) {
+        $tagIds[] = (int)$r['tag_id'];
+    }
+    $tagPostIds = array();
+    if ($tagIds) {
+        $in = implode(',', array_fill(0, count($tagIds), '?'));
+        foreach (DB::all('SELECT DISTINCT post_id FROM ' . DB::table('post_tags') . ' WHERE tag_id IN (' . $in . ') AND post_id<>? LIMIT 200', array_merge($tagIds, array((int)$post['id']))) as $r) {
+            $tagPostIds[] = (int)$r['post_id'];
+        }
+    }
+    $where = 'p.status=\'publish\' AND p.type=\'post\' AND p.id<>?';
+    $params = array((int)$post['id']);
+    if ($tagPostIds) {
+        $where .= ' AND (p.category_id=? OR p.id IN (' . implode(',', array_fill(0, count($tagPostIds), '?')) . '))';
+        $params[] = (int)$post['category_id'];
+        $params = array_merge($params, $tagPostIds);
+    } else {
+        $where .= ' AND p.category_id=?';
+        $params[] = (int)$post['category_id'];
+    }
+    $rows = DB::all('SELECT p.*, c.name AS category_name FROM ' . DB::table('posts') . ' p
+        LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+        WHERE ' . $where . ' ORDER BY p.published_at DESC LIMIT ' . (int)$limit, $params);
     if (count($rows) < $limit) {
         $rows = get_posts(array('limit' => $limit, 'orderby' => 'p.views DESC'));
     }

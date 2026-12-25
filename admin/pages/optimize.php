@@ -40,7 +40,9 @@ if (is_post() && post_val('act') !== '') {
             }
         }
         audit('数据库维护', $act . ' 成功 ' . $res['ok'] . ' 张、失败 ' . $res['fail'] . ' 张', 'database');
-        flash($res['fail'] ? 'error' : 'success', $msg . ($failDetail ? '；' . implode('；', array_slice($failDetail, 0, 5)) : ''));
+        // 完整结果留在页面上，方便逐张看哪张失败、为什么失败
+        $_SESSION['db_maint'] = array('act' => $act, 'time' => date('Y-m-d H:i:s'), 'results' => $res['results']);
+        flash($res['fail'] ? 'error' : 'success', $msg . ($failDetail ? '；' . implode('；', array_slice($failDetail, 0, 3)) . (count($failDetail) > 3 ? ' 等 ' . count($failDetail) . ' 张，明细见下方' : '') : ''));
         redirect(admin_url('p=optimize'));
     }
 
@@ -71,6 +73,34 @@ if (is_post() && post_val('act') !== '') {
     }
 }
 ?>
+<?php
+$maint = isset($_SESSION['db_maint']) && is_array($_SESSION['db_maint']) ? $_SESSION['db_maint'] : null;
+if ($maint && !empty($maint['results'])):
+?>
+<div class="card" style="box-shadow:none;margin-bottom:14px">
+  <div class="card-head">
+    <h2><?php echo t('最近一次维护结果'); ?> · <?php echo e($maint['act']); ?></h2>
+    <span class="hint"><?php echo e($maint['time']); ?></span>
+  </div>
+  <div style="max-height:320px;overflow:auto">
+    <table class="table">
+      <thead><tr><th style="width:56px"><?php echo t('结果'); ?></th><th style="width:200px"><?php echo t('数据表'); ?></th><th style="width:80px"><?php echo t('耗时'); ?></th><th><?php echo t('说明'); ?></th></tr></thead>
+      <tbody>
+      <?php foreach ($maint['results'] as $r): ?>
+        <tr>
+          <td><?php echo $r['ok'] ? '<span class="pill green">' . t('成功') . '</span>' : '<span class="pill red">' . t('失败') . '</span>'; ?></td>
+          <td><code><?php echo e($r['table']); ?></code></td>
+          <td><?php echo (int)$r['ms']; ?> ms</td>
+          <td style="font-size:12.5px;color:<?php echo $r['ok'] ? '#475569' : '#b42318'; ?>"><?php echo e($r['msg']); ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <div class="hint" style="margin-top:8px"><?php echo t('提示：InnoDB 的 OPTIMIZE / CHECK 在部分云数据库（如兼容 MySQL 的分布式库）会提示语法不支持，属服务端限制，不影响数据安全。'); ?></div>
+</div>
+<?php endif; ?>
+
 <div class="notice" style="margin-bottom:14px">
   <?php echo t('这里的操作都安全：OPTIMIZE 只重建表回收碎片、不删数据；清理只删过期与无主数据。执行前仍建议先备份数据库。'); ?>
 </div>

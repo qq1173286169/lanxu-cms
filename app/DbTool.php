@@ -120,6 +120,11 @@ class DbTool
         $ok = 0;
         $fail = 0;
         $total = 0;
+        // 独立连接：维护动作与页面上的其他查询完全隔离，避免「unbuffered queries are active」
+        $pdo = DB::fresh();
+        if (!$pdo) {
+            $pdo = DB::pdo();
+        }
         foreach ($tables as $t) {
             if ($onlyFragmented && $action === 'OPTIMIZE' && $t['overhead'] < 1024 * 64) {
                 continue;
@@ -129,19 +134,70 @@ class DbTool
                 continue;
             }
             $start = microtime(true);
-            try {
-                DB::pdo()->exec($action . ' TABLE `' . str_replace('`', '', $t['name']) . '`');
-                $ms = (int)round((microtime(true) - $start) * 1000);
-                $results[] = array('table' => $t['short'], 'ok' => true, 'ms' => $ms, 'msg' => '完成');
+            $sql = $action . ' TABLE `' . str_replace('`', '', $t['name']) . '`';
+            $res = self::queryMaintenance($sql, $pdo);
+            $ms = (int)round((microtime(true) - $start) * 1000);
+            if ($res['ok']) {
+                $results[] = array('table' => $t['short'], 'ok' => true, 'ms' => $ms, 'msg' => $res['msg'] !== '' ? $res['msg'] : '完成');
                 $ok++;
                 $total += $ms;
-            } catch (Exception $e) {
+            } else {
                 $fail++;
-                self::log('DbTool::maintain ' . $action . ' ' . $t['name'], $e->getMessage());
-                $results[] = array('table' => $t['short'], 'ok' => false, 'ms' => 0, 'msg' => self::friendly($e->getMessage()));
+                self::log('DbTool::maintain ' . $action . ' ' . $t['name'], $res['msg']);
+                $results[] = array('table' => $t['short'], 'ok' => false, 'ms' => 0, 'msg' => self::friendly($res['msg']));
             }
         }
         return array('ok' => $ok, 'fail' => $fail, 'ms' => $total, 'results' => $results, 'error' => '');
+    }
+
+    /**
+     * 执行 CHECK / OPTIMIZE / ANALYZE / REPAIR
+     * - 用 query() 取回结果并 closeCursor()，不用 exec()，避免留下未消费的结果集
+     * - 遇到 2014（unbuffered queries are active）自动重连一次再试
+     * - 解析 MySQL 返回的 Msg_type / Msg_text，把「表已是最新」这类 note 当成成功
+     * 返回 array(ok => bool, msg => string)
+     */
+    private static function queryMaintenance($sql, &$pdo = null)
+    {
+        for ($try = 0; $try < 2; $try++) {
+            try {
+                if (!$pdo) {
+                    $pdo = DB::fresh();
+                }
+                if (!$pdo) {
+                    return array('ok' => false, 'msg' => '数据库未连接');
+                }
+                $st = $pdo->query($sql);
+                $rows = $st ? $st->fetchAll(PDO::FETCH_ASSOC) : array();
+                if ($st) {
+                    $st->closeCursor();
+                }
+                $msg = '';
+                $bad = '';
+                foreach ($rows as $r) {
+                    $type = isset($r['Msg_type']) ? strtolower((string)$r['Msg_type']) : '';
+                    $text = isset($r['Msg_text']) ? (string)$r['Msg_text'] : '';
+                    if ($type === 'error') {
+                        $bad = $text !== '' ? $text : '执行失败';
+                    } elseif ($text !== '' && stripos($text, 'OK') === false) {
+                        $msg = $text;
+                    }
+                }
+                if ($bad !== '') {
+                    return array('ok' => false, 'msg' => $bad);
+                }
+                return array('ok' => true, 'msg' => $msg);
+            } catch (Exception $e) {
+                $m = $e->getMessage();
+                if ($try === 0 && (strpos($m, '2014') !== false || stripos($m, 'unbuffered') !== false)) {
+                    // 结果集卡住的经典场景：换一条全新连接再试一次
+                    $pdo = DB::fresh();
+                    continue;
+                }
+                return array('ok' => false, 'msg' => $m);
+            }
+        }
+        return array('ok' => false, 'msg' => '执行失败（已重试）');
     }
 
     /* ---------------- 索引体检 ---------------- */
@@ -550,6 +606,17 @@ class DbTool
         if (stripos($m, 'Lock wait timeout') !== false) {
             return '表被锁住，稍后再试';
         }
-        return mb_substr($m, 0, 120, 'UTF-8');
+        if (strpos($m, '2014') !== false || stripos($m, 'unbuffered') !== false) {
+            return '连接上有未释放的结果集，已自动换连接重试';
+        }
+        if (stripos($m, 'syntax error') !== false) {
+            return '当前数据库不支持该语法（部分云数据库/兼容库会这样），不影响数据';
+        }
+        if (stripos($m, 'already up to date') !== false || stripos($m, 'status ok') !== false) {
+            return '表状态正常，无需处理';
+        }
+        // 去掉冗长的 SQLSTATE 前缀，只保留人话
+        $m = preg_replace('/^SQLSTATE\[\w+\]:\s*(General error:\s*)?(\d+\s*)?/i', '', $m);
+        return mb_substr(trim($m), 0, 120, 'UTF-8');
     }
 }
