@@ -79,6 +79,15 @@ $w = implode(' AND ', $where);
 $total = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE ' . $w, $params);
 $rows = DB::all('SELECT p.*, c.name AS category_name FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id WHERE ' . $w . ' ORDER BY p.is_top DESC, p.published_at DESC, p.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
 $cats = get_categories();
+// 产品列表额外显示价格、库存、已售（一次分组查询，不按行查）
+$sales = array();
+if ($type === 'product' && $rows) {
+    $ids = array();
+    foreach ($rows as $r) { $ids[] = (int)$r['id']; }
+    $in = implode(',', $ids);
+    $rs = DB::all('SELECT post_id, SUM(qty) AS q FROM ' . DB::table('orders') . " WHERE post_id IN (" . $in . ") AND status IN ('paid','shipped','done') GROUP BY post_id");
+    foreach ($rs as $x) { $sales[(int)$x['post_id']] = (int)$x['q']; }
+}
 $baseUrl = admin_url('p=posts&type=' . $type . ($kw ? '&keyword=' . urlencode($kw) : '') . ($status ? '&status=' . $status : '') . ($cat ? '&cat=' . $cat : ''));
 $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面') : t('文章'));
 ?>
@@ -137,6 +146,7 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
             <th style="width:32px"><input type="checkbox" onclick="document.querySelectorAll('.rowck').forEach(c=>c.checked=this.checked)"></th>
             <th><?php echo t('标题'); ?></th>
             <th><?php echo t('分类'); ?></th>
+            <?php if ($type === 'product'): ?><th><?php echo t('价格 / 库存 / 已售'); ?></th><?php endif; ?>
             <th><?php echo t('状态'); ?></th>
             <th><?php echo t('浏览'); ?></th>
             <th><?php echo t('发布时间'); ?></th>
@@ -145,7 +155,7 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
         </thead>
         <tbody>
         <?php if (!$rows): ?>
-          <tr><td colspan="7" class="empty"><?php echo t('暂无内容，点击右上角新增。'); ?></td></tr>
+          <tr><td colspan="<?php echo $type === 'product' ? 8 : 7; ?>" class="empty"><?php echo t('暂无内容，点击右上角新增。'); ?></td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
           <tr>
@@ -160,6 +170,12 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
               </div>
             </td>
             <td><?php echo e($r['category_name'] ? $r['category_name'] : '—'); ?></td>
+            <?php if ($type === 'product'): ?>
+            <td>
+              <strong>¥<?php echo number_format((float)(isset($r['price']) ? $r['price'] : 0), 2); ?></strong>
+              <div class="muted" style="font-size:11.5px"><?php echo t('库存'); ?> <?php echo (int)(isset($r['stock']) ? $r['stock'] : 0); ?> · <?php echo t('已售'); ?> <?php echo isset($sales[(int)$r['id']]) ? (int)$sales[(int)$r['id']] : 0; ?></div>
+            </td>
+            <?php endif; ?>
             <td><?php echo badge_status($r['status']); ?></td>
             <td><?php echo int_compact($r['views']); ?></td>
             <td><span class="muted"><?php echo date_fmt($r['published_at'], 'Y-m-d H:i'); ?></span></td>

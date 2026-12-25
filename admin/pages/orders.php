@@ -16,13 +16,24 @@ if (is_post() && post_val('act') === 'orderstatus') {
 }
 $per = 20;
 $page = max(1, (int)get_val('page', 1));
-$total = Shop::countOrders($status);
+$stats = Shop::stats();
+$total = $status === '' ? $stats['all'] : $stats[$status];
 $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
 ?>
 <div class="card">
   <div class="card-head">
     <h2><?php echo t('订单管理'); ?></h2>
     <span class="hint"><?php echo t('共 %d 条', array($total)); ?></span>
+  </div>
+  <div class="notice" style="margin:0 0 14px;line-height:1.9">
+    <?php echo t('这里显示的是「产品展示」里商品被访客下单后生成的订单：访客在产品页填收货信息、选支付方式提交，就会出现在这里。文章不会产生订单。'); ?>
+    <br><?php echo t('状态含义：待付款 → 已付款（钱到账/线下收款）→ 已发货（填了快递单号）→ 已完成；取消订单会自动把库存加回去。'); ?>
+  </div>
+  <div class="grid-cards" style="margin-bottom:14px">
+    <div class="stat"><div class="bar"></div><div class="label"><?php echo t('全部订单'); ?></div><div class="num"><?php echo (int)$stats['all']; ?></div><div class="hint"><?php echo t('含已取消'); ?></div></div>
+    <div class="stat orange"><div class="bar"></div><div class="label"><?php echo t('待付款'); ?></div><div class="num"><?php echo (int)$stats['pending']; ?></div><div class="hint">¥<?php echo number_format($stats['pending_amount'], 2); ?></div></div>
+    <div class="stat"><div class="bar"></div><div class="label"><?php echo t('待发货'); ?></div><div class="num"><?php echo (int)$stats['paid']; ?></div><div class="hint"><?php echo t('已付款、还没发'); ?></div></div>
+    <div class="stat green"><div class="bar"></div><div class="label"><?php echo t('累计成交'); ?></div><div class="num">¥<?php echo number_format($stats['revenue'], 2); ?></div><div class="hint"><?php echo t('已付款+已发货+已完成'); ?></div></div>
   </div>
   <?php if (!Shop::enabled()): ?>
     <div class="notice warn" style="margin:0 0 12px">
@@ -34,9 +45,9 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
     <?php
     $labels = array('' => t('全部'), 'pending' => t('待付款'), 'paid' => t('已付款'), 'shipped' => t('已发货'), 'done' => t('已完成'), 'cancelled' => t('已取消'));
     foreach ($labels as $k => $n):
-        $cnt = Shop::countOrders($k);
+        $cnt = $k === '' ? $stats['all'] : $stats[$k];
     ?>
-      <a class="btn small <?php echo $status === $k ? 'primary' : ''; ?>" href="<?php echo e(admin_url('p=orders&status=' . $k)); ?>"><?php echo e($n); ?>（<?php echo $cnt; ?>）</a>
+      <a class="btn small <?php echo $status === $k ? 'primary' : ''; ?>" href="<?php echo e(admin_url('p=orders&status=' . $k)); ?>"><?php echo e($n); ?>（<?php echo (int)$cnt; ?>）</a>
     <?php endforeach; ?>
   </div>
 
@@ -63,7 +74,7 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
               <td><code><?php echo e($o['order_no']); ?></code></td>
               <td>
                 <?php if ((int)$o['post_id'] > 0): ?>
-                  <a href="<?php echo e(post_url(array('id' => $o['post_id'], 'slug' => isset($o['slug']) ? $o['slug'] : '', 'type' => 'post'))); ?>" target="_blank"><?php echo e($o['title']); ?></a>
+                  <a href="<?php echo e(post_url(array('id' => $o['post_id'], 'slug' => isset($o['post_slug']) ? $o['post_slug'] : '', 'type' => isset($o['post_type']) && $o['post_type'] ? $o['post_type'] : 'product'))); ?>" target="_blank"><?php echo e($o['title']); ?></a>
                 <?php else: ?><?php echo e($o['title']); ?><?php endif; ?>
                 <div class="hint">× <?php echo (int)$o['qty']; ?></div>
               </td>

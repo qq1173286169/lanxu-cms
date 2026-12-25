@@ -191,6 +191,14 @@ $titleMap = array(
     'profile' => t('个人资料'), 'chat' => t('在线客服'),
 );
 $pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
+// 当前正在编辑的内容类型：编辑页地址里没有 type 时按 ID 查一次，保证侧栏高亮和标题不串
+$__navType = get_val('type');
+if ($p === 'post-edit' && $__navType === '' && (int)get_val('id') > 0) {
+    $__navType = (string)DB::val('SELECT type FROM ' . DB::table('posts') . ' WHERE id=?', array((int)get_val('id')));
+}
+if ($p === 'posts' || $p === 'post-edit') {
+    $pageTitle = $__navType === 'product' ? t('产品展示') : ($__navType === 'page' ? t('独立页面') : t('文章管理'));
+}
 // 站长专属页面：即使手输地址，编辑账号也进不去
 if (in_array($p, array('settings', 'optimize', 'users', 'logs', 'chat-settings'), true) && !Auth::isSuper()) {
     $p = 'dashboard';
@@ -213,15 +221,16 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
 <aside class="sidebar" id="sidebar">
   <div class="side-brand">
     <a href="<?php echo e(site_url('/admin/')); ?>">
-      <span class="brand-logo">陈</span>
+      <span class="brand-logo"><?php echo e(mb_substr(opt('site_name', 'M'), 0, 1, 'UTF-8')); ?></span>
       <span class="brand-text"><?php echo e(opt('site_name')); ?><small>MoYu CMS v<?php echo APP_VERSION; ?></small></span>
     </a>
   </div>
   <nav class="side-nav">
     <div class="nav-group"><?php echo t('内容'); ?></div>
     <a class="nav-link <?php echo $p === 'dashboard' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=dashboard')); ?>"><i class="ico">▤</i><?php echo t('控制台'); ?></a>
-    <a class="nav-link <?php echo in_array($p, array('posts', 'post-edit'), true) ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts')); ?>"><i class="ico">✎</i><?php echo t('文章管理'); ?><span class="badge"><?php echo $counts['posts']; ?></span></a>
-    <a class="nav-link <?php echo (get_val('type') === 'product' && $p === 'posts') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><i class="ico">◈</i><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
+    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType !== 'product' && $__navType !== 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts')); ?>"><i class="ico">✎</i><?php echo t('文章管理'); ?><span class="badge"><?php echo $counts['posts']; ?></span></a>
+    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'product') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><i class="ico">◈</i><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
+    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=page')); ?>"><i class="ico">▤</i><?php echo t('独立页面'); ?></a>
     <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><i class="ico">🧾</i><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
     <a class="nav-link <?php echo $p === 'categories' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=categories')); ?>"><i class="ico">☰</i><?php echo t('分类管理'); ?></a>
     <?php if (Auth::isSuper()): ?>

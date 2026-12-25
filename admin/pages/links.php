@@ -35,12 +35,16 @@ if (get_val('action') === 'check' && isset($_GET['_token']) && hash_equals(Secur
     $failCount = 0;
     foreach ($list as $l) {
         list($hit, $code, $msg) = link_backlink_check($l['url']);
-        DB::update('links', array(
-            'backlink' => $hit === true ? 1 : 0,
+        $data = array(
             'checked_at' => date('Y-m-d H:i:s'),
             'http_code' => (int)$code,
-        ), 'id=:w_id', array('w_id' => (int)$l['id']));
-        if ($hit === true) { $okCount++; } else { $failCount++; }
+        );
+        // 只有真正抓到页面才改「是否回链」；超时/打不开时保留上次结果，避免一次网络抖动把友链全隐藏
+        if ((int)$code > 0) {
+            $data['backlink'] = $hit === true ? 1 : 0;
+        }
+        DB::update('links', $data, 'id=:w_id', array('w_id' => (int)$l['id']));
+        if ($hit === true) { $okCount++; } elseif ((int)$code === 0) { $failCount++; $msg .= '（连接失败）'; } else { $failCount++; }
         audit('友链回链检测', $l['name'] . ' → ' . $msg . '（HTTP ' . (int)$code . '）', 'link');
     }
     flash($failCount > 0 ? 'warning' : 'success', sprintf(t('回链检测完成：%d 个已回链，%d 个未检测到回链'), $okCount, $failCount));
@@ -65,7 +69,7 @@ $rows = DB::all('SELECT * FROM ' . DB::table('links') . ' ORDER BY sort ASC, id 
     <div class="card-head">
       <h2><?php echo t('友情链接'); ?></h2><span class="pill"><?php echo count($rows); ?></span>
       <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
-        <a class="btn small" href="<?php echo e(admin_url('p=links&action=check&_token=' . urlencode(Security::csrfToken()))); ?>"><?php echo t('检测全部回链'); ?></a>
+        <a class="btn small" href="<?php echo e(admin_url('p=links&action=check&_token=' . urlencode(Security::csrfToken()))); ?>"><?php echo t('一键检测回链'); ?></a>
       </div>
     </div>
     <form method="post" class="inline-form" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -88,13 +92,16 @@ $rows = DB::all('SELECT * FROM ' . DB::table('links') . ' ORDER BY sort ASC, id 
               $bl = isset($l['backlink']) ? (int)$l['backlink'] : 0;
               if ($bl === 1) {
                   echo '<span class="pill green">' . t('已回链') . '</span>';
+              } elseif (!empty($l['checked_at']) && (int)$l['http_code'] === 0) {
+                  echo '<span class="pill orange">' . t('访问失败') . '</span>';
               } elseif (!empty($l['checked_at'])) {
                   echo '<span class="pill">' . t('无回链') . '</span>';
               } else {
                   echo '<span class="pill">' . t('未检测') . '</span>';
               }
               if (!empty($l['checked_at'])) {
-                  echo '<div class="hint" style="font-size:11px">HTTP ' . (int)$l['http_code'] . ' · ' . e(date('m-d H:i', strtotime($l['checked_at']))) . '</div>';
+                  $codeTxt = (int)$l['http_code'] > 0 ? 'HTTP ' . (int)$l['http_code'] : t('无法连接');
+                  echo '<div class="hint" style="font-size:11px">' . e($codeTxt) . ' · ' . e(date('m-d H:i', strtotime($l['checked_at']))) . '</div>';
               }
               ?>
             </td>

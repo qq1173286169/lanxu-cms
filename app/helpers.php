@@ -1147,7 +1147,19 @@ function render_menu_mobile()
         if ($r[1] === '') {
             continue;
         }
-        $html .= '<li><a href="' . e($r[1]) . '">' . e($r[0]) . '</a></li>';
+        $html .= '<li><a href="' . e($r[1]) . '">' . e($r[0]) . '</a>';
+        // 手机端把子分类直接铺开：汉堡菜单里没有 hover，二级菜单必须能点到
+        if ($it['type'] === 'category') {
+            $kids = category_children((int)$it['ref']);
+            if ($kids) {
+                $html .= '<ul class="m-sub">';
+                foreach ($kids as $kid) {
+                    $html .= '<li><a href="' . e(category_url($kid)) . '">' . e($kid['name']) . '</a></li>';
+                }
+                $html .= '</ul>';
+            }
+        }
+        $html .= '</li>';
     }
     return $html;
 }

@@ -134,10 +134,38 @@ class Shop
 
     public static function listOrders($status = '', $limit = 20, $offset = 0)
     {
-        if ($status === '') {
-            return DB::all('SELECT * FROM ' . DB::table('orders') . ' ORDER BY id DESC LIMIT ' . (int)$offset . ',' . (int)$limit);
+        // 带上商品的 slug/type，后台点订单里的商品名才能跳到正确地址（产品是 /product/xxx，不是 /post/xxx）
+        $sql = 'SELECT o.*, p.slug AS post_slug, p.type AS post_type, p.cover AS post_cover'
+            . ' FROM ' . DB::table('orders') . ' o LEFT JOIN ' . DB::table('posts') . ' p ON p.id=o.post_id';
+        if ($status !== '') {
+            $sql .= ' WHERE o.status=?';
         }
-        return DB::all('SELECT * FROM ' . DB::table('orders') . ' WHERE status=? ORDER BY id DESC LIMIT ' . (int)$offset . ',' . (int)$limit, array($status));
+        $sql .= ' ORDER BY o.id DESC LIMIT ' . (int)$offset . ',' . (int)$limit;
+        return $status === '' ? DB::all($sql) : DB::all($sql, array($status));
+    }
+
+    /** 订单概览：一次 GROUP BY 拿到各状态数量与金额，避免状态标签逐个 COUNT */
+    public static function stats()
+    {
+        $out = array(
+            'all' => 0, 'pending' => 0, 'paid' => 0, 'shipped' => 0, 'done' => 0, 'cancelled' => 0,
+            'revenue' => 0.0, 'pending_amount' => 0.0,
+        );
+        $rows = DB::all('SELECT status, COUNT(*) AS c, SUM(amount) AS s FROM ' . DB::table('orders') . ' GROUP BY status');
+        foreach ($rows as $r) {
+            $k = (string)$r['status'];
+            if (!isset($out[$k])) {
+                continue;
+            }
+            $out[$k] = (int)$r['c'];
+            $out['all'] += (int)$r['c'];
+            if (in_array($k, array('paid', 'shipped', 'done'), true)) {
+                $out['revenue'] += (float)$r['s'];
+            } elseif ($k === 'pending') {
+                $out['pending_amount'] = (float)$r['s'];
+            }
+        }
+        return $out;
     }
 
     public static function countOrders($status = '')

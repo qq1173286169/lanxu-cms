@@ -99,7 +99,7 @@ $typeNames = array(
 <div class="page-head">
   <div>
     <h1><?php echo t('导航菜单'); ?></h1>
-    <p class="muted"><?php echo t('这里决定前台顶部显示哪些入口、叫什么名字、什么顺序；关掉的项前台不再出现，但页面本身还能访问。'); ?></p>
+    <p class="muted"><?php echo t('这里决定前台顶部显示哪些入口、叫什么名字、什么顺序；关掉的项前台不再出现，但页面本身还能访问。'); ?><br><?php echo t('分类如果下面还有子分类，前台会自动变成下拉的二级菜单，手机端在汉堡菜单里缩进显示，不用单独设置。'); ?></p>
   </div>
   <div style="display:flex;gap:8px">
     <a class="btn" href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('前台看效果'); ?></a>

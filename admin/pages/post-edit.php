@@ -12,7 +12,7 @@ if (!$post) {
         'id' => 0, 'type' => in_array($type, array('product', 'page'), true) ? $type : 'post',
         'title' => '', 'slug' => '', 'summary' => '', 'content' => '', 'cover' => '', 'category_id' => 0,
         'status' => 'publish', 'is_top' => 0, 'allow_comment' => 1, 'views' => 0, 'likes' => 0,
-        'price' => '', 'product_url' => '', 'gallery' => '', 'seo_title' => '', 'seo_keywords' => '',
+        'price' => '', 'product_url' => '', 'gallery' => '', 'stock' => -1, 'sku' => '', 'seo_title' => '', 'seo_keywords' => '',
         'seo_description' => '', 'canonical' => '', 'published_at' => date('Y-m-d H:i:s'), 'created_at' => '', 'updated_at' => '',
     );
 }
@@ -41,7 +41,9 @@ if (is_post()) {
         'seo_keywords' => mb_substr(post_val('seo_keywords'), 0, 255),
         'seo_description' => mb_substr(post_val('seo_description'), 0, 500),
         'canonical' => mb_substr(post_val('canonical'), 0, 255),
-        'price' => post_val('price') === '' ? null : (float)post_val('price'),
+        'price' => post_val('price') === '' ? null : max(0, (float)post_val('price')),
+        'stock' => post_val('stock') === '' ? -1 : max(-1, (int)post_val('stock')),
+        'sku' => mb_substr(post_val('sku'), 0, 60),
         'product_url' => mb_substr(post_val('product_url'), 0, 255),
         'gallery' => trim(post_val('gallery')),
         // 访问密码：留空表示公开；填了就存哈希，前台输对才显示正文
@@ -320,8 +322,14 @@ foreach ($__mediaRows as $__m) {
       <?php if ($isProduct): ?>
       <div class="card">
         <div class="card-head"><h2><?php echo t('产品信息'); ?></h2></div>
-        <div class="field"><label class="f"><?php echo t('售价（元）'); ?></label><input type="text" name="price" value="<?php echo e($post['price']); ?>" placeholder="9800.00"></div>
-        <div class="field"><label class="f"><?php echo t('购买 / 咨询链接'); ?></label><input type="url" name="product_url" value="<?php echo e($post['product_url']); ?>" placeholder="https://"></div>
+        <div class="form-row">
+          <div class="field"><label class="f"><?php echo t('售价（元）'); ?></label><input type="text" name="price" value="<?php echo e($post['price']); ?>" placeholder="9800.00"></div>
+          <div class="field"><label class="f"><?php echo t('库存'); ?><span class="muted"><?php echo t('填 -1 表示不限库存'); ?></span></label><input type="number" name="stock" value="<?php echo e(isset($post['stock']) ? $post['stock'] : -1); ?>" min="-1"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label class="f"><?php echo t('商品编号 SKU'); ?><span class="muted"><?php echo t('可选，方便对账'); ?></span></label><input type="text" name="sku" value="<?php echo e(isset($post['sku']) ? $post['sku'] : ''); ?>" placeholder="A-001"></div>
+          <div class="field"><label class="f"><?php echo t('购买 / 咨询链接'); ?><span class="muted"><?php echo t('填了前台显示按钮，留空走站内下单'); ?></span></label><input type="url" name="product_url" value="<?php echo e($post['product_url']); ?>" placeholder="https://"></div>
+        </div>
         <div class="field"><label class="f"><?php echo t('产品图集'); ?><span class="muted"><?php echo t('每行一个图片地址'); ?></span></label><textarea name="gallery" style="min-height:90px"><?php echo e($post['gallery']); ?></textarea></div>
       </div>
       <?php endif; ?>
@@ -339,7 +347,7 @@ foreach ($__mediaRows as $__m) {
       <div class="card">
         <div class="card-head"><h2><?php echo t('别名 URL'); ?></h2></div>
         <input type="text" name="slug" id="postSlug" value="<?php echo e($post['slug']); ?>" placeholder="my-first-post">
-        <div class="hint"><?php echo t('将生成：'); ?><?php echo e(rtrim(opt('site_url'), '/')); ?>/post/<span id="slugEcho"><?php echo e($previewSlug); ?></span></div>
+        <div class="hint"><?php echo t('将生成：'); ?><?php echo e(rtrim(opt('site_url'), '/')); ?>/<?php echo $post['type'] === 'product' ? 'product' : ($post['type'] === 'page' ? 'page' : 'post'); ?>/<span id="slugEcho"><?php echo e($previewSlug); ?></span></div>
       </div>
 
       <div class="card">

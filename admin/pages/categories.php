@@ -50,6 +50,7 @@ $cats = DB::all('SELECT c.*, (SELECT COUNT(*) FROM ' . DB::table('posts') . ' p 
 <div class="two-col">
   <div class="card">
     <div class="card-head"><h2><?php echo t('分类列表'); ?></h2><span class="pill"><?php echo count($cats); ?></span></div>
+    <div class="hint" style="margin:-4px 0 10px"><?php echo t('只支持两级：把「父分类」选成另一个顶级分类就变成子分类；子分类会自动出现在导航菜单的下拉里。'); ?></div>
     <div class="table-wrap">
       <table class="data">
         <thead><tr><th><?php echo t('名称'); ?></th><th><?php echo t('别名'); ?></th><th><?php echo t('文章'); ?></th><th><?php echo t('排序'); ?></th><th><?php echo t('操作'); ?></th></tr></thead>

@@ -807,3 +807,8 @@ html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!im
   .chat-widget.chat-mobile .chat-bubble{max-width:84%;font-size:14px}
   .chat-widget.chat-mobile .chat-close{width:30px;height:30px;font-size:18px}
 }
+
+/* 手机端二级导航：缩进 + 左侧竖线，一眼看出层级 */
+.mobile-nav .m-sub{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;gap:2px}
+.mobile-nav .m-sub a{padding:8px 10px;font-size:13.5px;opacity:.88}
+.mobile-nav .m-sub a:hover,.mobile-nav .m-sub a:active{opacity:1}

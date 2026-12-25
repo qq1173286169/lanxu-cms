@@ -13,6 +13,7 @@ $stats = array(
 $recentLogs = DB::all('SELECT * FROM ' . DB::table('audit_logs') . ' ORDER BY id DESC LIMIT 12');
 $recentComments = DB::all('SELECT c.*, p.title FROM ' . DB::table('comments') . ' c LEFT JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id ORDER BY c.id DESC LIMIT 6');
 $cacheStats = Cache::stats();
+$orderStats = Shop::enabled() ? Shop::stats() : null;
 $mysqlVer = DB::val('SELECT VERSION()');
 $lastLogin = DB::one('SELECT * FROM ' . DB::table('audit_logs') . ' WHERE user_id=? AND action=\'登录成功\' ORDER BY id DESC LIMIT 1', array($user['id']));
 
@@ -58,6 +59,13 @@ foreach ($checks as $c) {
   <div class="stat orange"><div class="bar"></div><div class="label"><?php echo t('待审评论'); ?></div><div class="num"><?php echo $stats['pending']; ?></div><div class="hint"><?php echo t('共 %d 条评论', array($stats['comments'])); ?></div></div>
   <div class="stat green"><div class="bar"></div><div class="label"><?php echo t('累计浏览'); ?></div><div class="num"><?php echo int_compact($stats['views']); ?></div><div class="hint"><?php echo t('注册用户 %d 人', array($stats['users'])); ?></div></div>
   <div class="stat purple"><div class="bar"></div><div class="label"><?php echo t('附件占用'); ?></div><div class="num"><?php echo Uploader::humanSize($stats['att_size']); ?></div><div class="hint"><?php echo t('共 %d 个文件', array($stats['attachments'])); ?></div></div>
+  <?php if ($orderStats): ?>
+  <a class="stat green" href="<?php echo e(admin_url('p=orders')); ?>" style="text-decoration:none;color:inherit">
+    <div class="bar"></div><div class="label"><?php echo t('产品订单'); ?></div>
+    <div class="num"><?php echo (int)$orderStats['all']; ?></div>
+    <div class="hint"><?php echo t('待付款 %d · 待发货 %d', array($orderStats['pending'], $orderStats['paid'])); ?></div>
+  </a>
+  <?php endif; ?>
 </div>
 
 <div class="two-col">
