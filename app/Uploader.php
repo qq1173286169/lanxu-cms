@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 附件上传（MIME + 扩展名双重校验、图片压缩 / WebP）
+ * 岚序 - 附件上传（MIME + 扩展名双重校验、图片压缩 / WebP）
  */
 class Uploader
 {

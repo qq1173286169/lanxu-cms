@@ -26,6 +26,17 @@ if (get_val('action') === 'delete' && isset($_GET['_token']) && hash_equals(Secu
     flash('success', t('已删除'));
     redirect('/admin/index.php?p=links');
 }
+if (get_val('action') === 'toggle' && isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
+    $id = (int)get_val('id');
+    $row = DB::one('SELECT id,name,status FROM ' . DB::table('links') . ' WHERE id=?', array($id));
+    if ($row) {
+        $new = (int)$row['status'] === 1 ? 0 : 1;
+        DB::update('links', array('status' => $new), 'id=:w_id', array('w_id' => $id));
+        audit('切换友链显示', $row['name'] . ' → ' . ($new ? '显示' : '隐藏'), 'link');
+        flash('success', $new ? t('已在前台显示') : t('已从前台隐藏（后台仍保留）'));
+    }
+    redirect(admin_url('p=links'));
+}
 if (get_val('action') === 'check' && isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
     $id = (int)get_val('id');
     $list = $id > 0
@@ -109,6 +120,7 @@ $rows = DB::all('SELECT * FROM ' . DB::table('links') . ' ORDER BY sort ASC, id 
             <td><?php echo (int)$l['sort']; ?></td>
             <td style="white-space:nowrap">
               <a href="<?php echo e(admin_url('p=links&action=check&id=' . $l['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>"><?php echo t('检测'); ?></a>
+              · <a href="<?php echo e(admin_url('p=links&action=toggle&id=' . $l['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>"><?php echo (int)$l['status'] === 1 ? t('隐藏') : t('显示'); ?></a>
               <a class="danger" style="margin-left:8px" href="<?php echo e(admin_url('p=links&action=delete&id=' . $l['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo t('确定删除？'); ?>"><?php echo t('删除'); ?></a>
             </td>
           </tr>

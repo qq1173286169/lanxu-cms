@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 极简 SMTP 发信（零依赖，纯 socket 实现）
+ * 岚序 - 极简 SMTP 发信（零依赖，纯 socket 实现）
  *
  * 支持三种加密方式：
  *   ssl  —— 465 端口，连上就是 TLS（QQ / 163 / 阿里云企业邮常用）
@@ -33,7 +33,7 @@ class Mailer
         $user = (string)opt('smtp_user', '');
         $pass = (string)opt('smtp_pass', '');
         $from = trim((string)opt('mail_from', '')) !== '' ? trim((string)opt('mail_from', '')) : $user;
-        $siteName = (string)opt('site_name', 'MoYu CMS');
+        $siteName = (string)opt('site_name', 'Lanxu CMS');
 
         $remote = ($secure === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
         $ctx = stream_context_create(array('ssl' => array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true)));
@@ -122,7 +122,7 @@ class Mailer
             'MIME-Version: 1.0',
             'Content-Type: text/html; charset=UTF-8',
             'Content-Transfer-Encoding: base64',
-            'X-Mailer: MoYu CMS',
+            'X-Mailer: Lanxu CMS',
         );
         $body = chunk_split(base64_encode($html), 76, "\r\n");
         $data = implode("\r\n", $headers) . "\r\n\r\n" . $body;
@@ -140,7 +140,7 @@ class Mailer
     /** 统一邮件外壳，保证各处验证码邮件样式一致 */
     public static function wrap($title, $bodyHtml)
     {
-        $site = e(opt('site_name', 'MoYu CMS'));
+        $site = e(opt('site_name', 'Lanxu CMS'));
         $url = e(site_url('/'));
         return '<div style="max-width:560px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,\'Helvetica Neue\',Arial,\'PingFang SC\',\'Microsoft YaHei\',sans-serif;color:#1f2937">'
             . '<div style="padding:22px 0;border-bottom:1px solid #eef1f6"><a href="' . $url . '" style="font-size:18px;font-weight:700;color:#2563eb;text-decoration:none">' . $site . '</a></div>'

@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 在线客服
+ * 岚序 - 在线客服
  *
  * 设计目标：
  *   1. 访客不用注册也能聊，右下角气泡点开即用
@@ -261,11 +261,23 @@ class Chat
     public static function unblockIp($ip)
     {
         $ip = trim((string)$ip);
+        if ($ip === '') {
+            return false;
+        }
         $list = array();
         foreach (self::blockedIps() as $one) {
-            if ($one !== $ip) {
-                $list[] = $one;
+            // 精确匹配直接移除；如果是 114.114.114.* 这种网段规则，也一并移除，
+            // 否则会出现「点了解除但 isBlocked 仍然为真」的假解除。
+            if ($one === $ip) {
+                continue;
             }
+            if (substr($one, -2) === '.*') {
+                $prefix = substr($one, 0, -1);
+                if (strpos($ip, $prefix) === 0) {
+                    continue;
+                }
+            }
+            $list[] = $one;
         }
         opt_set('chat_blocked_ips', implode("\n", $list));
         Cache::flush();
@@ -288,7 +300,7 @@ class Chat
             . t('时间：') . date('Y-m-d H:i:s') . '<br>'
             . t('IP：') . e(Security::ip()) . '</p>'
             . '<div style="padding:12px 14px;background:#f6f8fb;border-radius:10px;line-height:1.9">' . nl2br(e($content)) . '</div>';
-        return Mailer::send($to, '【' . opt('site_name', 'MoYu CMS') . '】' . t('新的客服留言'), Mailer::wrap(t('新的客服留言'), $body));
+        return Mailer::send($to, '【' . opt('site_name', 'Lanxu CMS') . '】' . t('新的客服留言'), Mailer::wrap(t('新的客服留言'), $body));
     }
 
     public static function log($msg)

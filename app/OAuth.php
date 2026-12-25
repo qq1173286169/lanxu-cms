@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 第三方登录（QQ / 微信 / 微博 / Gitee / GitHub OAuth2.0）
+ * 岚序 - 第三方登录（QQ / 微信 / 微博 / Gitee / GitHub OAuth2.0）
  * 回调地址统一为：{站点地址}/oauth/{provider}/callback
  */
 class OAuth
@@ -75,7 +75,7 @@ class OAuth
                 CURLOPT_TIMEOUT => 15,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_USERAGENT => 'MoYuCMS/1.0',
+                CURLOPT_USERAGENT => 'LanxuCMS/1.0',
             ));
             if ($headers) {
                 curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
@@ -154,7 +154,7 @@ class OAuth
             if (empty($tk['access_token'])) {
                 return array('ok' => false, 'msg' => 'GitHub 获取 access_token 失败：' . (isset($tk['error_description']) ? $tk['error_description'] : '未知错误'));
             }
-            $h = array('Authorization: Bearer ' . $tk['access_token'], 'Accept: application/vnd.github+json', 'User-Agent: MoYuCMS');
+            $h = array('Authorization: Bearer ' . $tk['access_token'], 'Accept: application/vnd.github+json', 'User-Agent: LanxuCMS');
             $ui = self::json(self::http('https://api.github.com/user', null, $h));
             if (empty($ui['id'])) {
                 return array('ok' => false, 'msg' => 'GitHub 获取用户信息失败');

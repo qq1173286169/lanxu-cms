@@ -242,6 +242,11 @@ body.editor-lock{overflow:hidden}
 .editor,.editor-body,.editor-toolbar,.editor-head{min-width:0;max-width:100%}
 .editor-toolbar button{max-width:100%}
 .editor-head{flex-wrap:wrap}
+@media (max-width:640px){
+  .card-head{flex-wrap:wrap;gap:3px}
+  .card-head h2{flex:1;min-width:70%;line-height:1.5}
+  .card-head h2 .hint{display:block;margin-top:2px;font-weight:400}
+}
 @media (max-width:520px){
   .ed-head-right{font-size:11px;gap:8px}
   .editor-toolbar{padding:8px 10px;gap:8px}
@@ -394,4 +399,54 @@ textarea.ed-title-input:focus{outline:none;box-shadow:none}
   .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:8px}
   .tabs::-webkit-scrollbar{display:none}
   .tabs a{flex:0 0 auto;white-space:nowrap}
+}
+
+/* ===== v1.6.0 验证码背景图库：多图上传、单张删除 ===== */
+.captcha-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:8px 0 12px}
+.captcha-shot{position:relative;margin:0;border:1px solid #e3e9f2;border-radius:12px;overflow:hidden;background:#f7f9fc;aspect-ratio:4/1.6}
+.captcha-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.captcha-shot .captcha-del{position:absolute;right:6px;top:6px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(15,23,42,.72);color:#fff;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;opacity:0;transition:.16s;backdrop-filter:blur(4px)}
+.captcha-shot:hover .captcha-del,.captcha-shot:focus-within .captcha-del{opacity:1}
+.captcha-shot .captcha-del:hover{background:#dc2626}
+.captcha-empty{grid-column:1/-1;border:1px dashed #d8e0ec;border-radius:12px;padding:22px;text-align:center;color:#7b8798;background:#fbfcfe}
+.captcha-empty strong{display:block;color:#3f4b5c;margin-bottom:4px}
+.captcha-empty span{font-size:12.5px}
+.captcha-add-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.captcha-add-row .btn{cursor:pointer}
+@media(max-width:640px){.captcha-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.captcha-shot .captcha-del{opacity:1}}
+
+/* 编辑器外链视频 */
+.video-embed{position:relative;margin:1.2em 0;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#0b1220}
+.video-embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+/* ===== v1.6.0 编辑器代码块弹窗（手机端优先） ===== */
+.ed-code-ico{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:-.5px}
+.ed-code-modal{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:18px}
+.ed-code-backdrop{position:absolute;inset:0;background:rgba(8,12,22,.6);backdrop-filter:blur(6px)}
+.ed-code-card{position:relative;width:min(680px,100%);max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 30px 90px rgba(2,6,23,.38);overflow:hidden}
+.ed-code-head{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid #eef2f8}
+.ed-code-head h3{margin:0;font-size:16px}
+.ed-code-x{border:0;background:transparent;font-size:24px;line-height:1;color:#94a3b8;cursor:pointer}
+.ed-code-row{display:flex;align-items:center;gap:12px;padding:12px 18px 0;flex-wrap:wrap}
+.ed-code-row label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#475569;font-weight:600;white-space:nowrap}
+.ed-code-row select{padding:7px 10px;border:1px solid #dbe3ee;border-radius:8px;background:#f8fafc;font-size:13px}
+.ed-code-row span{font-size:12px;color:#94a3b8}
+.ed-code-card textarea{flex:1;min-height:240px;margin:12px 18px;padding:13px 14px;border:1px solid #dbe3ee;border-radius:10px;background:#0c1424;color:#dbe6f5;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.7;resize:vertical;tab-size:4}
+.ed-code-foot{display:flex;justify-content:flex-end;gap:9px;padding:0 18px 16px}
+@media(max-width:640px){
+  .ed-code-modal{padding:10px;align-items:flex-end}
+  .ed-code-card{max-height:88vh;border-radius:16px 16px 12px 12px}
+  .ed-code-card textarea{min-height:150px;margin:10px 14px;font-size:14px}
+  .ed-code-head{padding:13px 14px}
+  .ed-code-row{padding:10px 14px 0}
+  .ed-code-foot{padding:0 14px 14px}
+}
+.ed-code-modal[hidden]{display:none}
+
+/* v1.6.0 编辑器内的代码块：不要出现白底白字的两条横杠 */
+.editor-area pre{background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:10px;overflow:auto;font-size:13px;line-height:1.75;white-space:pre}
+.editor-area pre code{display:block;background:transparent!important;color:inherit!important;padding:0!important;border:0!important;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:inherit;white-space:pre}
+@media (max-width:820px){
+  .ed-primary{flex-wrap:nowrap;overflow:hidden}
+  .ed-primary .ed-select{width:auto;min-width:0;flex:1 1 0%;font-size:12.5px;padding:7px 8px}
 }

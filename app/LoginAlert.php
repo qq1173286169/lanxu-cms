@@ -58,7 +58,7 @@ class LoginAlert
                 return;
             }
 
-            $site = (string)opt('site_name', 'MoYu CMS');
+            $site = (string)opt('site_name', 'Lanxu CMS');
             $subject = '【' . $site . '】管理员登录提醒';
             $rows = array(
                 '账号' => (string)$user['username'] . '（' . $role . '）',
@@ -191,14 +191,14 @@ class LoginAlert
                     CURLOPT_MAXREDIRS => 2,
                     CURLOPT_SSL_VERIFYPEER => false,
                     CURLOPT_SSL_VERIFYHOST => 0,
-                    CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MoYuCMS/' . APP_VERSION . ')',
+                    CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; LanxuCMS/' . APP_VERSION . ')',
                 ));
                 $out = curl_exec($ch);
                 curl_close($ch);
                 return is_string($out) ? $out : '';
             }
             $ctx = stream_context_create(array(
-                'http' => array('timeout' => 0.9, 'header' => "User-Agent: Mozilla/5.0 (compatible; MoYuCMS/" . APP_VERSION . ")\r\n"),
+                'http' => array('timeout' => 0.9, 'header' => "User-Agent: Mozilla/5.0 (compatible; LanxuCMS/" . APP_VERSION . ")\r\n"),
                 'ssl' => array('verify_peer' => false, 'verify_peer_name' => false),
             ));
             $out = @file_get_contents($url, false, $ctx);

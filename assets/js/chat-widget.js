@@ -1,4 +1,4 @@
-/*! 在线客服前端 | MoYu CMS | 未经授权禁止复制 */
+/*! 在线客服前端 | Lanxu CMS | 未经授权禁止复制 */
 (function () {
   var root = document.getElementById('chatWidget');
   if (!root) return;

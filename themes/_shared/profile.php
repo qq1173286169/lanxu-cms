@@ -49,9 +49,9 @@ foreach ($protectPresets as $__pk => $__pv) {
     <?php endif; ?>
     <p><?php echo e($user['bio'] !== '' ? $user['bio'] : t('这个人很懒，什么都没写')); ?></p>
     <div class="pstats">
-      <div><strong><?php echo (int)$stats['published']; ?></strong><span><?php echo t('文章'); ?></span></div>
-      <div><strong><?php echo (int)$stats['views']; ?></strong><span><?php echo t('阅读'); ?></span></div>
-      <div><strong><?php echo (int)$stats['comments']; ?></strong><span><?php echo t('评论'); ?></span></div>
+      <a href="<?php echo e(site_url('/profile?tab=posts')); ?>"><strong><?php echo (int)$stats['published']; ?></strong><span><?php echo t('文章'); ?></span></a>
+      <a href="<?php echo e(site_url('/profile?tab=posts')); ?>"><strong><?php echo (int)$stats['views']; ?></strong><span><?php echo t('阅读'); ?></span></a>
+      <a href="<?php echo e(site_url('/profile?tab=comments')); ?>"><strong><?php echo (int)$stats['comments']; ?></strong><span><?php echo t('评论'); ?></span></a>
     </div>
     <div class="links">
       <?php if ($writeEnable): ?><a class="btn-primary" style="display:block;text-align:center;margin-bottom:8px" href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写文章'); ?></a><?php endif; ?>
@@ -82,10 +82,10 @@ foreach ($protectPresets as $__pk => $__pv) {
         <div class="rh-bar"><i style="width:<?php echo (int)round($roleLevel / 7 * 100); ?>%"></i></div>
       </div>
       <div class="pcard-grid">
-        <div class="pc"><span><?php echo t('已发布'); ?></span><strong><?php echo (int)$stats['published']; ?></strong></div>
-        <div class="pc"><span><?php echo t('草稿 / 待审'); ?></span><strong><?php echo (int)$stats['draft']; ?></strong></div>
-        <div class="pc"><span><?php echo t('总阅读'); ?></span><strong><?php echo (int)$stats['views']; ?></strong></div>
-        <div class="pc"><span><?php echo t('获赞'); ?></span><strong><?php echo (int)$stats['likes']; ?></strong></div>
+        <a class="pc" href="<?php echo e(site_url('/profile?tab=posts')); ?>"><span><?php echo t('已发布'); ?> →</span><strong><?php echo (int)$stats['published']; ?></strong></a>
+        <a class="pc" href="<?php echo e(site_url('/profile?tab=posts')); ?>"><span><?php echo t('草稿 / 待审'); ?> →</span><strong><?php echo (int)$stats['draft']; ?></strong></a>
+        <a class="pc" href="<?php echo e(site_url('/profile?tab=posts')); ?>"><span><?php echo t('总阅读'); ?> →</span><strong><?php echo (int)$stats['views']; ?></strong></a>
+        <a class="pc" href="<?php echo e(author_url($user)); ?>"><span><?php echo t('获赞'); ?> ↗</span><strong><?php echo (int)$stats['likes']; ?></strong></a>
       </div>
 
       <?php if ($myPosts): ?>
@@ -109,6 +109,8 @@ foreach ($protectPresets as $__pk => $__pv) {
         <div class="pquick">
           <?php if ($writeEnable): ?><a href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写一篇新文章'); ?></a><?php endif; ?>
           <a href="<?php echo e(site_url('/profile?tab=posts')); ?>">▤ <?php echo t('管理我的文章'); ?></a>
+          <?php if (opt('friend_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/friends')); ?>">👥 <?php echo t('我的好友'); ?></a><?php endif; ?>
+          <?php if (opt('message_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/messages')); ?>">💬 <?php echo t('消息中心'); ?><?php $__um = Social::unread((int)$user['id']); if ($__um > 0): ?> <em class="pill"><?php echo (int)$__um; ?></em><?php endif; ?></a><?php endif; ?>
           <a href="<?php echo e(site_url('/profile?tab=security')); ?>">🔒 <?php echo t('修改密码'); ?></a>
           <a href="<?php echo e(site_url('/profile?tab=accounts')); ?>">🔗 <?php echo t('绑定第三方账号'); ?></a>
         </div>

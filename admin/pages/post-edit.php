@@ -161,11 +161,22 @@ foreach ($__mediaRows as $__m) {
                 <option value="blockquote"><?php echo t('引用'); ?></option>
                 <option value="pre"><?php echo t('代码块'); ?></option>
               </select>
+              <select id="fontSize" class="ed-select" title="<?php echo t('字号'); ?>">
+                <option value=""><?php echo t('字号'); ?></option>
+                <option value="14px">14 px</option>
+                <option value="16px">16 px</option>
+                <option value="18px">18 px</option>
+                <option value="20px">20 px</option>
+                <option value="24px">24 px</option>
+                <option value="28px">28 px</option>
+                <option value="32px">32 px</option>
+              </select>
               <span class="ed-divider"></span>
               <button type="button" data-cmd="bold" title="Ctrl+B"><b>B</b></button>
               <button type="button" data-cmd="italic" title="Ctrl+I"><i>I</i></button>
               <button type="button" data-cmd="link" title="Ctrl+K">🔗 <span class="ed-txt"><?php echo t('链接'); ?></span></button>
               <button type="button" data-cmd="image">🖼 <span class="ed-txt"><?php echo t('图片'); ?></span></button>
+              <button type="button" data-cmd="codeblock" title="<?php echo t('插入带语法高亮的代码块'); ?>"><span class="ed-code-ico">&lt;/&gt;</span> <span class="ed-txt"><?php echo t('代码'); ?></span></button>
               <button type="button" class="ed-more-btn" data-cmd="more"><?php echo t('更多'); ?> ▾</button>
             </div>
 
@@ -176,6 +187,13 @@ foreach ($__mediaRows as $__m) {
                 <button type="button" data-cmd="strike"><s>S</s></button>
                 <button type="button" data-cmd="highlight"><?php echo t('高亮'); ?></button>
                 <button type="button" data-cmd="color" class="ed-color"><span class="ed-swatch"></span><?php echo t('颜色'); ?></button>
+              </div>
+              <div class="ed-group">
+                <span class="ed-label"><?php echo t('字号'); ?></span>
+                <button type="button" data-cmd="font-size" data-size="14px">小</button>
+                <button type="button" data-cmd="font-size" data-size="16px">正文</button>
+                <button type="button" data-cmd="font-size" data-size="20px">大</button>
+                <button type="button" data-cmd="font-size" data-size="26px">特大</button>
               </div>
               <div class="ed-group">
                 <span class="ed-label"><?php echo t('对齐'); ?></span>
@@ -194,7 +212,10 @@ foreach ($__mediaRows as $__m) {
                 <span class="ed-label"><?php echo t('插入'); ?></span>
                 <button type="button" data-cmd="media"><?php echo t('媒体库'); ?></button>
                 <button type="button" data-cmd="file"><?php echo t('附件'); ?></button>
-                <button type="button" data-cmd="video"><?php echo t('视频'); ?></button>
+                <button type="button" data-cmd="video"><?php echo t('上传视频'); ?></button>
+                <button type="button" data-cmd="urlimage"><?php echo t('外链图片'); ?></button>
+                <button type="button" data-cmd="urlvideo"><?php echo t('外链视频'); ?></button>
+                <button type="button" data-cmd="codeblock"><?php echo t('代码块'); ?></button>
                 <button type="button" data-cmd="table"><?php echo t('表格'); ?></button>
                 <button type="button" data-cmd="callout"><?php echo t('提示框'); ?></button>
                 <button type="button" data-cmd="anchor"><?php echo t('锚点'); ?></button>
@@ -210,6 +231,8 @@ foreach ($__mediaRows as $__m) {
               <button type="button" data-cmd="italic"><i>I</i></button>
               <button type="button" data-cmd="link">🔗</button>
               <button type="button" data-cmd="image">🖼</button>
+              <button type="button" data-cmd="font-size" data-size="20px">字</button>
+              <button type="button" data-cmd="codeblock" title="<?php echo t('代码块'); ?>">&lt;/&gt;</button>
               <button type="button" class="ed-plus" data-cmd="slash">＋</button>
               <button type="button" data-cmd="more">⋯</button>
             </div>
@@ -249,6 +272,38 @@ foreach ($__mediaRows as $__m) {
           <div class="editor-foot">
             <span id="draftState"><?php echo t('草稿每 15 秒自动保存，误关闭也能恢复'); ?></span>
             <span class="ed-keys">Ctrl+B <?php echo t('加粗'); ?> · Ctrl+K <?php echo t('链接'); ?> · Ctrl+S <?php echo t('保存'); ?></span>
+          </div>
+        </div>
+        <div class="ed-code-modal" id="edCodeModal" hidden>
+          <div class="ed-code-backdrop" data-code-close></div>
+          <div class="ed-code-card" role="dialog" aria-modal="true" aria-labelledby="edCodeTitle">
+            <div class="ed-code-head">
+              <h3 id="edCodeTitle"><?php echo t('插入代码块'); ?></h3>
+              <button type="button" class="ed-code-x" data-code-close aria-label="<?php echo t('关闭'); ?>">×</button>
+            </div>
+            <div class="ed-code-row">
+              <label><?php echo t('语言'); ?>
+                <select id="edCodeLang">
+                  <option value="php">PHP</option>
+                  <option value="js">JavaScript</option>
+                  <option value="html">HTML</option>
+                  <option value="css">CSS</option>
+                  <option value="sql">SQL</option>
+                  <option value="json">JSON</option>
+                  <option value="bash">Bash / Shell</option>
+                  <option value="python">Python</option>
+                  <option value="java">Java</option>
+                  <option value="go">Go</option>
+                  <option value="plain">纯文本</option>
+                </select>
+              </label>
+              <span><?php echo t('前台会自动高亮；手机上也能直接粘贴。'); ?></span>
+            </div>
+            <textarea id="edCodeInput" spellcheck="false" placeholder="<?php echo t('在这里粘贴或输入代码…'); ?>"></textarea>
+            <div class="ed-code-foot">
+              <button type="button" class="btn small" data-code-close><?php echo t('取消'); ?></button>
+              <button type="button" class="btn primary" id="edCodeInsert"><?php echo t('插入代码'); ?></button>
+            </div>
           </div>
         </div>
       </div>

@@ -32,20 +32,21 @@ if (is_post() && post_val('act') !== '') {
     if (in_array($act, array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR'), true)) {
         $onlyFrag = $act === 'OPTIMIZE' && post_val('only_fragmented') === '1';
         $res = DbTool::maintain($act, $onlyFrag, $tables);
-        $msg = t('%s 完成：成功 %d 张，失败 %d 张，耗时 %d ms', array($act, $res['ok'], $res['fail'], $res['ms']));
+        $skip = isset($res['skip']) ? (int)$res['skip'] : 0;
+        $msg = t('%s 完成：成功 %d 张，失败 %d 张', array($act, $res['ok'], $res['fail'])) . ($skip > 0 ? t('，另有 %d 张当前数据库不支持该语法（已跳过，不影响数据）', array($skip)) : '') . t('，耗时 %d ms', array($res['ms']));
         if (!empty($res['note'])) {
             $msg = $res['note'];
         }
         $failDetail = array();
         foreach ($res['results'] as $r) {
-            if (!$r['ok']) {
+            if (!$r['ok'] && empty($r['skip'])) {
                 $failDetail[] = $r['table'] . '：' . $r['msg'];
             }
         }
-        audit('数据库维护', $act . ' 成功 ' . $res['ok'] . ' 张、失败 ' . $res['fail'] . ' 张', 'database');
+        audit('数据库维护', $act . ' 成功 ' . $res['ok'] . ' 张、失败 ' . $res['fail'] . ' 张' . ($skip > 0 ? '、跳过 ' . $skip . ' 张（库不支持）' : ''), 'database');
         // 完整结果留在页面上，方便逐张看哪张失败、为什么失败
         $_SESSION['db_maint'] = array('act' => $act, 'time' => date('Y-m-d H:i:s'), 'results' => $res['results']);
-        flash($res['fail'] ? 'error' : 'success', $msg . ($failDetail ? '；' . implode('；', array_slice($failDetail, 0, 3)) . (count($failDetail) > 3 ? ' 等 ' . count($failDetail) . ' 张，明细见下方' : '') : ''));
+        flash(($res['fail'] > 0) ? 'error' : 'success', $msg . ($failDetail ? '；' . implode('；', array_slice($failDetail, 0, 3)) . (count($failDetail) > 3 ? ' 等 ' . count($failDetail) . ' 张，明细见下方' : '') : ''));
         redirect(admin_url('p=optimize'));
     }
 

@@ -56,14 +56,18 @@ if ($__lcp !== '') {
 <style id="customCss"><?php echo opt('custom_css'); ?></style>
 <?php endif; ?>
 <style>:root{--brand:<?php echo e(theme_color()); ?>;--brand-2:<?php echo e(theme_color()); ?>}</style>
+<?php if (trim(opt('header_html')) !== ''): ?>
+<?php echo opt('header_html'); ?>
+<?php endif; ?>
 </head>
 <body data-avatar-fallback="<?php echo e(asset('/assets/img/avatar-default.png')); ?>" class="<?php echo e(body_class('theme-justnews-body')); ?>">
+<?php echo cookie_consent_boot(); ?>
 <header class="site-header jn-header">
   <div class="top-strip">
     <div class="container top-strip-inner">
       <span><?php echo date_fmt(date('Y-m-d'), locale() === 'en' ? 'l, M j, Y' : 'Y年m月d日'); ?> · <?php echo t('每日更新'); ?></span>
       <span class="strip-links">
-        <?php if (Auth::check()): ?><a href="<?php echo e(site_url('/profile')); ?>"><?php echo t('个人中心'); ?></a><?php else: ?><a href="<?php echo e(site_url('/login')); ?>"><?php echo t('登录'); ?></a><a href="<?php echo e(site_url('/register')); ?>"><?php echo t('注册'); ?></a><?php endif; ?>
+        <?php if (Auth::check()): ?><a href="<?php echo e(site_url('/profile')); ?>"><?php echo t('个人中心'); ?></a><?php if (opt('message_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/messages')); ?>"><?php echo t('消息'); ?><?php $__un = Social::unread((int)Auth::user()['id']); if ($__un > 0): ?><em class="nav-dot"><?php echo $__un > 99 ? '99+' : (int)$__un; ?></em><?php endif; ?></a><?php endif; ?><?php else: ?><a href="<?php echo e(site_url('/login')); ?>"><?php echo t('登录'); ?></a><a href="<?php echo e(site_url('/register')); ?>"><?php echo t('注册'); ?></a><?php endif; ?>
         <a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'EN'; ?></a>
       </span>
     </div>

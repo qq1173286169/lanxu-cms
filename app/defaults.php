@@ -4,7 +4,7 @@
  */
 return array(
     // 站点基础
-    'site_name' => '陈雄博客',
+    'site_name' => '岚序',
     'site_subtitle' => '记录技术、产品与生活',
     'site_url' => '',
     'site_logo' => '',
@@ -17,6 +17,24 @@ return array(
     'site_police' => '',
     'site_police_link' => '',
     'footer_text' => '',
+    // 页脚可配置项：每一项都能单独关，不再硬编码版权和栏目
+    'footer_show_brand' => '1',
+    'footer_brand_title' => '',
+    'footer_show_brand_text' => '1',
+    'footer_brand_text' => '',
+    'footer_show_copyright' => '1',
+    'footer_copyright' => '© {year} {site}. 保留所有权利',
+    'footer_show_quicknav' => '0',
+    'footer_quicknav_title' => '快速导航',
+    'footer_quick_links' => '',
+    'footer_show_categories' => '0',
+    'footer_categories_title' => '分类',
+    'footer_show_language' => '1',
+    'footer_show_privacy' => '1',
+    'privacy_enable' => '1',
+    'privacy_title' => '隐私政策',
+    'privacy_footer_label' => '隐私政策',
+    'privacy_content' => '',
     'contact_email' => '',
     'default_locale' => 'zh-cn',
     'timezone' => 'Asia/Shanghai',
@@ -52,6 +70,9 @@ return array(
     // 自定义外观（仅管理员可见，谨慎填写）
     'custom_css' => '',
     'custom_js' => '',
+    // 站长平台 HTML 校验、统计脚本等放在 <head> 末尾；页脚自定义 HTML 可替代默认版权行
+    'header_html' => '',
+    'footer_html' => '',
     'maintenance' => '0',
 
     // SEO
@@ -98,6 +119,13 @@ return array(
     'user_write_enable' => '1',
     'user_write_audit' => '1',
     'user_upload_enable' => '1',
+    // 用户好友 / 私信 / 拉黑
+    'friend_enable' => '1',
+    'message_enable' => '1',
+    'guest_message_limit' => '3',
+    'message_max_length' => '1000',
+    'message_rate_max' => '20',
+    'message_rate_window' => '60',
     // 弱网检测与省流模式（极速副本）
     'weaknet_enable' => '1',
     'lite_enable' => '1',
@@ -138,6 +166,7 @@ return array(
     'comment_interval' => '30',
     'comment_captcha' => '1',
     'comment_keywords_blacklist' => '',
+    'comment_placeholder' => '说点什么…（支持部分 HTML 标签）',
 
     // 上传与图片
     'upload_max_size' => '5',
@@ -181,12 +210,9 @@ return array(
     // 前台功能开关
     'toc_enable' => '1',
     'progress_enable' => '1',
-    // 页脚性能信息（加载耗时 / 压缩 / 链路 / HTTP 协议）
-    'perf_footer' => '1',
-    'perf_time' => '1',
-    'perf_gzip' => '1',
-    'perf_net' => '1',
-    'perf_admin_only' => '0',
+    // 页脚 Redis 状态（仅管理员可见，不向访客暴露技术信息）
+    'redis_footer_enable' => '1',
+    'redis_footer_admin_only' => '1',
     'lightbox_enable' => '1',
     'code_copy_enable' => '1',
     'likes_enable' => '1',
@@ -200,7 +226,8 @@ return array(
     'archives_enable' => '1',
     'tags_enable' => '1',
     'links_enable' => '1',
-    'links_require_backlink' => '0',
+    'links_sidebar_enable' => '1',
+    'links_require_backlink' => '1',
 
     // 站长平台收录推送（百度 / IndexNow / Google）
     'push_enable' => '0',
@@ -254,6 +281,8 @@ return array(
     'captcha_bg_3' => '',
     'captcha_bg_4' => '',
     'captcha_bg_5' => '',
+    // 多图验证码图库（JSON 路径数组），旧版 5 个槽位会自动迁移
+    'captcha_bgs' => '[]',
     'sms_provider' => 'off',
     'sms_key' => '',
     'sms_secret' => '',

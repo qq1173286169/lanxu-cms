@@ -18,6 +18,21 @@ if (is_post() && post_val('act') === 'blockip') {
     redirect(admin_url('p=chat&c=' . (int)post_val('conv_id')));
 }
 
+if (is_post() && post_val('act') === 'unblockip') {
+    if (!Security::csrfCheck() || !Auth::isSuper()) {
+        flash('error', t('没有权限或页面已过期'));
+        redirect(admin_url('p=chat'));
+    }
+    $ip = (string)post_val('ip');
+    if (Chat::unblockIp($ip)) {
+        audit('解除拉黑客服IP', $ip, 'chat');
+        flash('success', t('已解除对 %s 的限制，对方可以重新发送客服消息', array($ip)));
+    } else {
+        flash('error', t('IP 不合法'));
+    }
+    redirect(admin_url('p=chat&c=' . (int)post_val('conv_id')));
+}
+
 if (is_post() && post_val('act') === 'delimg') {
     if (!Security::csrfCheck()) {
         flash('error', t('页面已过期，请刷新后重试'));
@@ -132,6 +147,13 @@ $online = Chat::adminOnline();
             </form>
           <?php elseif (Auth::isSuper() && Chat::isBlocked($cur['ip'])): ?>
             <span class="pill"><?php echo t('该 IP 已被拉黑'); ?></span>
+            <form method="post" style="display:inline;margin-left:8px" onsubmit="return confirm('解除这个 IP 的拉黑？解除后对方可以继续发送消息。')">
+              <?php echo Security::csrfField(); ?>
+              <input type="hidden" name="act" value="unblockip">
+              <input type="hidden" name="conv_id" value="<?php echo (int)$cid; ?>">
+              <input type="hidden" name="ip" value="<?php echo e($cur['ip']); ?>">
+              <button class="btn small" type="submit"><?php echo t('解除拉黑'); ?></button>
+            </form>
           <?php endif; ?>
         </span>
       </div>

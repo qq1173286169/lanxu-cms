@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 安装向导（中英双语，5 步）
+ * 岚序 - 安装向导（中英双语，5 步）
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -191,7 +191,7 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = L('会话校验失败，请刷新页面重试。', 'Session token mismatch, please refresh.');
     }
     $site = array(
-        'name' => trim(isset($_POST['site_name']) ? $_POST['site_name'] : '陈雄博客'),
+        'name' => trim(isset($_POST['site_name']) ? $_POST['site_name'] : '岚序'),
         'url' => trim(isset($_POST['site_url']) ? $_POST['site_url'] : guess_url()),
         'desc' => trim(isset($_POST['site_desc']) ? $_POST['site_desc'] : ''),
         'locale' => (isset($_POST['locale']) && $_POST['locale'] === 'en') ? 'en' : 'zh-cn',
@@ -291,9 +291,9 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 // 注意：文章插入必须用独立变量，别复用 $st；下面 tags 语句只有 2 个占位符，
                 // 复用会在插入 page/product 时抛出 HY093（参数数量不匹配）
                 $pst = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'posts` (`type`,`title`,`slug`,`summary`,`content`,`category_id`,`user_id`,`status`,`views`,`allow_comment`,`published_at`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-                $pst->execute(array('post', L('欢迎来到陈雄博客', 'Welcome to MoYu CMS'), 'welcome',
+                $pst->execute(array('post', L('欢迎来到岚序', 'Welcome to Lanxu CMS'), 'welcome',
                     L('这是一篇示例文章，向你展示本站的写作与排版能力。', 'This is a demo post showing the writing experience.'),
-                    '<p>' . L('欢迎来到陈雄博客。你可以在后台「文章管理」中编辑或删除本文。', 'Welcome to MoYu CMS. You can edit or delete this post in the admin panel.') . '</p><h2>' . L('主要特性', 'Features') . '</h2><ul><li>' . L('安装向导 + 中英双语', 'Installer + bilingual') . '</li><li>' . L('文章独立 TDK、Redis 缓存、PWA 离线', 'Per-post TDK, Redis cache, PWA offline') . '</li><li>' . L('评论审核、第三方登录、广告位', 'Comment moderation, social login, ad slots') . '</li></ul><p>' . L('祝你写作愉快。', 'Happy writing.') . '</p>',
+                    '<p>' . L('欢迎来到岚序。你可以在后台「文章管理」中编辑或删除本文。', 'Welcome to Lanxu CMS. You can edit or delete this post in the admin panel.') . '</p><h2>' . L('主要特性', 'Features') . '</h2><ul><li>' . L('安装向导 + 中英双语', 'Installer + bilingual') . '</li><li>' . L('文章独立 TDK、Redis 缓存、PWA 离线', 'Per-post TDK, Redis cache, PWA offline') . '</li><li>' . L('评论审核、第三方登录、广告位', 'Comment moderation, social login, ad slots') . '</li></ul><p>' . L('祝你写作愉快。', 'Happy writing.') . '</p>',
                     $catId, $uid, 'publish', 128, 1, $now, $now, $now));
                 $postId = (int)$pdo->lastInsertId();
                 $tst = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'tags` (`name`,`slug`) VALUES (?,?)');
@@ -334,7 +334,7 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     'prefix' => $db['prefix'],
                 ),
             );
-            $php = "<?php\n// 墨羽博客配置文件（安装向导自动生成）\nreturn " . var_export($config, true) . ";\n";
+            $php = "<?php\n// 岚序配置文件（安装向导自动生成）\nreturn " . var_export($config, true) . ";\n";
             if (@file_put_contents($cfgFile, $php) === false) {
                 $errors[] = L('无法写入 config/config.php，请检查目录权限。', 'Cannot write config/config.php, check permissions.');
             } else {
@@ -386,7 +386,7 @@ $done = isset($_SESSION['install_done']) ? $_SESSION['install_done'] : array();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title><?php echo L('安装向导', 'Installation'); ?> - MoYu CMS</title>
+<title><?php echo L('安装向导', 'Installation'); ?> - Lanxu CMS</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(135deg,#eef4ff,#f7f9fc 45%,#eefaf5);color:#1f2937;min-height:100vh;padding:40px 16px}
@@ -431,7 +431,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
 <body>
 <div class="wrap">
   <div class="head">
-    <div class="brand"><span class="logo">陈</span><span>MoYu CMS<small style="display:block;font-weight:400;color:#9aa3af;font-size:11px"><?php echo L('轻量 · 安全 · 高效', 'Light · Secure · Fast'); ?></small></span></div>
+    <div class="brand"><span class="logo">陈</span><span>Lanxu CMS<small style="display:block;font-weight:400;color:#9aa3af;font-size:11px"><?php echo L('轻量 · 安全 · 高效', 'Light · Secure · Fast'); ?></small></span></div>
     <div class="lang"><a href="?step=<?php echo $step; ?>&lang=<?php echo $lang === 'en' ? 'zh-cn' : 'en'; ?>"><?php echo $lang === 'en' ? '中文' : 'English'; ?></a></div>
   </div>
   <div class="body">
@@ -468,7 +468,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
 
     <?php if ($step === 1): ?>
       <h1><?php echo L('环境检测', 'Server Requirements'); ?></h1>
-      <p class="sub"><?php echo L('以下为运行墨羽博客所需的环境与目录权限，标红项需要先解决。', 'The following requirements must be met before installation.'); ?></p>
+      <p class="sub"><?php echo L('以下为运行岚序所需的环境与目录权限，标红项需要先解决。', 'The following requirements must be met before installation.'); ?></p>
       <table>
         <thead><tr><th><?php echo L('检测项', 'Item'); ?></th><th><?php echo L('当前值', 'Current'); ?></th><th><?php echo L('结果', 'Result'); ?></th></tr></thead>
         <tbody>
@@ -538,7 +538,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
       <form method="post" action="<?php echo step_url(4); ?>">
         <input type="hidden" name="_token" value="<?php echo h(token()); ?>">
         <div class="grid">
-          <div><label><?php echo L('站点名称', 'Site Name'); ?></label><input type="text" name="site_name" value="<?php echo h(isset($_POST['site_name']) ? $_POST['site_name'] : (isset($data['site']['name']) ? $data['site']['name'] : '陈雄博客')); ?>" required></div>
+          <div><label><?php echo L('站点名称', 'Site Name'); ?></label><input type="text" name="site_name" value="<?php echo h(isset($_POST['site_name']) ? $_POST['site_name'] : (isset($data['site']['name']) ? $data['site']['name'] : '岚序')); ?>" required></div>
           <div><label><?php echo L('站点地址', 'Site URL'); ?></label><input type="url" name="site_url" value="<?php echo h(isset($_POST['site_url']) ? $_POST['site_url'] : guess_url()); ?>" required><div class="hint"><?php echo L('例如 https://blog.example.com，末尾不要加斜杠。', 'e.g. https://blog.example.com, no trailing slash.'); ?></div></div>
         </div>
         <label><?php echo L('站点描述', 'Description'); ?></label>
@@ -580,7 +580,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>MoYu CMS v1.5.3</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>Lanxu CMS v1.5.3</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>

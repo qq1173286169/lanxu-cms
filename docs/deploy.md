@@ -1,6 +1,6 @@
 # 部署与运维手册（Nginx / Apache / MySQL / Redis / CDN）
 
-面向生产环境的完整配置，按顺序执行即可。示例域名为 `blog.example.com`，站点目录 `/var/www/moyu-cms`，PHP-FPM 用户 `www-data`。
+面向生产环境的完整配置，按顺序执行即可。示例域名为 `blog.example.com`，站点目录 `/var/www/lanxu-cms`，PHP-FPM 用户 `www-data`。
 
 ---
 
@@ -8,12 +8,12 @@
 
 ```bash
 # 目录归属：代码归 root，可写目录归 Web 用户
-chown -R root:root /var/www/moyu-cms
-chown -R www-data:www-data /var/www/moyu-cms/{config,uploads,storage}
-find /var/www/moyu-cms -type d -exec chmod 755 {} \;
-find /var/www/moyu-cms -type f -exec chmod 644 {} \;
-chmod 640 /var/www/moyu-cms/config/config.php   # 安装后执行
-chmod -R 775 /var/www/moyu-cms/{uploads,storage}
+chown -R root:root /var/www/lanxu-cms
+chown -R www-data:www-data /var/www/lanxu-cms/{config,uploads,storage}
+find /var/www/lanxu-cms -type d -exec chmod 755 {} \;
+find /var/www/lanxu-cms -type f -exec chmod 644 {} \;
+chmod 640 /var/www/lanxu-cms/config/config.php   # 安装后执行
+chmod -R 775 /var/www/lanxu-cms/{uploads,storage}
 ```
 
 原则：**除 `config/`、`uploads/`、`storage/` 外，其余目录 Web 用户只读**，这样即使被上传 webshell 也无法改写代码。
@@ -34,7 +34,7 @@ server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name blog.example.com;
-    root /var/www/moyu-cms;
+    root /var/www/lanxu-cms;
     index index.php;
 
     ssl_certificate     /etc/letsencrypt/live/blog.example.com/fullchain.pem;
@@ -113,19 +113,19 @@ server {
 ```apache
 <VirtualHost *:443>
     ServerName blog.example.com
-    DocumentRoot /var/www/moyu-cms
+    DocumentRoot /var/www/lanxu-cms
     SSLEngine on
     SSLCertificateFile      /etc/letsencrypt/live/blog.example.com/fullchain.pem
     SSLCertificateKeyFile   /etc/letsencrypt/live/blog.example.com/privkey.pem
 
-    <Directory /var/www/moyu-cms>
+    <Directory /var/www/lanxu-cms>
         AllowOverride All          # 必须，否则 .htaccess 失效导致内页 404
         Require all granted
         Options -Indexes +FollowSymLinks
     </Directory>
 
     # 上传目录禁止执行 PHP
-    <Directory /var/www/moyu-cms/uploads>
+    <Directory /var/www/lanxu-cms/uploads>
         php_admin_flag engine off
         <FilesMatch "\.(php|phtml|phar)$">
             Require all denied
@@ -153,7 +153,7 @@ max_execution_time = 60
 expose_php = Off
 display_errors = Off
 log_errors = On
-error_log = /var/www/moyu-cms/storage/logs/php-error.log
+error_log = /var/www/lanxu-cms/storage/logs/php-error.log
 date.timezone = Asia/Shanghai
 session.cookie_httponly = 1
 session.cookie_secure = 1
@@ -336,7 +336,7 @@ cat > /usr/local/bin/moyu-backup.sh <<'EOF'
 D=$(date +%F); B=/backup/moyu
 mkdir -p $B
 mysqldump --single-transaction --quick -u moyu -p'密码' moyu | gzip > $B/db-$D.sql.gz
-tar czf $B/uploads-$D.tar.gz -C /var/www/moyu-cms uploads
+tar czf $B/uploads-$D.tar.gz -C /var/www/lanxu-cms uploads
 find $B -type f -mtime +14 -delete
 EOF
 chmod +x /usr/local/bin/moyu-backup.sh

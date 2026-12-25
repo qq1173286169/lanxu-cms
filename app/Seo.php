@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - SEO 输出与站点地图
+ * 岚序 - SEO 输出与站点地图
  */
 class Seo
 {
@@ -54,7 +54,7 @@ class Seo
 
     public static function render()
     {
-        $site = opt('site_name', 'MoYu CMS');
+        $site = opt('site_name', 'Lanxu CMS');
         $__sub = trim((string)opt('site_subtitle', ''));
         $__t = self::clean(self::$title);
 

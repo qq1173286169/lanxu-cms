@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 邮箱验证码（注册 / 注销 / 改邮箱 共用）
+ * 岚序 - 邮箱验证码（注册 / 注销 / 改邮箱 共用）
  *
  * 设计要点：
  *   - 验证码只存库、不落 session，换浏览器、换设备都能校验
@@ -97,7 +97,7 @@ class EmailCode
         $body = '<p style="line-height:1.9;margin:0 0 16px">' . t('你正在%1$s，本次验证码是：', array(isset($actions[$purpose]) ? $actions[$purpose] : $actions['register'])) . '</p>'
             . '<p style="font-size:30px;letter-spacing:8px;font-weight:700;color:#2563eb;margin:0 0 16px">' . $code . '</p>'
             . '<p style="line-height:1.9;margin:0;color:#6b7280;font-size:13px">' . t('%d 分钟内有效，仅可使用一次。', array($ttl)) . '</p>';
-        $res = Mailer::send($email, '【' . opt('site_name', 'MoYu CMS') . '】' . $title . '：' . $code, Mailer::wrap($title, $body));
+        $res = Mailer::send($email, '【' . opt('site_name', 'Lanxu CMS') . '】' . $title . '：' . $code, Mailer::wrap($title, $body));
         if (!$res[0]) {
             DB::delete('email_codes', 'id=?', array($id));
             return array(false, $res[1]);

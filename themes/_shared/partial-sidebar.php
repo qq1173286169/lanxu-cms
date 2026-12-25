@@ -71,7 +71,7 @@ $__stats = array(
     </div>
   </div>
 
-  <?php if ($__links): ?>
+  <?php if ($__links && opt_bool('links_sidebar_enable', true)): ?>
   <div class="widget">
     <h3><?php echo t('友情链接'); ?></h3>
     <div class="body">

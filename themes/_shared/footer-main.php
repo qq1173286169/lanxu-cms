@@ -1,0 +1,86 @@
+<?php
+/** 全站统一页脚：每一项都由后台「站点与外观 → 页脚显示项」控制，不再硬编码栏目和统计 */
+$__quick = footer_quick_links();
+$__cats = opt_bool('footer_show_categories', false) ? array_slice(get_categories(), 0, 6) : array();
+$__cols = 0;
+if (opt_bool('footer_show_brand', true)) { $__cols++; }
+if (opt_bool('footer_show_quicknav', false) && $__quick) { $__cols++; }
+if ($__cats) { $__cols++; }
+$__cols = max(1, $__cols);
+?>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid footer-cols-<?php echo (int)$__cols; ?>">
+      <?php if (opt_bool('footer_show_brand', true)): ?>
+      <div class="footer-brand">
+        <h4><?php echo e(trim((string)opt('footer_brand_title', '')) !== '' ? opt('footer_brand_title') : opt('site_name')); ?></h4>
+        <?php if (opt_bool('footer_show_brand_text', true)): ?>
+          <p><?php echo e(trim((string)opt('footer_brand_text', '')) !== '' ? opt('footer_brand_text') : opt('site_description')); ?></p>
+        <?php endif; ?>
+      </div>
+      <?php endif; ?>
+
+      <?php if (opt_bool('footer_show_quicknav', false) && $__quick): ?>
+      <div>
+        <h4><?php echo e(trim((string)opt('footer_quicknav_title', '')) !== '' ? opt('footer_quicknav_title') : t('快速导航')); ?></h4>
+        <ul class="footer-links">
+          <?php foreach ($__quick as $__l): ?>
+            <li><a href="<?php echo e($__l['url']); ?>"><?php echo e($__l['name']); ?></a></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+      <?php endif; ?>
+
+      <?php if ($__cats): ?>
+      <div>
+        <h4><?php echo e(trim((string)opt('footer_categories_title', '')) !== '' ? opt('footer_categories_title') : t('分类')); ?></h4>
+        <ul class="footer-links">
+          <?php foreach ($__cats as $__fc): ?>
+            <li><a href="<?php echo e(category_url($__fc)); ?>"><?php echo e($__fc['name']); ?></a></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+      <?php endif; ?>
+    </div>
+
+    <div class="footer-bottom">
+      <?php if (trim((string)opt('footer_html', '')) !== ''): ?>
+        <div class="footer-copy footer-custom"><?php echo opt('footer_html'); ?></div>
+      <?php elseif (opt_bool('footer_show_copyright', true)): ?>
+        <div class="footer-copy"><?php echo e(footer_copyright_text()); ?></div>
+      <?php endif; ?>
+      <div class="beian">
+        <?php echo icp_link(); ?>
+        <?php echo police_link(); ?>
+        <?php if (opt_bool('footer_show_sitemap', true)): ?>
+          <a href="<?php echo e(site_url('/sitemap.html')); ?>"><?php echo e(footer_sitemap_label()); ?></a>
+          <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank" rel="noopener">XML</a>
+        <?php endif; ?>
+        <?php if (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?>
+          <a href="<?php echo e(site_url('/rss.xml')); ?>" target="_blank" rel="noopener"><?php echo e(footer_rss_label()); ?></a>
+        <?php endif; ?>
+        <?php if (opt_bool('privacy_enable', true) && opt_bool('footer_show_privacy', true)): ?>
+          <button type="button" class="footer-privacy-link" data-privacy-open><?php echo e(opt('privacy_footer_label', t('隐私政策'))); ?></button>
+        <?php endif; ?>
+        <?php if (opt_bool('footer_show_language', true)): ?>
+          <a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
+        <?php endif; ?>
+      </div>
+    </div>
+    <?php echo redis_footer_status(); ?>
+  </div>
+  <div class="container"><?php theme_include('footer-meta'); ?></div>
+</footer>
+<button class="back-top" id="backTop" type="button" aria-label="<?php echo t('返回顶部'); ?>">↑</button>
+<div class="pwa-bar" id="pwaBar">
+  <div class="txt"><strong><?php echo t('安装到桌面'); ?></strong><?php echo t('离线也能阅读，启动更快'); ?></div>
+  <button type="button" data-install><?php echo t('安装'); ?></button>
+  <button type="button" class="close" aria-label="close">✕</button>
+</div>
+<?php if (opt_bool('progress_enable', true)): ?><div class="read-progress" id="readProgress" aria-hidden="true"><i></i></div><?php endif; ?>
+<script src="<?php echo e(asset('/assets/js/app.js')); ?>" defer></script>
+<?php if (trim(opt('custom_js')) !== ''): ?>
+<script id="customJs"><?php echo opt('custom_js'); ?></script>
+<?php endif; ?>
+</body>
+</html>

@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 公共函数库
+ * 岚序 - 公共函数库
  */
 function config($key = null, $default = null)
 {
@@ -99,6 +99,94 @@ function footer_rss_label()
 {
     $v = trim((string)opt('footer_rss_label', 'RSS 订阅'));
     return $v !== '' ? $v : t('RSS 订阅');
+}
+
+/** 页脚版权文案：支持 {year} / {site} 占位符，留空则显示基本版权 */
+function footer_copyright_text()
+{
+    $v = trim((string)opt('footer_copyright', '© {year} {site}. 保留所有权利'));
+    if ($v === '') {
+        $v = '© {year} {site}. 保留所有权利';
+    }
+    return str_replace(array('{year}', '{site}'), array(date('Y'), (string)opt('site_name')), $v);
+}
+
+/** 隐私政策默认正文（后台可编辑；纯文本，前台按段落渲染） */
+function privacy_policy_default_text()
+{
+    return "一、这份政策管什么\n"
+        . "本政策适用于本站的页面浏览、账号注册与登录、评论、投稿、私信、在线客服、附件上传和商城下单等全部功能。我们按「最少够用」的原则收集信息：能匿名浏览就不要求登录，能不收集就不收集。\n\n"
+        . "二、我们会收集哪些信息\n"
+        . "账号信息：用户名、昵称、邮箱、加密后的密码、头像、个人简介、个人主页地址，以及你主动绑定的第三方账号标识。密码只保存不可逆的哈希值，任何人（包括站长）都无法看到明文。\n"
+        . "内容信息：你发布的文章、页面、产品、评论、私信、客服留言、上传的图片与附件，以及发布时间、修改时间、审核状态。\n"
+        . "互动与安全信息：登录时间、最后登录 IP、浏览器与设备类型、失败登录记录、评论与私信的发送频率、你拉黑或举报的对象。这些信息用于防撞库、防刷屏、处理纠纷和追溯异常操作。\n"
+        . "支付与订单信息：下单时保存订单号、商品、金额、收货信息与你填写的联系方式。支付由支付宝或微信支付完成，本站不保存你的银行卡号、支付密码或完整支付凭证。\n\n"
+        . "三、我们如何使用这些信息\n"
+        . "用于完成登录、评论、投稿、私信、客服回复、订单履约等你要用的功能；用于内容审核、反垃圾、防攻击和故障排查；用于在你同意的前提下发送评论回复、登录异常等必要通知。我们不会把你的邮箱、手机号或浏览记录卖给第三方，也不会用站内数据做跨站广告画像。\n\n"
+        . "四、Cookie 与本地存储\n"
+        . "必要的 Cookie 用于保持登录状态、记住语言与省流偏好、保存客服会话、防止 CSRF 攻击。选择「仅必要」后，非必要统计脚本不会启动；关闭必要 Cookie 可能导致无法登录或评论。你随时可以在浏览器设置里清除本站 Cookie，也可以在 Cookie 政策页撤回选择。\n\n"
+        . "五、第三方登录与外部服务\n"
+        . "如果你选择 QQ、微信、微博、GitHub、Gitee 等第三方登录，对应平台会按其隐私政策处理你的授权信息，本站只接收用于识别账号的必要字段（如平台用户标识、昵称、头像）。使用对象存储、短信、邮件、地图或支付服务时，相关服务商也会处理完成该功能所必需的信息。\n\n"
+        . "六、保存多久、存在哪里\n"
+        . "账号信息在账号存续期间保存；登录日志与安全审计按后台配置的期限保存；评论、私信与订单在内容或交易存续期间保存。注销账号后，我们会在合理期限内删除或匿名化处理个人信息，法律法规要求继续留存的（如交易记录、网络安全日志）除外。本站服务器与数据库部署在中国大陆境内。若后台启用 Gravatar 等境外头像源，你的浏览器会直接向该服务请求头像图片，这不涉及账号密码；站长可以在后台切换为本地头像或国内镜像源。\n\n"
+        . "七、我们会不会共享或公开\n"
+        . "除以下情况外，我们不会向第三方提供你的个人信息：取得你的明确同意；为完成你主动使用的功能而必须交给服务商；依据法律法规、司法机关或监管部门的强制要求；为保护本站、其他用户或公众的人身财产安全所必需。你的公开文章、昵称、头像、个人主页会被其他访客看到，这是博客功能本身的一部分。\n\n"
+        . "八、你的权利\n"
+        . "你可以随时在个人中心查看和修改昵称、简介、头像、邮箱，删除自己的文章、评论与私信，解除第三方账号绑定，或申请注销账号。你也可以要求我们更正错误信息、导出你的账号资料、限制或拒绝某些信息处理。我们会在收到请求并核实身份后尽快处理；涉及他人权益、法律义务或正在处理的纠纷时，可能无法立即删除。\n\n"
+        . "九、我们怎么保护信息\n"
+        . "本站使用 HTTPS、密码哈希、CSRF 防护、登录失败锁定、滑动验证、敏感词与频率限制、最小权限后台等措施保护数据。但互联网没有绝对安全，若发生可能影响你权益的数据泄露，我们会尽快通过站内公告或邮件告知影响范围、已采取的措施和你可做的防护。\n\n"
+        . "十、未成年人\n"
+        . "本站不面向 14 周岁以下儿童提供注册服务。若你是未成年人，请在监护人同意和指导下使用；监护人发现未成年人未经同意提交了个人信息，可以联系我们删除。\n\n"
+        . "十一、政策更新\n"
+        . "功能或法规变化时，我们可能更新本政策，并在本页标注更新时间。涉及收集范围、使用目的或共享对象的重大变化，我们会用显著方式提示；继续使用前你可以重新阅读并选择。\n\n"
+        . "十二、联系我们\n"
+        . "如对本政策有疑问、想行使上述权利或投诉个人信息处理问题，请通过页脚「关于本站」中的联系邮箱与站长联系。我们会在 15 个工作日内答复；对答复不满意，你可以向当地网信、市场监管等监管部门反映。";
+}
+
+function footer_quick_links()
+{
+    $raw = trim((string)opt('footer_quick_links', ''));
+    if ($raw === '') {
+        return array();
+    }
+    $out = array();
+    foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
+        $line = trim($line);
+        if ($line === '' || strpos($line, '|') === false) {
+            continue;
+        }
+        list($name, $url) = array_map('trim', explode('|', $line, 2));
+        if ($name === '' || $url === '') {
+            continue;
+        }
+        $out[] = array('name' => $name, 'url' => preg_match('#^(https?:)?//#i', $url) ? $url : site_url($url));
+    }
+    return $out;
+}
+
+/** 已上传的滑动验证背景路径（新图库优先，兼容旧 5 个槽位；自动去重） */
+function captcha_bg_paths()
+{
+    $paths = array();
+    $raw = trim((string)opt('captcha_bgs', ''));
+    if ($raw !== '') {
+        $list = json_decode($raw, true);
+        if (is_array($list)) {
+            foreach ($list as $p) {
+                $p = trim((string)$p);
+                if ($p !== '' && !preg_match('#(^|/)\.\.(/|$)#', $p)) {
+                    $paths[] = $p;
+                }
+            }
+        }
+    }
+    foreach (array('captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5') as $k) {
+        $p = trim((string)opt($k, ''));
+        if ($p !== '' && !preg_match('#(^|/)\.\.(/|$)#', $p)) {
+            $paths[] = $p;
+        }
+    }
+    return array_values(array_unique($paths));
 }
 
 /** 滑动验证内置背景（未上传自定义图时随机使用） */
@@ -598,6 +686,24 @@ function user_home_url($user)
         }
     }
     return author_url($id);
+}
+
+/** 顶部消息入口（登录用户且私信开启时输出，带未读数） */
+function social_message_entry()
+{
+    if (!Auth::check() || opt('message_enable', '1') !== '1') {
+        return '';
+    }
+    static $count = null;
+    if ($count === null) {
+        $count = class_exists('Social') ? Social::unread((int)Auth::user()['id']) : 0;
+    }
+    $html = '<a class="icon-btn social-msg-btn" href="' . e(site_url('/messages')) . '" title="' . e(t('消息')) . '" aria-label="' . e(t('消息')) . '">';
+    $html .= '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.2-.6L3 21l1.7-5.1A8.4 8.4 0 1 1 21 11.5Z"/></svg>';
+    if ($count > 0) {
+        $html .= '<em class="social-msg-dot">' . ($count > 99 ? '99+' : (int)$count) . '</em>';
+    }
+    return $html . '</a>';
 }
 
 function avatar_url($user, $size = 80)
@@ -1340,6 +1446,170 @@ function add_heading_anchors($html)
     return $out === null ? $html : $out;
 }
 
+/**
+ * 代码块语法高亮（服务端渲染，零 JS 依赖）
+ * 支持 php / js / ts / html / css / sql / json / bash / python / java / go / c / cpp / csharp / ruby / yaml
+ * 输出仅含 span.tok-*，不改变原文，复制代码仍是干净文本。
+ */
+function code_lang_label($lang)
+{
+    $map = array(
+        'js' => 'JavaScript', 'javascript' => 'JavaScript', 'ts' => 'TypeScript', 'typescript' => 'TypeScript',
+        'php' => 'PHP', 'html' => 'HTML', 'xml' => 'HTML', 'css' => 'CSS', 'scss' => 'SCSS',
+        'sql' => 'SQL', 'json' => 'JSON', 'bash' => 'Bash', 'shell' => 'Shell', 'sh' => 'Shell',
+        'python' => 'Python', 'py' => 'Python', 'java' => 'Java', 'go' => 'Go', 'golang' => 'Go',
+        'c' => 'C', 'cpp' => 'C++', 'c++' => 'C++', 'csharp' => 'C#', 'cs' => 'C#',
+        'ruby' => 'Ruby', 'rb' => 'Ruby', 'yaml' => 'YAML', 'yml' => 'YAML', 'nginx' => 'Nginx',
+        'apache' => 'Apache', 'ini' => 'INI', 'text' => 'Text', 'plain' => 'Text',
+    );
+    $lang = strtolower(trim((string)$lang));
+    return isset($map[$lang]) ? $map[$lang] : strtoupper($lang);
+}
+
+function highlight_code_text($code, $lang = '')
+{
+    $code = (string)$code;
+    if ($code === '') {
+        return '';
+    }
+    $lang = strtolower(trim((string)$lang));
+    $esc = e($code);
+    $tokens = array();
+    $save = function ($html) use (&$tokens) {
+        // 占位符不能含数字或括号，否则会被后面的“数字/函数”正则再次切开
+        $key = "\x1A" . str_repeat('z', count($tokens) + 1) . "\x1A";
+        $tokens[$key] = $html;
+        return $key;
+    };
+
+    $htmlLike = in_array($lang, array('html', 'xml', 'vue', 'svelte'), true);
+    $hashComment = in_array($lang, array('php', 'python', 'py', 'bash', 'shell', 'sh', 'ruby', 'rb', 'yaml', 'yml', 'nginx', 'apache', 'ini'), true);
+
+    // 1) 注释：块注释、行注释、HTML 注释。先挖出来，避免里面的关键词/引号被二次着色。
+    $esc = preg_replace_callback('#/\*.*?\*/#s', function ($m) use ($save) {
+        return $save('<span class="tok-com">' . $m[0] . '</span>');
+    }, $esc);
+    if ($htmlLike) {
+        $esc = preg_replace_callback('#&lt;!--.*?--&gt;#s', function ($m) use ($save) {
+            return $save('<span class="tok-com">' . $m[0] . '</span>');
+        }, $esc);
+    }
+    if ($hashComment) {
+        $esc = preg_replace_callback('/(?<!&)#[^\n]*/', function ($m) use ($save) {
+            return $save('<span class="tok-com">' . $m[0] . '</span>');
+        }, $esc);
+    }
+    $esc = preg_replace_callback('#(?<!:)//[^\n]*#', function ($m) use ($save) {
+        return $save('<span class="tok-com">' . $m[0] . '</span>');
+    }, $esc);
+
+    // 2) 字符串：双引号、单引号、反引号。转义后的引号是 &quot; 与 &#039;。
+    $esc = preg_replace_callback('~&quot;(?:[^&]|&(?!quot;))*?&quot;|&#039;(?:[^&]|&(?!#039;))*?&#039;|`(?:[^`\\\\]|\\\\.)*`~s', function ($m) use ($save) {
+        return $save('<span class="tok-str">' . $m[0] . '</span>');
+    }, $esc);
+
+    // 3) HTML 标签名与属性名（字符串已经是占位符，不会冲突）
+    if ($htmlLike) {
+        $esc = preg_replace_callback('#(&lt;/?)([a-zA-Z][\w:-]*)#', function ($m) use ($save) {
+            return $m[1] . $save('<span class="tok-tag">' . $m[2] . '</span>');
+        }, $esc);
+        $esc = preg_replace_callback('#\s([a-zA-Z_:][\w:.-]*)(?==)#', function ($m) use ($save) {
+            return ' ' . $save('<span class="tok-attr">' . $m[1] . '</span>');
+        }, $esc);
+    }
+
+    // 4) 关键字
+    $kw = array(
+        'php' => 'abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield true false null',
+        'js' => 'async await break case catch class const continue debugger default delete do else export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield true false null undefined',
+        'ts' => 'abstract any as async await boolean break case catch class const constructor continue declare default delete do else enum export extends finally for from function get if implements import in instanceof interface keyof let module namespace never new number of private protected public readonly return set static string super switch symbol this throw try type typeof undefined union unknown var void while yield true false null',
+        'sql' => 'select from where and or not insert into values update set delete create table drop alter add column primary key foreign references index unique join left right inner outer full on as group by order having limit offset union all distinct case when then else end null is like in exists between count sum avg min max varchar int bigint text datetime timestamp default engine charset',
+        'python' => 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield True False None self',
+        'java' => 'abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null',
+        'go' => 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil',
+        'c' => 'auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while true false null',
+        'cpp' => 'auto break case char class const constexpr continue default delete do double else enum explicit extern float for friend goto if inline int long namespace new operator private protected public register return short signed sizeof static struct switch template this throw try typedef union unsigned using virtual void volatile while true false null nullptr',
+        'csharp' => 'abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while var async await',
+        'ruby' => 'alias and begin break case class def defined do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield',
+        'css' => '',
+    );
+    $group = isset($kw[$lang]) ? $kw[$lang] : '';
+    if ($group !== '') {
+        $esc = preg_replace_callback('/\b(?:' . str_replace(' ', '|', $group) . ')\b/i', function ($m) use ($save) {
+            return $save('<span class="tok-key">' . $m[0] . '</span>');
+        }, $esc);
+    }
+
+    // 5) 变量、函数、数字
+    $esc = preg_replace_callback('/\$[A-Za-z_]\w*/', function ($m) use ($save) {
+        return $save('<span class="tok-var">' . $m[0] . '</span>');
+    }, $esc);
+    if (in_array($lang, array('css', 'scss'), true)) {
+        $esc = preg_replace_callback('/--[A-Za-z_][\w-]*/', function ($m) use ($save) {
+            return $save('<span class="tok-var">' . $m[0] . '</span>');
+        }, $esc);
+        $esc = preg_replace_callback('/\b([a-z-]+)(?=\s*:)/i', function ($m) use ($save) {
+            return $save('<span class="tok-attr">' . $m[1] . '</span>');
+        }, $esc);
+    }
+    $esc = preg_replace_callback('/\b(?!(?:if|for|foreach|while|switch|catch|function|return|echo|print|new|else|elseif|isset|empty|array|list|typeof|sizeof)\b)([A-Za-z_]\w*)(?=\s*\()/i', function ($m) use ($save) {
+        return $save('<span class="tok-fn">' . $m[1] . '</span>');
+    }, $esc);
+    $esc = preg_replace_callback('/\b(?:0x[0-9a-f]+|\d+(?:\.\d+)?)\b/i', function ($m) use ($save) {
+        return $save('<span class="tok-num">' . $m[0] . '</span>');
+    }, $esc);
+
+    // 6) 还原占位符
+    if ($tokens) {
+        $esc = strtr($esc, $tokens);
+    }
+    return $esc;
+}
+
+/** 把正文里的 <pre><code> 统一渲染成带语言标识与高亮的代码块 */
+function highlight_code_blocks($html)
+{
+    if ($html === '' || stripos($html, '<pre') === false || stripos($html, 'class="code-block"') !== false) {
+        return $html;
+    }
+    $out = preg_replace_callback('#<pre\b([^>]*)>(.*?)</pre>#is', function ($m) {
+        $attrs = $m[1];
+        $inner = $m[2];
+        $lang = '';
+        $code = $inner;
+        if (preg_match('#<code\b([^>]*)>(.*?)</code>#is', $inner, $cm)) {
+            $code = $cm[2];
+            if (preg_match('#class=(["\'])([^"\']*)\1#i', $cm[1], $lm)) {
+                if (preg_match('~(?:language|lang)-([a-z0-9+#]+)~i', $lm[2], $gm)) {
+                    $lang = strtolower($gm[1]);
+                }
+            }
+        }
+        if ($lang === '' && preg_match('~data-lang=(["\'])([a-z0-9+#]+)\1~i', $attrs, $dm)) {
+            $lang = strtolower($dm[2]);
+        }
+        $plain = html_entity_decode(strip_tags($code), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $plain = rtrim($plain, "\r\n");
+        $label = code_lang_label($lang !== '' ? $lang : 'text');
+        $cls = $lang !== '' ? ' class="language-' . e($lang) . '"' : '';
+        return '<div class="code-block" data-lang="' . e($lang) . '">'
+            . '<div class="code-head"><span class="code-dots"><i></i><i></i><i></i></span>'
+            . '<span class="code-lang">' . e($label) . '</span>'
+            . '<button type="button" class="code-copy" data-copy-code>' . e(t('复制')) . '</button></div>'
+            . '<pre><code' . $cls . '>' . highlight_code_text($plain, $lang) . '</code></pre></div>';
+    }, $html);
+    return $out === null ? $html : $out;
+}
+
+/**
+ * 在 <body> 后第一时间读取 Cookie 同意状态，避免整页缓存里的提示条先闪一下再被 JS 移除。
+ * 只读浏览器 Cookie，不依赖服务端缓存，因此不会把 A 的选择带给 B。
+ */
+function cookie_consent_boot()
+{
+    return '<script>(function(){try{var m=document.cookie.match(/(?:^|; )moyu_cookie_consent=([^;]*)/);if(m&&m[1]){document.documentElement.setAttribute("data-cookie-consent",decodeURIComponent(m[1]));}else if(sessionStorage.getItem("moyu_cookie_closed")==="1"){document.documentElement.setAttribute("data-cookie-consent","closed");}}catch(e){}})();</script>';
+}
+
 function sanitize_output($buffer)
 {
     if (!opt_bool('html_minify') || $buffer === '') {
@@ -1589,48 +1859,43 @@ function bump_views($postId, $flushEvery = 10)
 }
 
 /**
- * 页脚性能信息条：服务端渲染耗时、压缩方式、链路耗时、HTTP 协议
+ * Redis 页脚状态（替代原性能条，仅显示连接耗时与命中次数）
  * 由前端 JS 补齐客户端指标（见 assets/js/app.js 的 perf 模块）
  */
-function perf_footer()
+function redis_footer_status()
 {
-    if (!opt_bool('perf_footer')) {
+    if (!opt_bool('redis_footer_enable', true)) {
         return '';
     }
-    if (opt_bool('perf_admin_only') && !Auth::isAdmin()) {
+    if (opt_bool('redis_footer_admin_only', true) && !Auth::isAdmin()) {
         return '';
     }
-    $parts = array();
-    if (opt_bool('perf_time', true)) {
-        $parts[] = 'time';
+    $driver = (string)opt('cache_driver', 'file');
+    $enabled = opt_bool('cache_enable', true);
+    $status = Cache::status();
+    if (!$enabled) {
+        $state = t('Redis 未启用');
+        $cls = 'off';
+        $detail = t('缓存已关闭，所有查询直接访问数据库');
+    } elseif ($driver !== 'redis') {
+        $state = t('Redis 未启用 · 文件缓存');
+        $cls = 'file';
+        $detail = t('当前用文件缓存；启用 Redis 后命中直接读内存，省去重复 SQL');
+    } elseif ($status === 'redis') {
+        $state = t('Redis 已启用');
+        $cls = 'ok';
+        $ms = Cache::$connectMs === null ? '—' : number_format((float)Cache::$connectMs, 2) . ' ms';
+        $detail = t('连接建立 %s · 本次命中 %d/%d 次', array($ms, (int)Cache::$hits, (int)Cache::$gets));
+    } else {
+        $state = t('Redis 连接失败 · 已回退');
+        $cls = 'bad';
+        $detail = Cache::$lastError !== '' ? Cache::$lastError : t('请检查 Redis 服务与扩展');
     }
-    if (opt_bool('perf_gzip', true)) {
-        $parts[] = 'gzip';
-    }
-    if (opt_bool('perf_net', true)) {
-        $parts[] = 'net';
-    }
-    if (!$parts) {
-        return '';
-    }
-    $start = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float)$_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
-    $render = round((microtime(true) - $start) * 1000, 1);
-    $html = '<div class="perf-bar" id="perfBar" data-parts="' . e(implode(',', $parts)) . '"'
-        . ' data-render="' . e($render) . '">'
-        . '<span class="perf-title">' . t('本站性能') . '</span>';
-    if (in_array('time', $parts, true)) {
-        $html .= '<span class="perf-item" data-k="time">' . t('生成') . ' ' . e($render) . ' ms</span>';
-    }
-    if (in_array('gzip', $parts, true)) {
-        $html .= '<span class="perf-item" data-k="gzip">' . t('压缩检测中…') . '</span>';
-    }
-    if (in_array('net', $parts, true)) {
-        $html .= '<span class="perf-item" data-k="net">' . t('链路测量中…') . '</span>';
-    }
-    $html .= '<button type="button" class="perf-more" aria-expanded="false">' . t('详情') . '</button>';
-    $html .= '<div class="perf-detail" hidden></div>';
-    $html .= '</div>';
-    return $html;
+    $tip = t('Redis 命中时直接读内存，省去重复 SQL；具体提速取决于页面查询量。');
+    return '<div class="redis-status redis-' . e($cls) . '" title="' . e($tip) . '">'
+        . '<span class="rs-dot"></span><b>' . e($state) . '</b>'
+        . '<span class="rs-detail">' . e($detail) . '</span>'
+        . '</div>';
 }
 
 /**
@@ -1655,7 +1920,7 @@ function link_backlink_check($url)
             CURLOPT_TIMEOUT => 10,
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => 0,
-            CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MoYuCMS-LinkCheck/1.0; +' . site_url('/') . ')',
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; LanxuCMS-LinkCheck/1.0; +' . site_url('/') . ')',
         ));
         $body = (string)curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -1665,7 +1930,7 @@ function link_backlink_check($url)
             return array(null, $code, t('访问失败：') . $err);
         }
     } else {
-        $ctx = stream_context_create(array('http' => array('timeout' => 10, 'follow_location' => 1, 'user_agent' => 'MoYuCMS-LinkCheck/1.0'), 'ssl' => array('verify_peer' => false, 'verify_peer_name' => false)));
+        $ctx = stream_context_create(array('http' => array('timeout' => 10, 'follow_location' => 1, 'user_agent' => 'LanxuCMS-LinkCheck/1.0'), 'ssl' => array('verify_peer' => false, 'verify_peer_name' => false)));
         $body = (string)@file_get_contents($url, false, $ctx);
         if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
             $code = (int)$m[1];

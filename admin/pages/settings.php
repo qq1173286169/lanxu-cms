@@ -37,22 +37,28 @@ unset($__defs, $__k, $__v);
 $fieldsMap = array(
     'general' => array('site_name', 'site_subtitle', 'site_url', 'site_description', 'site_keywords', 'site_logo', 'site_logo_dark', 'site_favicon',
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
+        'footer_show_brand', 'footer_brand_title', 'footer_show_brand_text', 'footer_brand_text',
+        'footer_show_copyright', 'footer_copyright', 'footer_show_quicknav', 'footer_quicknav_title', 'footer_quick_links',
+        'footer_show_categories', 'footer_categories_title', 'footer_show_language', 'footer_show_privacy',
+        'privacy_enable', 'privacy_title', 'privacy_footer_label', 'privacy_content',
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
         'footer_show_sitemap', 'footer_show_rss', 'rss_enable', 'footer_sitemap_label', 'footer_rss_label',
         'avatar_show', 'avatar_local_cache', 'avatar_cache_days', 'avatar_source', 'gravatar_mirror'),
     'cookie' => array('cookie_enable', 'cookie_title', 'cookie_text', 'cookie_accept', 'cookie_reject',
-        'cookie_more', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content'),
+        'cookie_more', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content',
+        'privacy_enable', 'privacy_title', 'privacy_footer_label', 'privacy_content'),
     'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
-        'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
+        'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
         'pwa_update_tip', 'pwa_pull_refresh',
     'oauth_gitee_enable', 'user_write_enable', 'user_write_audit', 'user_upload_enable',
     'chat_enable', 'chat_offline_email', 'weaknet_enable', 'lite_enable', 'lite_auto',
-        'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only',
-    'search_rate_max', 'search_rate_window'),
+        'redis_footer_enable', 'redis_footer_admin_only',
+    'search_rate_max', 'search_rate_window',
+    'friend_enable', 'message_enable', 'guest_message_limit', 'message_max_length', 'message_rate_max', 'message_rate_window'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify_css', 'asset_minify_js'),
@@ -60,14 +66,14 @@ $fieldsMap = array(
     'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
         'img_optimize', 'img_strip_meta', 'img_optimize_level', 'img_engine',
-        'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
-    'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist'),
+        'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
+    'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist', 'comment_placeholder'),
     'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret',
         'oauth_gitee_enable', 'oauth_gitee_appid', 'oauth_gitee_appsecret',
         'oauth_github_enable', 'oauth_github_appid', 'oauth_github_appsecret', 'oauth_auto_register'),
     'mail' => array('mail_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
-    'code' => array('custom_css', 'custom_js'),
+    'code' => array('custom_css', 'custom_js', 'header_html', 'footer_html'),
     'push' => array('push_enable', 'push_on_publish', 'push_on_view', 'push_daily_limit',
         'push_baidu_site', 'push_baidu_token', 'push_indexnow_key', 'push_google_json'),
     'storage' => array('storage_driver', 'storage_keep_local', 'storage_cdn',
@@ -75,7 +81,7 @@ $fieldsMap = array(
         'oss_endpoint', 'oss_bucket', 'oss_key', 'oss_secret',
         'cos_region', 'cos_bucket', 'cos_key', 'cos_secret',
         'webdav_url', 'webdav_user', 'webdav_pass'),
-    'login' => array('captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5', 'sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
+    'login' => array('captcha_bgs', 'captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5', 'sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
         'sms_code_ttl', 'sms_daily_limit', 'sms_ip_limit', 'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'captcha_type'),
     'shop' => array('shop_enable', 'shop_currency', 'shop_notice', 'shop_contact',
         'shop_pay_alipay', 'shop_alipay_appid', 'shop_alipay_private', 'shop_alipay_public', 'shop_alipay_gateway',
@@ -89,9 +95,9 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
     'review_enable', 'report_enable', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only',
+    'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_categories', 'footer_show_language', 'footer_show_privacy',
     'pwa_update_tip', 'pwa_pull_refresh',
-    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
+    'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'asset_minify_css', 'asset_minify_js',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
     'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
@@ -171,6 +177,35 @@ if (is_post() && post_val('act') === 'save') {
         $postTab = 'general';
     }
     $changed = array();
+    $__captchaRemoved = array();
+    // 验证码图库：只接受 uploads 下的图片路径，最多 12 张；删除的图片在保存后清理文件
+    if ($postTab === 'login' && isset($_POST['captcha_bgs'])) {
+        $__oldBgs = captcha_bg_paths();
+        $__rawBgs = json_decode((string)$_POST['captcha_bgs'], true);
+        $__newBgs = array();
+        if (is_array($__rawBgs)) {
+            foreach ($__rawBgs as $__bp) {
+                $__bp = trim((string)$__bp);
+                if ($__bp === '' || strpos($__bp, '..') !== false || !preg_match('#^uploads/[A-Za-z0-9_./-]+\.(?:jpe?g|png|gif|webp)$#i', $__bp)) {
+                    continue;
+                }
+                if (!is_file(ROOT . '/' . $__bp)) {
+                    continue;
+                }
+                if (!in_array($__bp, $__newBgs, true)) {
+                    $__newBgs[] = $__bp;
+                }
+                if (count($__newBgs) >= 12) {
+                    break;
+                }
+            }
+        }
+        $_POST['captcha_bgs'] = json_encode($__newBgs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        foreach (array('captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5') as $__lk) {
+            $_POST[$__lk] = '';
+        }
+        $__captchaRemoved = array_values(array_diff($__oldBgs, $__newBgs));
+    }
     foreach ($fieldsMap[$postTab] as $k) {
         $old = opt($k, '');
         // 非开关字段如果本次表单里根本没提交（控件被隐藏/禁用），保持原值不动，
@@ -247,6 +282,13 @@ if (is_post() && post_val('act') === 'save') {
                 $code = "<?php\n// 自定义后台入口（由系统生成，删除本文件后台将不可用）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire __DIR__ . '/admin/index.php';\n";
                 @file_put_contents(ROOT . '/' . $slug . '.php', $code);
             }
+        }
+    }
+    foreach ($__captchaRemoved as $__rp) {
+        $__full = realpath(ROOT . '/' . $__rp);
+        $__up = realpath(ROOT . '/uploads');
+        if ($__full && $__up && strpos($__full, $__up . DIRECTORY_SEPARATOR) === 0 && is_file($__full)) {
+            @unlink($__full);
         }
     }
     Cache::flush();
@@ -328,7 +370,7 @@ function sf_upload($key, $label, $hint = '')
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('站点信息'); ?></h2></div>
           <div class="form-row">
-            <?php sf_text('site_name', t('站点名称'), '', 'text', '墨羽博客'); ?>
+            <?php sf_text('site_name', t('站点名称'), '', 'text', '岚序'); ?>
             <?php sf_text('site_subtitle', t('副标题 / Slogan'), '', 'text', '记录、思考与分享'); ?>
           </div>
           <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改。'), 'url'); ?>
@@ -343,21 +385,40 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('posts_per_page', t('每页文章数'), '', 'number'); ?>
             <?php sf_text('excerpt_length', t('摘要长度（字）'), '', 'number'); ?>
           </div>
-          <?php sf_text('footer_text', t('页脚自定义文字'), t('留空使用默认版权信息，支持纯文本')); ?>
+          <?php sf_text('footer_brand_title', t('页脚品牌标题'), t('留空使用站点名称；例如「岚序」「陈雄博客」'), 'text', '留空使用站点名称'); ?>
+          <?php sf_text('footer_brand_text', t('页脚品牌简介'), t('留空使用站点描述；这就是原来副标题下面那一行，可单独改或直接关掉')); ?>
         </div>
 
         <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('页脚显示项'); ?><span class="hint"><?php echo t('不想露出这些入口就关掉'); ?></span></div>
-          <?php
-          sf_check('footer_show_sitemap', t('显示网站地图入口'), t('页脚与侧栏的 sitemap.xml / sitemap.html 链接；关掉只是不显示入口，地图本身仍可访问（方便搜索引擎）'));
-          sf_check('footer_show_rss', t('显示 RSS 订阅入口'), t('页脚与侧栏的 rss.xml 链接；关掉不影响订阅源本身'));
-          sf_check('rss_enable', t('启用 RSS 订阅源'), t('总开关。关闭后 /rss.xml 返回 404，页脚入口自动隐藏'));
-          ?>
+          <div class="card-head"><h2><?php echo t('页脚显示项'); ?><span class="hint"><?php echo t('每一项都能单独开关，不再硬编码'); ?></span></div>
           <div class="form-row">
-            <?php sf_text('footer_sitemap_label', t('站点地图入口名称'), t('前台页脚显示的文字，例如「站点导航」「网站地图」；留空自动使用默认名称'), 'text', '站点导航'); ?>
-            <?php sf_text('footer_rss_label', t('RSS 入口名称'), t('前台页脚显示的文字，例如「RSS 订阅」「订阅本站」；留空自动使用默认名称'), 'text', 'RSS 订阅'); ?>
+            <?php sf_check('footer_show_brand', t('显示品牌区'), t('页脚左侧的站点名与简介')); ?>
+            <?php sf_check('footer_show_brand_text', t('显示品牌简介'), t('关掉后只留标题，不显示副标题')); ?>
           </div>
-          <div class="hint"><?php echo t('两个开关互相独立；保存后前台立即生效，不需要清缓存。'); ?></div>
+          <?php sf_check('footer_show_copyright', t('显示版权行'), t('页脚底部的 © 版权信息，可单独改文案')); ?>
+          <?php sf_text('footer_copyright', t('版权文案'), t('支持 {year} 年份、{site} 站点名占位符；例如 © {year} {site}. 保留所有权利'), 'text', '© {year} {site}. 保留所有权利'); ?>
+          <hr style="border:0;border-top:1px dashed #e5eaf2;margin:14px 0">
+          <?php sf_check('footer_show_quicknav', t('显示快速导航栏'), t('默认关闭。开启后在下方填写自己的链接；留空则不显示，不会自动塞「首页 / 产品中心」')); ?>
+          <?php sf_text('footer_quicknav_title', t('快速导航标题'), t('例如「快速导航」「站内入口」'), 'text', '快速导航'); ?>
+          <?php sf_area('footer_quick_links', t('快速导航链接'), t('每行一条，格式：名称|链接。例如：关于本站|/about；站内链接可只写 /about，站外写完整 https://'), 4); ?>
+          <hr style="border:0;border-top:1px dashed #e5eaf2;margin:14px 0">
+          <?php sf_check('footer_show_categories', t('显示分类栏'), t('默认关闭；开启后只显示前 6 个分类')); ?>
+          <?php sf_text('footer_categories_title', t('分类栏标题'), t('例如「分类」「栏目」'), 'text', '分类'); ?>
+          <hr style="border:0;border-top:1px dashed #e5eaf2;margin:14px 0">
+          <div class="form-row">
+            <?php sf_check('footer_show_sitemap', t('显示网站地图入口'), t('页脚与侧栏的 sitemap.xml / sitemap.html 链接')); ?>
+            <?php sf_check('footer_show_rss', t('显示 RSS 订阅入口'), t('页脚与侧栏的 rss.xml 链接')); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_check('rss_enable', t('启用 RSS 订阅源'), t('总开关。关闭后 /rss.xml 返回 404，页脚入口自动隐藏')); ?>
+            <?php sf_check('footer_show_language', t('显示语言切换'), t('中英文切换入口')); ?>
+          </div>
+          <?php sf_check('footer_show_privacy', t('显示隐私政策入口'), t('点开后是大气弹窗；关闭后页脚不显示入口，页面仍可访问')); ?>
+          <div class="form-row">
+            <?php sf_text('footer_sitemap_label', t('站点地图入口名称'), t('前台页脚显示的文字，例如「站点导航」「网站地图」'), 'text', '站点导航'); ?>
+            <?php sf_text('footer_rss_label', t('RSS 入口名称'), t('前台页脚显示的文字，例如「RSS 订阅」「订阅本站」'), 'text', 'RSS 订阅'); ?>
+          </div>
+          <div class="hint"><?php echo t('文章数、评论数、访问量已彻底从页脚移除，不再自动显示。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -687,6 +748,7 @@ FLUSH PRIVILEGES;</pre>
           <div class="card-head"><h2><?php echo t('评论审核策略'); ?></h2></div>
           <?php sf_select('comment_moderation', t('审核模式'), array('guest' => '游客首条需审核，登录用户直接通过（推荐）', 'all' => '所有评论都需审核', 'none' => '全部直接通过'), t('审核中的评论仅管理员可见')); ?>
           <?php sf_text('comment_interval', t('评论间隔（秒）'), t('同一 IP 两次评论的最小间隔，防止刷屏'), 'number'); ?>
+          <?php sf_text('comment_placeholder', t('评论框提示文字'), t('默认「说点什么…」，可以改成「欢迎交流，请保持友善」等你自己的话；不要写「继续浏览即同意」这类默认授权的表述')); ?>
           <?php sf_area('comment_keywords_blacklist', t('敏感词 / 垃圾词库'), t('每行一个词，命中后自动标记为垃圾评论，不进审核队列'), 5); ?>
           <div class="hint"><?php echo t('系统内置防护：JS 令牌校验、蜜罐字段、链接数量检测、IP 频率限制、HTML 标签白名单过滤。'); ?></div>
         </div>
@@ -930,6 +992,7 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_check('archives_enable', t('文章归档页 /archives'), t('按年份、月份整理全部文章，方便老读者翻旧文，也有利于搜索引擎抓取')); ?>
           <?php sf_check('tags_enable', t('标签云页 /tags'), t('展示全部标签与文章数量，点击进入标签列表')); ?>
           <?php sf_check('links_enable', t('友情链接页 /links'), t('展示后台「友链管理」中的站点，可用于交换友链')); ?>
+          <?php sf_check('links_sidebar_enable', t('侧栏显示友情链接'), t('关闭后文章页 / 首页侧栏不再出现友链模块，/links 页面仍可单独控制')); ?>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('搜索防刷'); ?></h2><span class="hint"><?php echo t('按访客 IP 统计，超限只暂停搜索，不影响阅读'); ?></span></div>
@@ -952,17 +1015,10 @@ FLUSH PRIVILEGES;</pre>
         </div>
 
         <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('页脚性能信息'); ?></h2><span class="hint"><?php echo t('显示在页脚最下面一行小字'); ?></span></div>
-          <?php sf_check('perf_footer', t('显示性能信息条'), t('在页脚显示本站的生成耗时、压缩方式、链路耗时和 HTTP 协议；不想让访客看到就关掉总开关')); ?>
-          <div class="form-row">
-            <?php sf_check('perf_time', t('显示生成耗时'), t('服务端把这一页拼出来用了多少毫秒')); ?>
-            <?php sf_check('perf_gzip', t('显示压缩方式'), t('自动检测服务器是否用 gzip / br / zstd 压缩，未压缩会标红提示')); ?>
-          </div>
-          <div class="form-row">
-            <?php sf_check('perf_net', t('显示链路耗时'), t('DNS、连接、TLS、首字节（TTFB）、下载各阶段的耗时')); ?>
-          </div>
-          <?php sf_check('perf_admin_only', t('仅登录的管理员可见'), t('勾选后只有你登录后台时能看到，访客看不到这一行')); ?>
-          <div class="hint"><?php echo t('点访客页脚的「详情」可展开完整指标。这个条只做展示，不发起额外请求（压缩检测用一次 HEAD 请求，浏览器会复用连接）。'); ?></div>
+          <div class="card-head"><h2><?php echo t('Redis 页脚状态'); ?><span class="hint"><?php echo t('只给管理员看，访客看不到'); ?></span></div>
+          <?php sf_check('redis_footer_enable', t('显示 Redis 状态'), t('页脚显示是否启用、建立连接耗时、本次缓存命中次数；不再显示无意义的生成耗时/链路/HTTP 协议')); ?>
+          <?php sf_check('redis_footer_admin_only', t('仅登录管理员可见'), t('建议保持开启；关闭后所有访客都能看到这一行')); ?>
+          <div class="hint"><?php echo t('提速说明：Redis 命中时直接读内存，省去重复 SQL；实际快多少取决于页面查询量，不虚构固定百分比。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -972,8 +1028,28 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_check('user_upload_enable', t('允许注册用户上传附件'), t('关闭后前台投稿编辑器与头像上传都不可用，仅管理员可上传')); ?>
         </div>
         <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('好友、私信与拉黑'); ?><span class="hint"><?php echo t('用户之间最基本的社交机制'); ?></span></div>
+          <?php sf_check('friend_enable', t('启用好友系统'), t('用户主页可加好友、通过申请、删除好友；关闭后不显示全部好友入口')); ?>
+          <?php sf_check('message_enable', t('启用私信 / 留言'), t('好友之间可无限私信；非好友默认只能留 2-3 条，达到上限后提示先加好友')); ?>
+          <div class="form-row">
+            <?php sf_text('guest_message_limit', t('非好友可留言条数'), t('按「发送者 → 接收者」计算，默认 3 条；填 0 表示非好友完全不能发'), 'number', '3'); ?>
+            <?php sf_text('message_max_length', t('单条私信最大字数'), t('默认 1000 字，防止超长内容拖慢页面'), 'number', '1000'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('message_rate_max', t('发信频率上限（条）'), t('同一用户在时间窗口内最多发几条，默认 20'), 'number', '20'); ?>
+            <?php sf_text('message_rate_window', t('频率窗口（秒）'), t('默认 60 秒；和上一项组合成防刷规则'), 'number', '60'); ?>
+          </div>
+          <div class="hint"><?php echo t('拉黑是双向静默：被拉黑的人不能给你发私信、加好友或留言；对方不会收到“被拉黑”的提示。'); ?></div>
+        </div>
+        <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('弱网检测与省流模式'); ?></h2><span class="hint"><?php echo t('弱网下自动给出极速副本，访客自己选'); ?></span></div>
-          <?php sf_check('lite_enable', t('启用省流模式（极速副本）'), t('开启后：前台左下角出现「省流模式」开关；开启省流时隐藏封面大图、产品图集与外部头像，关闭动画，弱网下打开明显更快。手机浏览器的「省流量」也会自动生效。')); ?>
+          <?php sf_check('lite_enable', t('启用省流模式（极速副本）'), t('开启后：前台左下角出现「省流模式」开关。访客打开后，页面停止加载列表封面、详情页头图、产品图集、Gravatar 等站外头像和非必要动画；正文图片、代码块、评论、登录与支付保持不变。手机浏览器开启「省流量」时也会自动生效。')); ?>
+          <div class="notice" style="margin:0 0 14px;line-height:1.8">
+            <b><?php echo t('省流模式实际效果（写清楚，避免访客误会）'); ?></b><br>
+            <?php echo t('会停掉：列表卡片封面、文章/产品详情头图、产品图集、站外头像、过渡动画。'); ?><br>
+            <?php echo t('不会动：正文里的图片、代码块、评论、私信、登录、下单与支付。'); ?><br>
+            <?php echo t('前端「省流说明」按钮会向访客解释这些差异；关闭开关后，前台入口和说明一起消失。'); ?>
+          </div>
           <?php sf_check('weaknet_enable', t('弱网自动检测与提示'), t('检测到 2G / 高延迟（首字节超过 1.2 秒）时，弹一条提示让访客自己选择是否进入省流模式')); ?>
           <?php sf_check('lite_auto', t('弱网时自动进入省流模式'), t('勾选后不再询问，检测到弱网直接切到极速副本；建议保持关闭，把选择权交给访客')); ?>
         </div>
@@ -1180,18 +1256,29 @@ FLUSH PRIVILEGES;</pre>
           <div class="hint"><?php echo t('后台登录同样受此设置影响；如果你把自己锁在外面，可在数据库 options 表把 login_captcha 改回 0 应急。'); ?></div>
         </div>
 
-        <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('滑动验证背景图'); ?></h2></div>
-          <?php sf_upload('captcha_bg', t('背景图 1（主图）'), t('建议 640×160 的横图，会铺满滑块轨道；上传多张后每次刷新随机换一张。')); ?>
-          <div class="form-row">
-            <?php sf_upload('captcha_bg_2', t('背景图 2'), ''); ?>
-            <?php sf_upload('captcha_bg_3', t('背景图 3'), ''); ?>
+        <div class="card" style="box-shadow:none" id="captchaGalleryCard">
+          <div class="card-head"><h2><?php echo t('滑动验证背景图库'); ?><span class="hint"><?php echo t('可一次传多张，每一张都能删'); ?></span></div>
+          <?php $__bgs = captcha_bg_paths(); ?>
+          <div class="captcha-gallery" id="captchaGallery">
+            <?php foreach ($__bgs as $__bg): ?>
+              <figure class="captcha-shot" data-path="<?php echo e($__bg); ?>">
+                <img src="<?php echo e(upload_url($__bg)); ?>" alt="">
+                <button type="button" class="captcha-del" data-captcha-del aria-label="<?php echo t('删除这张'); ?>" title="<?php echo t('删除这张'); ?>">×</button>
+              </figure>
+            <?php endforeach; ?>
+            <div class="captcha-empty" id="captchaEmpty" <?php echo $__bgs ? 'hidden' : ''; ?>>
+              <strong><?php echo t('还没有自定义背景'); ?></strong>
+              <span><?php echo t('不上传也可以正常用，系统会用 5 张内置插画随机轮换。'); ?></span>
+            </div>
           </div>
-          <div class="form-row">
-            <?php sf_upload('captcha_bg_4', t('背景图 4'), ''); ?>
-            <?php sf_upload('captcha_bg_5', t('背景图 5'), ''); ?>
+          <input type="hidden" name="captcha_bgs" id="captchaBgsValue" value="<?php echo e(json_encode($__bgs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); ?>">
+          <div class="captcha-add-row">
+            <label class="btn small"><?php echo t('添加图片（可多选）'); ?>
+              <input type="file" id="captchaBgsFile" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
+            </label>
+            <span class="hint" style="margin:0"><?php echo t('支持 JPG / PNG / GIF / WebP；非图片、超过大小或损坏的文件会被拒绝并提示，不会留在图库里。建议横图 640×160。'); ?></span>
           </div>
-          <div class="hint"><?php echo t('最多 5 张，留空的位置自动忽略；一张都没上传时，系统会从内置的 5 张插画背景里随机使用，不再是单一渐变。图片只是外观，用户仍需拖到最右侧才通过。'); ?></div>
+          <div class="hint"><?php echo t('删除后点右侧「保存设置」才会真正移除；保存时也会删掉对应文件。图片只是外观，访客仍需拖到最右侧才通过。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -1354,6 +1441,17 @@ FLUSH PRIVILEGES;</pre>
           <div class="hint"><?php echo t('如需在 &lt;head&gt; 中放置统计脚本（如百度统计、CNZZ），推荐使用支持异步加载的官方代码片段放入此处。'); ?></div>
         </div>
 
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('页头 HTML（&lt;head&gt; 末尾）'); ?></h2><span class="hint"><?php echo t('原样输出，适合站长平台校验'); ?></span></div>
+          <?php sf_area('header_html', t('页头自定义 HTML'), t('整段原样插入 &lt;/head&gt; 之前。百度/必应/谷歌站长平台的 HTML 标签验证、统计脚本、字体预加载都可以放这里；会长期保留，不会因为换主题丢失'), 8); ?>
+          <div class="hint"><?php echo t('示例：&lt;meta name="baidu-site-verification" content="你的验证码"&gt; 或 &lt;script&gt;...&lt;/script&gt;。只允许管理员修改，保存前请确认标签闭合。'); ?></div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('页脚 HTML'); ?></h2><span class="hint"><?php echo t('填写后替代默认版权行'); ?></span></div>
+          <?php sf_area('footer_html', t('页脚自定义 HTML'), t('留空则显示下面的版权文字；填写后原样输出，可用自己的版权、备案、赞助商或站长平台验证代码。备案号与站点地图入口仍会保留，可在「页脚显示项」里单独关闭'), 8); ?>
+          <div class="hint"><?php echo t('示例：&lt;div&gt;© 2026 我的站点 · &lt;a href="/about"&gt;关于我们&lt;/a&gt;&lt;/div&gt;'); ?></div>
+        </div>
+
       <?php elseif ($tab === 'cookie'): ?>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('Cookie 提示条'); ?></h2><span class="hint"><?php echo t('首次访问显示，选择后记住'); ?></span></div>
@@ -1389,6 +1487,21 @@ FLUSH PRIVILEGES;</pre>
             <?php echo t('自动清单包含：登录会话 MYSSID、记住登录 my_remember、语言 my_lang、省流/主题偏好 localStorage、客服会话 moyu_cid、Cookie 选择 moyu_cookie_consent。本站不接入广告画像或第三方统计。'); ?><br>
             <a href="<?php echo e(site_url('/cookie-policy')); ?>" target="_blank"><?php echo t('预览 Cookie 政策页面'); ?> →</a>
           </div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('隐私政策弹窗'); ?></h2><span class="hint"><?php echo t('访客点页脚入口时全屏弹出，不用跳走'); ?></span></div>
+          <?php sf_check('privacy_enable', t('启用隐私政策'), t('关闭后页脚入口与弹窗都不显示，但不会删除已写内容')); ?>
+          <div class="form-row">
+            <?php sf_text('privacy_title', t('弹窗标题'), t('默认「隐私政策」'), 'text', '隐私政策'); ?>
+            <?php sf_text('privacy_footer_label', t('页脚入口名称'), t('默认「隐私政策」'), 'text', '隐私政策'); ?>
+          </div>
+          <?php
+          $__privacyValue = (string)opt('privacy_content', '');
+          if (trim($__privacyValue) === '') {
+              $__privacyValue = privacy_policy_default_text();
+          }
+          ?>
+          <div class="field"><label class="f"><?php echo t('隐私政策正文'); ?></label><textarea name="privacy_content" style="min-height:300px"><?php echo e($__privacyValue); ?></textarea><div class="hint"><?php echo t('纯文本，空行分段；建议保留「收集什么 / 如何使用 / Cookie / 保存多久 / 你的权利 / 联系方式」六段，合规更稳。'); ?></div></div>
         </div>
 
       <?php endif; ?>
@@ -1462,6 +1575,8 @@ FLUSH PRIVILEGES;</pre>
   if (capSel) {
     var syncCap = function () {
       setFields(CAPTCHA_FIELDS, captchaMap[capSel.value] || []);
+      var gal = document.getElementById('captchaGalleryCard');
+      if (gal) gal.style.display = capSel.value === 'slider' ? '' : 'none';
     };
     capSel.addEventListener('change', syncCap);
     syncCap();
@@ -1515,4 +1630,80 @@ FLUSH PRIVILEGES;</pre>
     });
   }
 })();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var gallery = document.getElementById('captchaGallery');
+  var input = document.getElementById('captchaBgsFile');
+  var value = document.getElementById('captchaBgsValue');
+  var empty = document.getElementById('captchaEmpty');
+  if (!gallery || !input || !value) return;
+  var maxMB = <?php echo max(1, (int)opt('upload_max_size', 5)); ?>;
+
+  function paths() {
+    try { var v = JSON.parse(value.value || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function sync() {
+    var list = [];
+    gallery.querySelectorAll('.captcha-shot').forEach(function (fig) {
+      var p = fig.getAttribute('data-path');
+      if (p && list.indexOf(p) < 0) list.push(p);
+    });
+    value.value = JSON.stringify(list);
+    if (empty) empty.hidden = list.length > 0;
+  }
+  function add(path, url) {
+    if (!path || paths().indexOf(path) >= 0) return;
+    var fig = document.createElement('figure');
+    fig.className = 'captcha-shot';
+    fig.setAttribute('data-path', path);
+    var img = document.createElement('img');
+    img.src = url; img.alt = '';
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'captcha-del'; btn.setAttribute('data-captcha-del', '');
+    btn.setAttribute('aria-label', '删除这张'); btn.title = '删除这张'; btn.textContent = '×';
+    fig.appendChild(img); fig.appendChild(btn);
+    gallery.insertBefore(fig, empty || null);
+    sync();
+  }
+  gallery.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-captcha-del]');
+    if (!btn) return;
+    var fig = btn.closest('.captcha-shot');
+    if (fig) fig.remove();
+    sync();
+  });
+  input.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+    var i = 0;
+    function next() {
+      if (i >= files.length) { sync(); return; }
+      var f = files[i++];
+      if (!/^image\/(jpeg|png|gif|webp)$/i.test(f.type)) {
+        alert('已跳过「' + f.name + '」：不是 JPG / PNG / GIF / WebP 图片，未保存到图库。');
+        next(); return;
+      }
+      if (f.size > maxMB * 1024 * 1024) {
+        alert('已跳过「' + f.name + '」：超过 ' + maxMB + ' MB，未保存到图库。');
+        next(); return;
+      }
+      if (typeof window.uploadFile !== 'function') {
+        alert('上传组件还没加载，请刷新页面重试。');
+        return;
+      }
+      window.uploadFile(f, function (res) {
+        if (!res.ok) {
+          alert('「' + f.name + '」上传失败：' + (res.msg || '格式或大小不符合要求') + '，已从本次上传中移除。');
+        } else {
+          add(res.path, res.url);
+        }
+        next();
+      });
+    }
+    next();
+  });
+  sync();
+});
 </script>

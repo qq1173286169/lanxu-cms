@@ -7,6 +7,7 @@ theme_include('header');
 $__content = $post['content'];
 $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $__content);
 $__content = add_heading_anchors($__content);
+$__content = highlight_code_blocks($__content);
 $__cat = $post['category_name'] ? array('name' => $post['category_name'], 'slug' => $post['category_slug']) : null;
 $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE post_id=? AND status=\'approved\'', array($post['id']));
 ?>

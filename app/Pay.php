@@ -54,7 +54,7 @@ class Pay
         $biz = array(
             'out_trade_no' => $order['order_no'],
             'total_amount' => number_format((float)$order['amount'], 2, '.', ''),
-            'subject' => mb_substr((string)opt('site_name', 'MoYu CMS') . ' - ' . $order['title'], 0, 100, 'UTF-8'),
+            'subject' => mb_substr((string)opt('site_name', 'Lanxu CMS') . ' - ' . $order['title'], 0, 100, 'UTF-8'),
             'product_code' => 'FAST_INSTANT_TRADE_PAY',
             'timeout_express' => '30m',
         );
@@ -125,7 +125,7 @@ class Pay
         $body = array(
             'appid' => opt('shop_wechat_appid', ''),
             'mchid' => opt('shop_wechat_mchid', ''),
-            'description' => mb_substr((string)opt('site_name', 'MoYu CMS') . ' - ' . $order['title'], 0, 120, 'UTF-8'),
+            'description' => mb_substr((string)opt('site_name', 'Lanxu CMS') . ' - ' . $order['title'], 0, 120, 'UTF-8'),
             'out_trade_no' => $order['order_no'],
             'time_expire' => date('c', time() + 1800),
             'notify_url' => site_url('/pay/notify/wechat'),
@@ -213,7 +213,7 @@ class Pay
         }
         $auth = 'WECHATPAY2-SHA256-RSA2048 mchid="' . $mchid . '",nonce_str="' . $nonce . '",signature="' . base64_encode($sig) . '",timestamp="' . $ts . '",serial_no="' . $serial . '"';
         $ch = curl_init('https://api.mch.weixin.qq.com' . $path);
-        $headers = array('Authorization: ' . $auth, 'Accept: application/json', 'User-Agent: MoYuCMS/1.4');
+        $headers = array('Authorization: ' . $auth, 'Accept: application/json', 'User-Agent: LanxuCMS/1.4');
         if ($body !== null) {
             $headers[] = 'Content-Type: application/json';
         }

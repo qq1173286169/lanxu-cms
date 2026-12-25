@@ -3,6 +3,7 @@
 theme_include('header');
 $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $post['content']);
 $__content = add_heading_anchors($__content);
+$__content = highlight_code_blocks($__content);
 ?>
 <div class="layout">
   <div>

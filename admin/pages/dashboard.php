@@ -146,7 +146,7 @@ foreach ($checks as $c) {
     <div class="card">
       <div class="card-head"><h2><?php echo t('系统信息'); ?></h2><button class="btn small" data-clear-cache><?php echo t('清理缓存'); ?></button></div>
       <dl class="kv">
-        <dt>MoYu CMS</dt><dd>v<?php echo APP_VERSION; ?></dd>
+        <dt>Lanxu CMS</dt><dd>v<?php echo APP_VERSION; ?></dd>
         <dt>PHP</dt><dd><?php echo PHP_VERSION; ?></dd>
         <dt>MySQL</dt><dd><?php echo e($mysqlVer); ?></dd>
         <dt><?php echo t('缓存驱动'); ?></dt><dd><?php echo e(Cache::status()); ?>（<?php echo $cacheStats['files']; ?> <?php echo t('个文件'); ?> / <?php echo Uploader::humanSize($cacheStats['size']); ?>）</dd>

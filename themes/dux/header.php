@@ -60,8 +60,12 @@ if ($__lcp !== '') {
 <style>:root{--brand:<?php echo e(theme_color()); ?>;--brand-2:<?php echo e(theme_color()); ?>}</style>
 <?php if (opt_bool('csp_enable')): ?>
 <?php endif; ?>
+<?php if (trim(opt('header_html')) !== ''): ?>
+<?php echo opt('header_html'); ?>
+<?php endif; ?>
 </head>
 <body data-avatar-fallback="<?php echo e(asset('/assets/img/avatar-default.png')); ?>" class="<?php echo e(body_class()); ?>">
+<?php echo cookie_consent_boot(); ?>
 <a class="sr-only" href="#main"><?php echo t('跳到主要内容'); ?></a>
 <header class="site-header">
   <div class="container header-inner">
@@ -84,6 +88,7 @@ if ($__lcp !== '') {
       </form>
       <?php if (Auth::check()): ?>
         <a class="icon-btn" href="<?php echo e(site_url('/profile')); ?>" title="<?php echo t('个人中心'); ?>"><img src="<?php echo e(avatar_url(Auth::user(), 40)); ?>" alt="" data-avatar style="width:22px;height:22px;border-radius:50%"></a>
+        <?php echo social_message_entry(); ?>
       <?php else: ?>
         <a class="icon-btn" href="<?php echo e(site_url('/login')); ?>" title="<?php echo t('登录'); ?>">👤</a>
       <?php endif; ?>

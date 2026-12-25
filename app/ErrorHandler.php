@@ -126,7 +126,7 @@ class ErrorHandler
             echo '<p>可以先刷新重试；如果一直出现，请联系站长。</p>';
             echo '<a href="' . htmlspecialchars($home, ENT_QUOTES, 'UTF-8') . '">返回首页</a>';
         }
-        echo '<div class="hint">MoYu CMS · ' . htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '', ENT_QUOTES, 'UTF-8') . '</div>';
+        echo '<div class="hint">Lanxu CMS · ' . htmlspecialchars(defined('APP_VERSION') ? APP_VERSION : '', ENT_QUOTES, 'UTF-8') . '</div>';
         echo '</div></body></html>';
     }
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 缓存层（文件 / Redis，可后台切换）
+ * 岚序 - 缓存层（文件 / Redis，可后台切换）
  */
 class Cache
 {
@@ -9,6 +9,10 @@ class Cache
     public static $ttl = 3600;
     public static $prefix = 'myc_';
     public static $lastError = '';
+    /** 连接 Redis 实际耗时（毫秒），未启用/失败为 null */
+    public static $connectMs = null;
+    public static $gets = 0;
+    public static $hits = 0;
     /** @var Redis|null */
     private static $redis = null;
     private static $tried = false;
@@ -39,6 +43,7 @@ class Cache
             return false;
         }
         try {
+            $t0 = microtime(true);
             $r = new Redis();
             $ok = $r->connect(isset($o['redis_host']) ? $o['redis_host'] : '127.0.0.1', (int)(isset($o['redis_port']) ? $o['redis_port'] : 6379), 1.5);
             if (!$ok) {
@@ -53,6 +58,7 @@ class Cache
                 $r->select((int)$o['redis_db']);
             }
             self::$redis = $r;
+            self::$connectMs = round((microtime(true) - $t0) * 1000, 2);
             return true;
         } catch (Exception $e) {
             self::$lastError = 'Redis 异常：' . $e->getMessage();
@@ -93,8 +99,12 @@ class Cache
         if (!self::$enabled) {
             return null;
         }
+        self::$gets++;
         if (self::$driver === 'redis' && self::$redis) {
             $v = self::$redis->get(self::key($k));
+            if ($v !== false) {
+                self::$hits++;
+            }
             return $v === false ? null : @unserialize($v);
         }
         $f = self::path($k);
@@ -110,6 +120,7 @@ class Cache
             @unlink($f);
             return null;
         }
+        self::$hits++;
         return $row['v'];
     }
 

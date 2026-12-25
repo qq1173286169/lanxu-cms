@@ -1,6 +1,5 @@
 <?php
-/** 页脚附加信息（性能条、PWA 开关、在线客服），由后台开关控制 */
-echo perf_footer();
+/** 页脚附加信息（PWA 开关、在线客服、Cookie、隐私弹窗），由后台开关控制 */
 ?>
 <?php if (!opt_bool('pwa_enable')): ?><script>document.body.setAttribute('data-pwa','0');</script><?php endif; ?>
 <?php if (!opt_bool('pwa_update_tip', true)): ?><script>document.body.setAttribute('data-pwa-tip','0');</script><?php endif; ?>
@@ -10,6 +9,22 @@ echo perf_footer();
   <span class="dot"></span><span class="txt"><?php echo lite_active() ? t('省流模式 · 开') : t('省流模式'); ?></span>
 </button>
 <script>window.__MOYU_LITE__={on:<?php echo lite_active() ? 'true' : 'false'; ?>,weaknet:<?php echo opt_bool('weaknet_enable', true) ? 'true' : 'false'; ?>,auto:<?php echo opt_bool('lite_auto', false) ? 'true' : 'false'; ?>,api:<?php echo json_encode(site_url('/api/lite'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,probe:<?php echo json_encode(asset('/assets/img/favicon.svg'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
+<button class="lite-info-link" id="liteInfoOpen" type="button" aria-haspopup="dialog" title="<?php echo t('省流模式说明'); ?>"><?php echo t('省流说明'); ?></button>
+<div class="lite-info-layer" id="liteInfo" hidden>
+  <div class="lite-info-backdrop" data-lite-close></div>
+  <div class="lite-info-dialog" role="dialog" aria-modal="true" aria-labelledby="liteInfoTitle">
+    <button type="button" class="lite-info-x" data-lite-close aria-label="<?php echo t('关闭'); ?>">×</button>
+    <h3 id="liteInfoTitle"><?php echo t('省流模式到底省了什么'); ?></h3>
+    <p><?php echo t('开启后，本站会停止加载文章封面、产品图集、外部头像和大部分装饰动画，只保留你正在读的文字与正文图片。'); ?></p>
+    <ul>
+      <li><b><?php echo t('会停掉'); ?></b>：<?php echo t('列表封面、详情页头图、产品图集、Gravatar 等站外头像、非必要的过渡动画。'); ?></li>
+      <li><b><?php echo t('不会动'); ?></b>：<?php echo t('文章正文里的图片、代码块、评论、登录与支付等核心功能。'); ?></li>
+      <li><b><?php echo t('什么时候用'); ?></b>：<?php echo t('手机流量紧张、地铁/电梯弱网、或者只想快速读文字时。'); ?></li>
+    </ul>
+    <p class="lite-info-foot"><?php echo t('左下角圆点变绿表示已开启；再点一次即可恢复完整模式。选择会记在本浏览器 30 天，不会影响其他访客。'); ?></p>
+    <button type="button" class="btn primary" data-lite-close><?php echo t('知道了'); ?></button>
+  </div>
+</div>
 <?php endif; ?>
 <?php
 /* ---------------- 违法和不良信息举报入口（合规） ---------------- */
@@ -82,11 +97,15 @@ if (opt_bool('chat_enable', true)):
       </div>
       <div class="chat-input">
         <?php if (opt_bool('chat_img', true)): ?>
-          <button type="button" class="chat-img-btn" id="chatImgBtn" title="<?php echo t('发送图片'); ?>" aria-label="<?php echo t('发送图片'); ?>">🖼</button>
+          <button type="button" class="chat-img-btn" id="chatImgBtn" title="<?php echo t('发送图片'); ?>" aria-label="<?php echo t('发送图片'); ?>">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 4.5-4.5a2 2 0 0 1 2.8 0L20 20"/></svg>
+          </button>
           <input type="file" id="chatImgFile" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
         <?php endif; ?>
-        <textarea name="content" rows="1" maxlength="1000" placeholder="<?php echo $__online ? t('输入消息，回车发送') : t('留下你的问题与联系方式，站长看到会回复'); ?>" required></textarea>
-        <button type="submit" class="chat-send" aria-label="<?php echo t('发送'); ?>">➤</button>
+        <textarea name="content" rows="1" maxlength="1000" placeholder="<?php echo $__online ? t('输入消息，回车发送') : t('留下问题与联系方式'); ?>" required></textarea>
+        <button type="submit" class="chat-send" aria-label="<?php echo t('发送'); ?>">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5"/><path d="M21 3l-6.8 18-3.7-7.5L3 9.8 21 3Z"/></svg>
+        </button>
       </div>
       <div class="chat-tip" id="chatTip"></div>
     </form>
@@ -116,11 +135,16 @@ if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
     $__ckPos = opt('cookie_position', 'bottom') === 'center' ? ' center' : '';
 ?>
 <div class="cookie-banner<?php echo $__ckPos; ?>" id="cookieBanner" role="dialog" aria-live="polite" aria-label="<?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?>" data-days="<?php echo $__ckDays; ?>">
+  <span class="cookie-halo" aria-hidden="true"></span>
   <button type="button" class="cookie-close" data-cookie="close" aria-label="<?php echo t('关闭提示，本次访问不再显示'); ?>" title="<?php echo t('关闭'); ?>">×</button>
+  <div class="cookie-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9 4.5 4.5 0 0 1-6-6 9 9 0 0 0-3-3Z"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="13" cy="15" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="15.5" r=".8" fill="currentColor" stroke="none"/></svg>
+  </div>
   <div class="cookie-copy">
+    <span class="cookie-eyebrow"><?php echo t('隐私偏好'); ?></span>
     <strong><?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?></strong>
     <p><?php echo nl2br(e(opt('cookie_text', t('本站使用必要的 Cookie 保持登录状态、记住语言与省流偏好，并让在线客服能连续对话。')))); ?></p>
-    <a href="<?php echo e($__ckUrl); ?>"><?php echo e(opt('cookie_more', t('查看 Cookie 政策'))); ?> →</a>
+    <a href="<?php echo e($__ckUrl); ?>"><?php echo e(opt('cookie_more', t('查看 Cookie 政策'))); ?><span aria-hidden="true">→</span></a>
   </div>
   <div class="cookie-actions">
     <button type="button" class="cookie-btn ghost" data-cookie="rejected"><?php echo e(opt('cookie_reject', t('仅必要'))); ?></button>
@@ -135,3 +159,5 @@ if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
 ?>
 <div class="footer-cookie"><a href="<?php echo e($__ckUrl2); ?>"><?php echo e(opt('cookie_more', t('Cookie 政策'))); ?></a></div>
 <?php endif; ?>
+
+<?php theme_include('privacy-modal'); ?>

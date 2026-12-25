@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 前台入口
+ * 岚序 - 前台入口
  */
 require __DIR__ . '/app/bootstrap.php';
 
@@ -23,13 +23,15 @@ if ($uri === '') {
 $page = max(1, (int)get_val('page', 1));
 
 /* ---------------- 页面缓存 ---------------- */
-$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload');
+$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/friends', '/messages');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !in_array($uri, $authPaths, true)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
 // 缓存键包含灰度状态与主题：悼念日切换、换主题后立即生效，不会命中旧 HTML
 $pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale()
     . '|g' . (grayscale_active() ? '1' : '0') . '|t' . opt('theme', 'dux')
+    // 省流模式会改变封面、头像与 HTML class，必须进缓存键，否则切换后一直命中旧页面
+    . '|l' . (lite_active() ? '1' : '0')
     . '|d' . date('Ymd') . '|v' . opt('static_version', '3') . '|a' . APP_VERSION);
 if ($cacheable) {
     $cached = Cache::get($pageKey);
@@ -151,7 +153,7 @@ if ($uri === '/sw.js') {
         . "  '" . $offline . "'\n"
         . "];\n";
     echo <<<'JS'
-/* MoYu CMS Service Worker
+/* Lanxu CMS Service Worker
    - 导航请求：先走网络，5 秒超时才用缓存，再不行给离线页（保证刷新总能出东西）
    - 静态资源：stale-while-revalidate（先用缓存秒开，后台更新）
    - 图片：cache-first，最多留 MAX_IMG 张
@@ -774,6 +776,108 @@ if ($uri === '/write') {
 }
 
 /* ---------------- 个人中心 ---------------- */
+/* ---------------- v1.6.0 好友 / 私信 ---------------- */
+if (preg_match('#^/friend/(request|accept|reject|remove|block|unblock)$#', $uri, $m)) {
+    Auth::requireLogin();
+    $back = (string)post_val('back');
+    if (!preg_match('#^/(friends|messages|author/\d+)#', $back)) {
+        $back = '/friends';
+    }
+    if (!is_post() || !Security::csrfCheck()) {
+        flash('error', t('请求已过期，请重试'));
+        redirect($back);
+    }
+    if (opt('friend_enable', '1') !== '1') {
+        flash('error', t('好友功能暂未开启'));
+        redirect($back);
+    }
+    $me = (int)Auth::user()['id'];
+    $other = (int)post_val('user_id');
+    $act = $m[1];
+    if ($act === 'request') {
+        $r = Social::request($me, $other);
+    } elseif ($act === 'accept') {
+        $r = Social::accept($me, $other);
+    } elseif ($act === 'reject') {
+        $r = Social::reject($me, $other);
+    } elseif ($act === 'remove') {
+        $r = Social::remove($me, $other);
+    } elseif ($act === 'block') {
+        $r = Social::block($me, $other);
+    } else {
+        $r = Social::unblock($me, $other);
+    }
+    flash($r[0] ? 'success' : 'error', $r[1]);
+    redirect($back);
+}
+
+if ($uri === '/message/send') {
+    Auth::requireLogin();
+    $to = (int)post_val('to_id');
+    $back = '/messages' . ($to > 0 ? '?u=' . $to : '');
+    if (!is_post() || !Security::csrfCheck()) {
+        flash('error', t('请求已过期，请重试'));
+        redirect($back);
+    }
+    if (opt('message_enable', '1') !== '1') {
+        flash('error', t('私信功能暂未开启'));
+        redirect($back);
+    }
+    $r = Social::send((int)Auth::user()['id'], $to, post_val('body'));
+    flash($r[0] ? 'success' : 'error', $r[1]);
+    redirect($back);
+}
+
+if ($uri === '/friends') {
+    Auth::requireLogin();
+    if (opt('friend_enable', '1') !== '1') {
+        flash('error', t('好友功能暂未开启'));
+        redirect('/');
+    }
+    $me = (int)Auth::user()['id'];
+    $tab = get_val('tab') === 'requests' ? 'requests' : 'all';
+    Seo::title(t('好友'));
+    Seo::$noindex = true;
+    theme_view('friends', array(
+        'tab' => $tab,
+        'friends' => Social::friends($me),
+        'pendingIn' => Social::pendingIn($me),
+        'pendingOut' => Social::pendingOut($me),
+        'friendCount' => Social::friendCount($me),
+    ));
+    exit;
+}
+
+if ($uri === '/messages') {
+    Auth::requireLogin();
+    if (opt('message_enable', '1') !== '1') {
+        flash('error', t('私信功能暂未开启'));
+        redirect('/');
+    }
+    $me = (int)Auth::user()['id'];
+    $with = (int)get_val('u');
+    $target = $with > 0 ? Social::user($with) : null;
+    $thread = array();
+    if ($target) {
+        if (Social::isBlocked($me, $with)) {
+            flash('error', t('你与对方之间存在拉黑关系，无法查看或发送消息'));
+            redirect('/messages');
+        }
+        $thread = Social::thread($me, $with);
+    }
+    Seo::title($target ? t('与 %s 的对话', array($target['nickname'] ? $target['nickname'] : $target['username'])) : t('消息中心'));
+    Seo::$noindex = true;
+    theme_view('messages', array(
+        'withUser' => $target,
+        'thread' => $thread,
+        'conversations' => Social::conversations($me),
+        'status' => $target ? Social::status($me, $with) : '',
+        'guestUsed' => $target ? Social::guestUsed($me, $with) : 0,
+        'guestLimit' => Social::guestLimit(),
+    ));
+    exit;
+}
+
 if ($uri === '/profile') {
     Auth::requireLogin();
     $u = Auth::user();

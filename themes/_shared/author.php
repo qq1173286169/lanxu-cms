@@ -46,6 +46,47 @@ $__website = trim((string)$author['website']);
         <?php endif; ?>
       </div>
     <?php endif; ?>
+    <?php
+    $__social = 'guest';
+    $__blockedByMe = false;
+    $__guestLeft = 0;
+    if (Auth::check() && !$__isSelf) {
+        $__meId = (int)Auth::user()['id'];
+        $__social = Social::status($__meId, (int)$author['id']);
+        $__blockedByMe = Social::blockedByMe($__meId, (int)$author['id']);
+        $__guestLeft = max(0, Social::guestLimit() - Social::guestUsed($__meId, (int)$author['id']));
+    }
+    ?>
+    <?php if (!$__isSelf): ?>
+      <div class="author-social">
+        <?php if (!Auth::check()): ?>
+          <a class="btn primary" href="<?php echo e(site_url('/login?redirect=' . urlencode(author_url($author)))); ?>"><?php echo t('登录后加好友 / 留言'); ?></a>
+        <?php elseif ($__social === 'blocked'): ?>
+          <?php if ($__blockedByMe): ?>
+            <form method="post" action="<?php echo e(site_url('/friend/unblock')); ?>"><?php echo csrf_field(); ?><input type="hidden" name="user_id" value="<?php echo (int)$author['id']; ?>"><input type="hidden" name="back" value="/author/<?php echo (int)$author['id']; ?>"><button class="btn" type="submit"><?php echo t('取消拉黑'); ?></button></form>
+          <?php else: ?>
+            <span class="pill"><?php echo t('对方已将你拉黑'); ?></span>
+          <?php endif; ?>
+        <?php else: ?>
+          <?php if (opt('message_enable', '1') === '1'): ?>
+            <a class="btn primary" href="<?php echo e(site_url('/messages?u=' . (int)$author['id'])); ?>"><?php echo $__social === 'friends' ? t('发消息') : t('留言'); ?></a>
+          <?php endif; ?>
+          <?php if ($__social === 'none' && opt('friend_enable', '1') === '1'): ?>
+            <form method="post" action="<?php echo e(site_url('/friend/request')); ?>"><?php echo csrf_field(); ?><input type="hidden" name="user_id" value="<?php echo (int)$author['id']; ?>"><input type="hidden" name="back" value="/author/<?php echo (int)$author['id']; ?>"><button class="btn" type="submit"><?php echo t('加为好友'); ?></button></form>
+          <?php elseif ($__social === 'pending_out'): ?>
+            <span class="pill"><?php echo t('好友申请已发送'); ?></span>
+          <?php elseif ($__social === 'pending_in'): ?>
+            <form method="post" action="<?php echo e(site_url('/friend/accept')); ?>"><?php echo csrf_field(); ?><input type="hidden" name="user_id" value="<?php echo (int)$author['id']; ?>"><input type="hidden" name="back" value="/author/<?php echo (int)$author['id']; ?>"><button class="btn" type="submit"><?php echo t('通过好友申请'); ?></button></form>
+          <?php endif; ?>
+          <?php if ($__social !== 'friends' && $__guestLeft > 0): ?>
+            <span class="author-social-hint"><?php echo t('非好友还可留言 %d 条', array($__guestLeft)); ?></span>
+          <?php endif; ?>
+          <?php if ($__social === 'friends' || $__social === 'none' || $__social === 'pending_out' || $__social === 'pending_in'): ?>
+            <form method="post" action="<?php echo e(site_url('/friend/block')); ?>" onsubmit="return confirm('<?php echo t('拉黑后对方无法再给你发消息，确定？'); ?>')"><?php echo csrf_field(); ?><input type="hidden" name="user_id" value="<?php echo (int)$author['id']; ?>"><input type="hidden" name="back" value="/author/<?php echo (int)$author['id']; ?>"><button class="btn btn-danger-ghost" type="submit"><?php echo t('拉黑'); ?></button></form>
+          <?php endif; ?>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
     <div class="author-home-links">
       <?php if ($__website !== ''): ?>
         <a class="author-site" href="<?php echo e($__website); ?>" target="_blank" rel="nofollow noopener">🌐 <?php echo e(preg_replace('#^https?://#i', '', rtrim($__website, '/'))); ?></a>

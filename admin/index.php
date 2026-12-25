@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 后台入口
+ * 岚序 - 后台入口
  */
 require dirname(__DIR__) . '/app/bootstrap.php';
 ob_start(); // 后台整页缓冲：保存表单后可干净地 302 跳转，不出现半截页面
@@ -238,7 +238,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
   <div class="side-brand">
     <a href="<?php echo e(site_url('/admin/')); ?>">
       <span class="brand-logo"><?php echo e(mb_substr(opt('site_name', 'M'), 0, 1, 'UTF-8')); ?></span>
-      <span class="brand-text"><?php echo e(opt('site_name')); ?><small>MoYu CMS v<?php echo APP_VERSION; ?></small></span>
+      <span class="brand-text"><?php echo e(opt('site_name')); ?><small>Lanxu CMS v<?php echo APP_VERSION; ?></small></span>
     </a>
   </div>
   <nav class="side-nav">
@@ -303,7 +303,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     }
     ?>
   </div>
-  <footer class="admin-foot">MoYu CMS v<?php echo APP_VERSION; ?> · PHP <?php echo PHP_VERSION; ?> · <?php echo t('当前缓存驱动'); ?>: <?php echo e(Cache::status()); ?> · IP <?php echo e(Security::ip()); ?></footer>
+  <footer class="admin-foot">Lanxu CMS v<?php echo APP_VERSION; ?> · PHP <?php echo PHP_VERSION; ?> · <?php echo t('当前缓存驱动'); ?>: <?php echo e(Cache::status()); ?> · IP <?php echo e(Security::ip()); ?></footer>
 </div>
 <script src="<?php echo e(asset('/admin/assets/admin.js')); ?>"></script>
 <?php if (is_file(__DIR__ . '/assets/editor.js') && in_array($p, array('post-edit'), true)): ?>

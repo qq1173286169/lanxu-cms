@@ -1,4 +1,4 @@
-# Cookie 合规与提示条（v1.5.1）
+# Cookie 合规与提示条（v1.6.0）
 
 ## 后台在哪设置
 
@@ -11,8 +11,8 @@
 ## 前台行为
 
 - 提示条默认底部居中；手机端自动变成底部卡片。检测到在线客服时，提示条会自动上移，避免遮住客服按钮。
-- 选择后写入 `moyu_cookie_consent`（accepted / rejected），刷新或下次访问不再弹出。
-- 整页缓存开启时也安全：服务端始终输出提示条，`app.js` 读取 Cookie 后立即隐藏已选择访客的提示条，不会把某个人的选择缓存给所有人。
+- 选择后写入 `moyu_cookie_consent`（accepted / rejected），刷新或下次访问不再弹出；隐私政策弹窗点「我知道了」也会写入接受状态并收起提示条，X / 背景 / Esc 只关闭当次，不算同意。
+- 整页缓存开启时也安全：`<body>` 后第一时间用内联脚本读取 Cookie 并给 `<html>` 标记，CSS 直接隐藏提示条，避免缓存页先闪一下；`app.js` 再做一次校正，不会把某个人的选择缓存给所有人。
 - `/cookie-policy` 自动列出本站实际 Cookie：`MYSSID`、`my_remember`、`my_lang`、`moyu_cid`、`moyu_cookie_consent`、`moyu_lite_decided` / `my_theme`，并给出「接受全部 / 仅必要 / 清除我的选择」。
 - 页脚会在开关开启时显示 Cookie 政策链接；关闭开关后页脚链接与 sitemap 条目一起隐藏。
 

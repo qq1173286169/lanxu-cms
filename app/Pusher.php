@@ -268,7 +268,7 @@ class Pusher
         $ch = curl_init($url);
         $method = isset($opt['method']) ? $opt['method'] : 'GET';
         $headers = isset($opt['headers']) ? $opt['headers'] : array();
-        $headers[] = 'User-Agent: MoYuCMS/' . APP_VERSION . ' (+' . site_url('/') . ')';
+        $headers[] = 'User-Agent: LanxuCMS/' . APP_VERSION . ' (+' . site_url('/') . ')';
         curl_setopt_array($ch, array(
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,

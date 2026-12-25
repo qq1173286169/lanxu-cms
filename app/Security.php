@@ -1,6 +1,6 @@
 <?php
 /**
- * 墨羽博客 - 安全组件：CSRF / XSS 过滤 / 安全响应头 / 频率限制
+ * 岚序 - 安全组件：CSRF / XSS 过滤 / 安全响应头 / 频率限制
  */
 class Security
 {
@@ -78,12 +78,35 @@ class Security
     public static function cleanHtml($html, $mode = 'post')
     {
         $html = (string)$html;
-        $html = preg_replace('#<\s*(script|style|iframe|object|embed|form|input|link|meta)[^>]*>.*?<\s*/\s*\1\s*>#is', '', $html);
-        $html = preg_replace('#<\s*(script|style|iframe|object|embed|form|input|link|meta)[^>]*/?>#is', '', $html);
+        $html = preg_replace('#<\s*(script|style|object|embed|form|input|link|meta)[^>]*>.*?<\s*/\s*\1\s*>#is', '', $html);
+        $html = preg_replace('#<\s*(script|style|object|embed|form|input|link|meta)[^>]*/?>#is', '', $html);
         $allow = $mode === 'comment'
             ? '<p><br><a><strong><b><em><i><code><pre><blockquote><ul><ol><li><img>'
-            : '<p><br><a><strong><b><em><i><u><s><code><pre><blockquote><ul><ol><li><img><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><hr><figure><figcaption><video><source><span><div><del><ins>';
+            : '<p><br><a><strong><b><em><i><u><s><code><pre><blockquote><ul><ol><li><img><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><hr><figure><figcaption><video><source><span><div><del><ins><iframe>';
         $html = strip_tags($html, $allow);
+        // 只保留可信视频站的 iframe，重建为固定安全属性，避免后台被塞入任意页面
+        $html = preg_replace_callback('#<iframe\b[^>]*>.*?</iframe>#is', function ($m) {
+            if (!preg_match('#\bsrc\s*=\s*(["\'])(.*?)\1#is', $m[0], $sm)) {
+                return '';
+            }
+            $src = html_entity_decode(trim($sm[2]), ENT_QUOTES, 'UTF-8');
+            if (!preg_match('#^https://#i', $src)) {
+                return '';
+            }
+            $host = strtolower((string)parse_url($src, PHP_URL_HOST));
+            $allowHosts = array('player.bilibili.com', 'www.youtube.com', 'www.youtube-nocookie.com', 'youtube.com', 'player.vimeo.com', 'v.qq.com', 'player.youku.com', 'www.ixigua.com');
+            $ok = false;
+            foreach ($allowHosts as $h) {
+                if ($host === $h || substr($host, -strlen('.' . $h)) === '.' . $h) {
+                    $ok = true;
+                    break;
+                }
+            }
+            if (!$ok) {
+                return '';
+            }
+            return '<iframe src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" loading="lazy" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="no-referrer"></iframe>';
+        }, $html);
         $html = preg_replace('#\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $html);
         $html = preg_replace('#(href|src)\s*=\s*(["\']?)\s*javascript:[^"\'>\s]*#i', '$1=$2#', $html);
         $html = preg_replace('#(href|src)\s*=\s*(["\']?)\s*data:text/html[^"\'>\s]*#i', '$1=$2#', $html);
@@ -270,13 +293,10 @@ class Security
     public static function sliderHtml()
     {
         $x = self::sliderNew();
-        // 最多 5 张自定义背景，随机一张；一张都没传时用内置的 5 张插画背景
+        // 图库里的自定义图随机一张；一张都没传时用内置的 5 张插画背景
         $bgList = array();
-        foreach (array('captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5') as $__bk) {
-            $__bv = trim((string)opt($__bk, ''));
-            if ($__bv !== '') {
-                $bgList[] = upload_url($__bv);
-            }
+        foreach (captcha_bg_paths() as $__bp) {
+            $bgList[] = upload_url($__bp);
         }
         if (!$bgList) {
             $bgList = captcha_default_bgs();

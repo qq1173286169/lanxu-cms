@@ -15,10 +15,10 @@ $val = function ($k, $d = '') use ($post) {
     <div class="notice" style="margin-bottom:12px"><?php echo t('本站开启了投稿审核：点「发布」后先进入待审队列，管理员通过后才在前台展示，你可以随时在草稿里继续修改。'); ?></div>
   <?php endif; ?>
 
-  <form method="post" action="<?php echo e(site_url('/write' . ($isEdit ? '?id=' . (int)$post['id'] : ''))); ?>" id="writeForm">
+  <form method="post" action="<?php echo e(site_url('/write' . ($isEdit ? '?id=' . (int)$post['id'] : ''))); ?>" id="writeForm" class="write-form">
     <?php echo Security::csrfField(); ?>
     <div class="write-main">
-      <input class="write-title" type="text" name="title" value="<?php echo e($val('title')); ?>" placeholder="<?php echo t('标题'); ?>" maxlength="200" required>
+      <textarea class="write-title" name="title" id="writeTitle" rows="1" placeholder="<?php echo t('添加标题'); ?>" maxlength="200" required><?php echo e($val('title')); ?></textarea>
 
       <div class="editor-toolbar write-toolbar" id="wToolbar">
         <button type="button" data-cmd="formatBlock" data-val="h2" title="大标题">H2</button>
@@ -30,9 +30,31 @@ $val = function ($k, $d = '') use ($post) {
         <button type="button" data-cmd="formatBlock" data-val="blockquote" title="引用">❝</button>
         <button type="button" data-cmd="insertUnorderedList" title="列表">≡</button>
         <span class="sep"></span>
-        <button type="button" id="wLink" title="链接">🔗</button>
-        <button type="button" id="wImage" title="插入图片">🖼</button>
-        <button type="button" data-cmd="formatBlock" data-val="pre" title="代码">代码</button>
+        <select id="wFontSize" class="w-select" title="<?php echo t('字号'); ?>">
+          <option value=""><?php echo t('字号'); ?></option>
+          <option value="14px">14 px</option>
+          <option value="16px">16 px</option>
+          <option value="18px">18 px</option>
+          <option value="20px">20 px</option>
+          <option value="24px">24 px</option>
+          <option value="28px">28 px</option>
+          <option value="32px">32 px</option>
+        </select>
+        <button type="button" id="wLink" title="链接">链接</button>
+        <button type="button" id="wImage" title="上传图片">图片</button>
+        <button type="button" id="wVideoFile" title="上传视频">视频</button>
+        <button type="button" id="wUrlImage" title="插入外部图片 URL">外链图</button>
+        <button type="button" id="wUrlVideo" title="插入外部视频 URL">外链视频</button>
+        <select id="wCodeLang" title="代码语言" style="max-width:104px">
+          <option value="php">PHP</option>
+          <option value="js">JS</option>
+          <option value="html">HTML</option>
+          <option value="css">CSS</option>
+          <option value="sql">SQL</option>
+          <option value="bash">Shell</option>
+          <option value="plain">纯文本</option>
+        </select>
+        <button type="button" id="wCode" title="插入代码块">代码</button>
         <span class="sep"></span>
         <button type="button" id="wQuote" title="提示框">提示</button>
         <span class="w-count" id="wCount"></span>
@@ -98,7 +120,7 @@ $val = function ($k, $d = '') use ($post) {
   var uploadUrl = '<?php echo site_url('/api/upload'); ?>';
   var token = '<?php echo Security::csrfToken(); ?>';
   var postId = <?php echo $isEdit ? (int)$post['id'] : 0; ?>;
-  var coverMode = false;
+  var uploadMode = 'body';
 
   function sync() { hidden.value = ed.innerHTML; }
   function count() {
@@ -111,6 +133,51 @@ $val = function ($k, $d = '') use ($post) {
   ed.addEventListener('input', count);
   count();
 
+  function setFontSize(px) {
+    if (!/^\d{2}px$/.test(px)) return;
+    ed.focus();
+    document.execCommand('fontSize', false, '7');
+    Array.prototype.slice.call(ed.querySelectorAll('font[size="7"]')).forEach(function (f) {
+      var span = document.createElement('span');
+      span.style.fontSize = px;
+      while (f.firstChild) span.appendChild(f.firstChild);
+      f.parentNode.replaceChild(span, f);
+    });
+    sync(); count();
+  }
+  var fontSel = document.getElementById('wFontSize');
+  if (fontSel) fontSel.addEventListener('change', function () {
+    if (fontSel.value) setFontSize(fontSel.value);
+    fontSel.value = '';
+  });
+
+  function insertImageUrl() {
+    var url = prompt('<?php echo t('外部图片地址（https:// 开头）'); ?>', 'https://');
+    if (!url || !/^https?:\/\//i.test(url)) return;
+    var alt = prompt('<?php echo t('图片说明（可选）'); ?>', '') || '';
+    document.execCommand('insertHTML', false, '<figure><img src="' + url + '" alt="' + alt.replace(/"/g, '&quot;') + '" loading="lazy" decoding="async"></figure><p><br></p>');
+    sync(); count();
+  }
+  function insertVideoUrl() {
+    var url = prompt('<?php echo t('视频地址：mp4/webm 直链，或 B 站 / YouTube 等播放页'); ?>', 'https://');
+    if (!url || !/^https?:\/\//i.test(url)) return;
+    if (/\.(mp4|webm|ogg)(\?|$)/i.test(url)) {
+      document.execCommand('insertHTML', false, '<p><video src="' + url + '" controls playsinline preload="metadata"></video></p><p><br></p>');
+    } else {
+      var embed = url;
+      var bv = url.match(/bilibili\.com\/video\/(BV[0-9A-Za-z]+)/i);
+      if (bv) embed = 'https://player.bilibili.com/player.html?bvid=' + bv[1] + '&autoplay=0';
+      var yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([0-9A-Za-z_-]{6,})/i);
+      if (yt) embed = 'https://www.youtube-nocookie.com/embed/' + yt[1];
+      if (!/^https?:\/\/(player\.bilibili\.com|www\.youtube(?:-nocookie)?\.com|player\.vimeo\.com|v\.qq\.com|player\.youku\.com|www\.ixigua\.com)\//i.test(embed)) {
+        alert('<?php echo t('这个视频地址不受支持，请用 mp4/webm 直链或 B 站 / YouTube / 腾讯视频 / 优酷地址'); ?>');
+        return;
+      }
+      document.execCommand('insertHTML', false, '<figure class="video-embed"><iframe src="' + embed + '" loading="lazy" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="no-referrer"></iframe></figure><p><br></p>');
+    }
+    sync(); count();
+  }
+
   var tb = document.getElementById('wToolbar');
   tb.addEventListener('click', function (e) {
     var b = e.target.closest('button');
@@ -119,7 +186,17 @@ $val = function ($k, $d = '') use ($post) {
       var url = prompt('<?php echo t('请输入链接地址'); ?>', 'https://');
       if (url) document.execCommand('createLink', false, url);
     } else if (b.id === 'wImage') {
-      coverMode = false; file.accept = 'image/*'; file.click();
+      uploadMode = 'body'; file.accept = 'image/*'; file.click();
+    } else if (b.id === 'wVideoFile') {
+      uploadMode = 'body'; file.accept = 'video/*'; file.click();
+    } else if (b.id === 'wUrlImage') {
+      insertImageUrl();
+    } else if (b.id === 'wUrlVideo') {
+      insertVideoUrl();
+    } else if (b.id === 'wCode') {
+      var langSel = document.getElementById('wCodeLang');
+      var lang = langSel ? langSel.value : 'plain';
+      document.execCommand('insertHTML', false, '<pre data-lang="' + lang + '"><code class="language-' + lang + '">在这里粘贴代码</code></pre><p><br></p>');
     } else if (b.id === 'wQuote') {
       document.execCommand('insertHTML', false, '<blockquote>提示：在这里写一句提醒。</blockquote><p><br></p>');
     } else if (b.dataset.cmd) {
@@ -130,7 +207,7 @@ $val = function ($k, $d = '') use ($post) {
   });
 
   document.getElementById('wCoverBtn').addEventListener('click', function () {
-    coverMode = true; file.accept = 'image/*'; file.click();
+    uploadMode = 'cover'; file.accept = 'image/*'; file.click();
   });
 
   file.addEventListener('change', function () {
@@ -147,7 +224,7 @@ $val = function ($k, $d = '') use ($post) {
       .then(function (res) {
         if (hint) hint.textContent = res.msg || '';
         if (!res.ok) { alert(res.msg || '<?php echo t('上传失败'); ?>'); return; }
-        if (coverMode) {
+        if (uploadMode === 'cover') {
           document.getElementById('wCover').value = res.url;
         } else if (/^video\//.test(f.type)) {
           document.execCommand('insertHTML', false, '<p><video src="' + res.url + '" controls playsinline preload="metadata"></video></p><p><br></p>');
@@ -161,7 +238,7 @@ $val = function ($k, $d = '') use ($post) {
         alert('<?php echo t('上传失败，请稍后再试'); ?>');
       });
     file.value = '';
-    coverMode = false;
+    uploadMode = 'body';
     file.accept = 'image/*,video/*';
   });
 
@@ -190,6 +267,13 @@ $val = function ($k, $d = '') use ($post) {
       }
     }
   });
+
+  var title = document.getElementById('writeTitle');
+  if (title) {
+    var fitTitle = function () { title.style.height = 'auto'; title.style.height = Math.max(46, title.scrollHeight) + 'px'; };
+    fitTitle(); title.addEventListener('input', fitTitle);
+    title.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ed.focus(); } });
+  }
 
   form.addEventListener('submit', function () {
     sync();

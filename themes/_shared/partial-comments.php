@@ -74,7 +74,7 @@ $__user = $__logged ? Auth::user() : null;
         </div>
       <?php endif; ?>
       <label for="commentContent"><?php echo t('评论内容'); ?></label>
-      <textarea id="commentContent" name="content" required maxlength="2000" placeholder="<?php echo t('理性发言，支持部分 HTML 标签'); ?>"></textarea>
+      <textarea id="commentContent" name="content" required maxlength="2000" placeholder="<?php echo e(opt('comment_placeholder', t('说点什么…（支持部分 HTML 标签）'))); ?>"></textarea>
       <div class="foot">
         <span class="hint">
           <?php

@@ -113,12 +113,13 @@ class DbTool
     {
         $action = strtoupper($action);
         if (!in_array($action, array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR'), true)) {
-            return array('ok' => 0, 'fail' => 0, 'ms' => 0, 'results' => array(), 'error' => '不支持的操作');
+            return array('ok' => 0, 'fail' => 0, 'skip' => 0, 'ms' => 0, 'results' => array(), 'error' => '不支持的操作');
         }
         $tables = $tables === null ? self::tables() : $tables;
         $results = array();
         $ok = 0;
         $fail = 0;
+        $skip = 0;
         $total = 0;
         // 独立连接：维护动作与页面上的其他查询完全隔离，避免「unbuffered queries are active」
         $pdo = DB::fresh();
@@ -144,9 +145,15 @@ class DbTool
                 $ok++;
                 $total += $ms;
             } else {
-                $fail++;
+                $friendly = self::friendly($res['msg']);
+                $unsupported = strpos($friendly, '不支持该语法') !== false;
+                if ($unsupported) {
+                    $skip++;
+                } else {
+                    $fail++;
+                }
                 self::log('DbTool::maintain ' . $action . ' ' . $t['name'], $res['msg']);
-                $results[] = array('table' => $t['short'], 'ok' => false, 'ms' => 0, 'msg' => self::friendly($res['msg']));
+                $results[] = array('table' => $t['short'], 'ok' => false, 'skip' => $unsupported, 'ms' => 0, 'msg' => $friendly);
             }
         }
         // 勾了“只优化有碎片的表”但确实没有碎片表：返回说明，后台提示“未检测到需要优化的表”
@@ -154,7 +161,7 @@ class DbTool
         if ($onlyFragmented && $action === 'OPTIMIZE' && $ok === 0 && $fail === 0 && $skippedNoFrag > 0) {
             $note = '未检测到需要优化的碎片表（共跳过 ' . $skippedNoFrag . ' 张），无需执行';
         }
-        return array('ok' => $ok, 'fail' => $fail, 'ms' => $total, 'results' => $results, 'error' => '', 'note' => $note);
+        return array('ok' => $ok, 'fail' => $fail, 'skip' => $skip, 'ms' => $total, 'results' => $results, 'error' => '', 'note' => $note);
     }
 
     /**

@@ -239,7 +239,8 @@
   // 5) 代码块一键复制
   if (body) {
     body.querySelectorAll('pre').forEach(function (pre) {
-      if (pre.parentNode.classList.contains('code-wrap')) return;
+      // 服务端已经渲染好的 .code-block 自带语言头和复制按钮，不再重复包一层
+      if (pre.closest('.code-block') || pre.parentNode.classList.contains('code-wrap')) return;
       var wrap = document.createElement('div');
       wrap.className = 'code-wrap';
       pre.parentNode.insertBefore(wrap, pre);
@@ -267,6 +268,29 @@
       wrap.appendChild(btn);
     });
   }
+
+  // 5.1) 服务端代码块的语言头复制按钮
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-copy-code]') : null;
+    if (!btn) return;
+    var box = btn.closest('.code-block');
+    var code = box ? box.querySelector('code') : null;
+    if (!code) return;
+    var text = code.innerText;
+    var done = function () {
+      var old = btn.textContent;
+      btn.textContent = '已复制';
+      btn.classList.add('done');
+      setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1600);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done);
+    else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (err) {}
+      document.body.removeChild(ta); done();
+    }
+  });
 
   // 6) 头像加载失败兜底（外链头像被墙/失效时）
   var fallbackAvatar = document.body.getAttribute('data-avatar-fallback');
@@ -433,7 +457,7 @@
   });
 })();
 
-/* 滑动解锁：拖动到最右侧，结果写入隐藏域 */
+/* 滑动解锁：鼠标 / 触屏 / 键盘都能用；拖到最右或点轨道右侧即完成 */
 (function () {
   var boxes = document.querySelectorAll('[data-slider]');
   Array.prototype.forEach.call(boxes, function (box) {
@@ -443,48 +467,85 @@
     var tip = box.querySelector('.slider-tip');
     var value = box.querySelector('input[name="slide_x"]');
     if (!track || !handle || !value) return;
-    var dragging = false, percent = 0;
-    function width() { return track.clientWidth || 1; }
+    var dragging = false, percent = 0, pid = null;
+
+    function width() { return Math.max(1, track.clientWidth); }
     function render(p) {
       percent = Math.max(0, Math.min(100, p));
-      var x = percent / 100 * (width() - handle.offsetWidth);
+      var max = Math.max(1, width() - handle.offsetWidth);
+      var x = percent / 100 * max;
       handle.style.left = x + 'px';
       fill.style.width = (x + handle.offsetWidth) + 'px';
-      value.value = Math.round(percent);
+      value.value = String(Math.round(percent));
     }
-    function start(e) {
+    function complete() {
+      render(100);
+      handle.classList.add('done');
+      track.classList.add('ok');
+      if (tip) { tip.textContent = '验证通过'; tip.style.opacity = '1'; }
+    }
+    function reset() {
+      render(0);
+      handle.classList.remove('done');
+      track.classList.remove('ok');
+      if (tip) { tip.textContent = '按住滑块，拖到最右侧'; tip.style.opacity = '1'; }
+    }
+    function pointAt(clientX) {
+      var rect = track.getBoundingClientRect();
+      render((clientX - rect.left) / width() * 100);
+    }
+    function down(e) {
+      if (e.button !== undefined && e.button !== 0) return;
       dragging = true;
+      pid = e.pointerId;
       handle.classList.remove('done');
       track.classList.remove('ok');
       if (tip) tip.style.opacity = '0';
+      if (handle.setPointerCapture && e.pointerId !== undefined) {
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      }
       e.preventDefault();
     }
     function move(e) {
       if (!dragging) return;
-      var rect = track.getBoundingClientRect();
-      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      render((clientX - rect.left) / width() * 100);
+      pointAt(e.clientX);
       e.preventDefault();
     }
-    function end() {
+    function up() {
       if (!dragging) return;
       dragging = false;
-      if (percent >= 85) {
-        render(100);
-        handle.classList.add('done');
-        track.classList.add('ok');
-        if (tip) { tip.textContent = '验证通过'; tip.style.opacity = '1'; }
-      } else {
-        render(0);
-        if (tip) { tip.textContent = '按住滑块，拖到最右侧'; tip.style.opacity = '1'; }
-      }
+      pid = null;
+      if (percent >= 85) complete(); else reset();
     }
-    handle.addEventListener('mousedown', start);
-    handle.addEventListener('touchstart', start, { passive: false });
-    document.addEventListener('mousemove', move);
-    document.addEventListener('touchmove', move, { passive: false });
-    document.addEventListener('mouseup', end);
-    document.addEventListener('touchend', end);
+
+    if (window.PointerEvent) {
+      handle.addEventListener('pointerdown', down);
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', up);
+      track.addEventListener('pointerdown', function (e) {
+        if (e.target === handle) return;
+        pointAt(e.clientX);
+        if (percent >= 85) complete(); else reset();
+      });
+    } else {
+      handle.addEventListener('mousedown', down);
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+      handle.addEventListener('touchstart', down, { passive: false });
+      document.addEventListener('touchmove', move, { passive: false });
+      document.addEventListener('touchend', up);
+    }
+
+    handle.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+        e.preventDefault(); render(percent + 10); if (percent >= 100) complete();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+        e.preventDefault(); render(percent - 10); if (percent < 85) reset();
+      } else if (e.key === 'End' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault(); complete();
+      }
+    });
     render(0);
   });
 })();
@@ -738,93 +799,6 @@
 })();
 
 /* ============================================================
-   页脚性能信息条
-   ============================================================ */
-(function () {
-  var bar = document.getElementById('perfBar');
-  if (!bar) return;
-  var parts = (bar.getAttribute('data-parts') || '').split(',');
-  var item = function (k) { return bar.querySelector('[data-k="' + k + '"]'); };
-  var detail = bar.querySelector('.perf-detail');
-  var more = bar.querySelector('.perf-more');
-  var data = {};
-  var renderMs = parseFloat(bar.getAttribute('data-render') || '0');
-
-  function put(k, html, cls) {
-    var el = item(k);
-    if (!el) return;
-    el.innerHTML = html;
-    if (cls) el.className = 'perf-item ' + cls;
-  }
-
-  // 1) 加载耗时：服务端生成 + 浏览器到达/加载完成
-  var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
-  var now = Math.round(performance.now());
-  var dcl = nav && nav.domContentLoadedEventEnd ? nav.domContentLoadedEventEnd : now;
-  var loadEnd = nav && nav.loadEventEnd ? nav.loadEventEnd : now;
-  if (parts.indexOf('time') >= 0) {
-    put('time', '生成 ' + Math.round(renderMs) + ' ms · 加载 ' + Math.round(loadEnd) + ' ms',
-      loadEnd > 2000 ? 'warn' : 'good');
-    data['服务端生成'] = Math.round(renderMs) + ' ms';
-    data['DOM 就绪'] = Math.round(dcl) + ' ms';
-    data['完全加载'] = Math.round(loadEnd) + ' ms';
-  }
-
-  // 2) 链路耗时
-  if (parts.indexOf('net') >= 0 && nav) {
-    var dns = nav.domainLookupEnd - nav.domainLookupStart;
-    var conn = nav.connectEnd - nav.connectStart;
-    var tls = nav.secureConnectionStart > 0 ? nav.connectEnd - nav.secureConnectionStart : 0;
-    var ttfb = nav.responseStart - nav.startTime;
-    var down = nav.responseEnd - nav.responseStart;
-    var reused = nav.transferSize === 0;
-    put('net', '首字节 ' + Math.round(ttfb) + ' ms · 下载 ' + Math.round(down) + ' ms' + (reused ? ' · 缓存命中' : ''),
-      ttfb > 600 ? 'warn' : 'good');
-    data['DNS 解析'] = Math.round(dns) + ' ms';
-    data['建立连接'] = Math.round(conn) + ' ms';
-    data['TLS 握手'] = tls ? Math.round(tls) + ' ms' : '复用连接';
-    data['首字节 TTFB'] = Math.round(ttfb) + ' ms';
-    data['内容下载'] = Math.round(down) + ' ms';
-    data['传输大小'] = nav.transferSize ? (nav.transferSize / 1024).toFixed(1) + ' KB' : '来自缓存';
-  }
-
-  // 3) 压缩方式：用一个 HEAD 请求读响应头
-  if (parts.indexOf('gzip') >= 0) {
-    fetch(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
-      .then(function (r) {
-        var enc = (r.headers.get('content-encoding') || '').toLowerCase();
-        var srv = r.headers.get('server') || '';
-        var name = enc.indexOf('br') >= 0 ? 'Brotli' : (enc.indexOf('gzip') >= 0 ? 'Gzip' : (enc.indexOf('zstd') >= 0 ? 'Zstd' : (enc ? enc : '未压缩')));
-        put('gzip', '压缩 ' + name, enc ? 'good' : 'warn');
-        data['内容压缩'] = name + (enc ? '（' + enc + '）' : '');
-        data['服务器'] = srv || '未知';
-        if (!enc) data['提示'] = '未开启压缩：Nginx 加 gzip on; 或 brotli on;';
-        renderDetail();
-      })
-      .catch(function () { put('gzip', '压缩 未知', ''); });
-  }
-
-  function renderDetail() {
-    if (!detail) return;
-    var rows = Object.keys(data).map(function (k) {
-      return '<div class="perf-row"><span>' + k + '</span><b>' + data[k] + '</b></div>';
-    }).join('');
-    detail.innerHTML = rows;
-  }
-
-  if (more) {
-    more.addEventListener('click', function () {
-      var open = detail.hidden;
-      detail.hidden = !open;
-      more.setAttribute('aria-expanded', open ? 'true' : 'false');
-      more.textContent = open ? '收起' : '详情';
-      if (open) renderDetail();
-    });
-  }
-  renderDetail();
-})();
-
-/* ============================================================
    PWA：注册 / 新版本刷新 / 下拉刷新 / 在线离线提示
    ============================================================ */
 (function () {
@@ -1001,6 +975,28 @@
     });
   }
 
+  // 省流说明：告诉访客到底省了什么、什么不受影响，避免“点了没感觉”
+  var liteInfo = document.getElementById('liteInfo');
+  var liteInfoOpen = document.getElementById('liteInfoOpen');
+  if (liteInfo && liteInfoOpen) {
+    var openInfo = function () {
+      liteInfo.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+    };
+    var closeInfo = function () {
+      if (liteInfo.hidden) return;
+      liteInfo.hidden = true;
+      document.documentElement.style.overflow = '';
+    };
+    liteInfoOpen.addEventListener('click', openInfo);
+    liteInfo.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-lite-close]')) closeInfo();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeInfo();
+    });
+  }
+
   // 用户已经手动选过就永不再打扰
   var decided = localStorage.getItem('moyu_lite_decided') === '1';
   if (!cfg.weaknet || decided) return;
@@ -1146,5 +1142,61 @@
     }
     if (value !== 'accepted' && value !== 'rejected') return;
     applyChoice(value, days);
+  });
+})();
+
+/* 隐私政策弹窗：页脚入口打开，ESC / 背景 / 按钮关闭；打开时锁滚动 */
+(function () {
+  var layer = document.getElementById('privacyLayer');
+  if (!layer) return;
+  var dialog = layer.querySelector('.privacy-dialog');
+  var lastFocus = null;
+  function open() {
+    lastFocus = document.activeElement;
+    layer.hidden = false;
+    document.documentElement.style.overflow = 'hidden';
+    var close = layer.querySelector('.privacy-close');
+    if (close) close.focus();
+  }
+  function close() {
+    if (layer.hidden) return;
+    layer.hidden = true;
+    document.documentElement.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function persistConsent() {
+    try {
+      var m = document.cookie.match(/(?:^|; )moyu_cookie_consent=([^;]*)/);
+      if (m && m[1]) return; // 已经选过「仅必要」就不覆盖
+      var days = parseInt(layer.getAttribute('data-days'), 10) || 180;
+      var d = new Date();
+      d.setTime(d.getTime() + days * 864e5);
+      var secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = 'moyu_cookie_consent=accepted; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + secure;
+      document.documentElement.setAttribute('data-cookie-consent', 'accepted');
+      var banner = document.getElementById('cookieBanner');
+      if (banner) banner.remove();
+    } catch (err) {}
+  }
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest ? e.target.closest('[data-privacy-open]') : null;
+    if (trigger) { e.preventDefault(); open(); return; }
+    if (e.target.closest && e.target.closest('[data-privacy-accept]')) {
+      e.preventDefault(); persistConsent(); close(); return;
+    }
+    if (e.target.closest && e.target.closest('[data-privacy-close]')) { e.preventDefault(); close(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || layer.hidden) return;
+    close();
+  });
+  // 焦点留在弹窗内，避免键盘/Tab 跑到背后的页面
+  layer.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab' || !dialog) return;
+    var nodes = dialog.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+    if (!nodes.length) return;
+    var first = nodes[0], last = nodes[nodes.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 })();

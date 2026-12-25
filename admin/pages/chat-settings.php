@@ -31,6 +31,22 @@ function cs_check($key, $label, $hint = '')
     echo '</span></label>';
 }
 
+/* ---------------- 解除单个 IP 拉黑 ---------------- */
+if (is_post() && post_val('act') === 'unblock') {
+    if (!Security::csrfCheck()) {
+        flash('error', t('页面已过期，请刷新后重试'));
+        redirect(admin_url('p=chat-settings'));
+    }
+    $ip = trim((string)post_val('ip'));
+    if ($ip !== '' && Chat::unblockIp($ip)) {
+        audit('解除拉黑客服IP', $ip, 'chat');
+        flash('success', t('已解除对 %s 的限制', array($ip)));
+    } else {
+        flash('error', t('IP 不合法或已经不在黑名单里'));
+    }
+    redirect(admin_url('p=chat-settings'));
+}
+
 /* ---------------- 保存设置 ---------------- */
 $boolKeys = array('chat_enable', 'chat_autopopup', 'chat_mobile', 'chat_img', 'chat_offline_email');
 $textKeys = array('chat_name', 'chat_avatar', 'chat_color', 'chat_welcome', 'chat_worktime', 'chat_quick', 'chat_email', 'chat_img_max', 'chat_rate', 'chat_blocked_ips');
@@ -230,6 +246,24 @@ $files = array_slice($files, 0, 300);
       <span class="hint"><?php echo t('保存后会自动刷新缓存，前台立即生效。'); ?></span>
     </div>
   </form>
+
+  <?php $__blocked = Chat::blockedIps(); ?>
+  <?php if ($__blocked): ?>
+    <div class="card" style="margin-top:16px">
+      <div class="card-head"><h2><?php echo t('已拉黑的 IP'); ?></h2><span class="hint"><?php echo t('点一下即可解除，不用手动改上面的文本框'); ?></span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <?php foreach ($__blocked as $__ip): ?>
+          <form method="post" style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px">
+            <?php echo Security::csrfField(); ?>
+            <input type="hidden" name="act" value="unblock">
+            <input type="hidden" name="ip" value="<?php echo e($__ip); ?>">
+            <code style="font-size:12px"><?php echo e($__ip); ?></code>
+            <button class="btn small" type="submit" onclick="return confirm('解除 <?php echo e($__ip); ?> 的拉黑？')"><?php echo t('解除'); ?></button>
+          </form>
+        <?php endforeach; ?>
+      </div>
+    </div>
+  <?php endif; ?>
 
   <div class="card">
     <div class="card-head">

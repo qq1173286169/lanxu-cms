@@ -1,10 +1,10 @@
 <?php
 /**
- * 墨羽博客 - 启动文件
+ * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.5.3');
-define('APP_NAME', 'MoYu CMS');
+define('APP_VERSION', '1.6.0');
+define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
 require ROOT . '/app/ErrorHandler.php';
@@ -37,6 +37,7 @@ require ROOT . '/app/Pay.php';
 require ROOT . '/app/Home.php';
 require ROOT . '/app/DbTool.php';
 require ROOT . '/app/Chat.php';
+require ROOT . '/app/Social.php';
 require ROOT . '/app/Review.php';
 require ROOT . '/app/helpers.php';
 
@@ -206,6 +207,41 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
 
         // 新增表：订单（v1.1.0 轻量商城）
+        // v1.6.0 好友 / 拉黑 / 私信
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('friendships') . ' (
+            id int(11) unsigned NOT NULL AUTO_INCREMENT,
+            requester_id int(11) unsigned NOT NULL DEFAULT 0,
+            addressee_id int(11) unsigned NOT NULL DEFAULT 0,
+            status varchar(16) NOT NULL DEFAULT \'pending\',
+            created_at datetime DEFAULT NULL,
+            updated_at datetime DEFAULT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY pair_uniq (requester_id, addressee_id),
+            KEY addressee_status (addressee_id, status),
+            KEY requester_status (requester_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('user_blocks') . ' (
+            id int(11) unsigned NOT NULL AUTO_INCREMENT,
+            user_id int(11) unsigned NOT NULL DEFAULT 0,
+            blocked_id int(11) unsigned NOT NULL DEFAULT 0,
+            created_at datetime DEFAULT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY block_uniq (user_id, blocked_id),
+            KEY blocked_idx (blocked_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('messages') . ' (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            from_id int(11) unsigned NOT NULL DEFAULT 0,
+            to_id int(11) unsigned NOT NULL DEFAULT 0,
+            body text,
+            kind varchar(12) NOT NULL DEFAULT \'friend\',
+            is_read tinyint(1) NOT NULL DEFAULT 0,
+            created_at datetime DEFAULT NULL,
+            PRIMARY KEY (id),
+            KEY pair_idx (from_id, to_id, id),
+            KEY inbox_idx (to_id, is_read),
+            KEY created_idx (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('orders') . ' (
             `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
             `order_no` varchar(32) NOT NULL,
