@@ -15,7 +15,12 @@ if (!defined('MOYU_ADMIN_ENTRY')) {
 }
 
 $p = get_val('p', 'dashboard');
-$pages = array('dashboard', 'posts', 'post-edit', 'categories', 'comments', 'attachments', 'ads', 'links', 'users', 'logs', 'settings', 'optimize', 'seo-check', 'profile', 'chat');
+// 后台页面白名单：直接扫描 admin/pages/*.php 生成，
+// 这样以后新增页面（订单管理、客服等）不会被误判为非法页面而跳回仪表盘
+$pages = array();
+foreach ((array)glob(__DIR__ . '/pages/*.php') as $__pf) {
+    $pages[] = basename($__pf, '.php');
+}
 if (!in_array($p, $pages, true)) {
     $p = 'dashboard';
 }
@@ -42,7 +47,8 @@ if (!Auth::isAdmin()) {
             $res = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : false);
             if ($res[0]) {
                 if (Auth::isAdmin()) {
-                    redirect('/admin/');
+                    // 跳后台首页（自定义后台入口时也能正确落地，避免 /admin/ 目录在部分服务器 404）
+                    redirect(admin_url());
                 }
                 Auth::logout();
                 $error = t('该账号没有后台访问权限');

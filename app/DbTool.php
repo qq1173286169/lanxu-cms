@@ -125,8 +125,10 @@ class DbTool
         if (!$pdo) {
             $pdo = DB::pdo();
         }
+        $skippedNoFrag = 0;
         foreach ($tables as $t) {
             if ($onlyFragmented && $action === 'OPTIMIZE' && $t['overhead'] < 1024 * 64) {
+                $skippedNoFrag++;
                 continue;
             }
             if ($action === 'REPAIR' && strcasecmp($t['engine'], 'MyISAM') !== 0) {
@@ -147,7 +149,12 @@ class DbTool
                 $results[] = array('table' => $t['short'], 'ok' => false, 'ms' => 0, 'msg' => self::friendly($res['msg']));
             }
         }
-        return array('ok' => $ok, 'fail' => $fail, 'ms' => $total, 'results' => $results, 'error' => '');
+        // 勾了“只优化有碎片的表”但确实没有碎片表：返回说明，后台提示“未检测到需要优化的表”
+        $note = '';
+        if ($onlyFragmented && $action === 'OPTIMIZE' && $ok === 0 && $fail === 0 && $skippedNoFrag > 0) {
+            $note = '未检测到需要优化的碎片表（共跳过 ' . $skippedNoFrag . ' 张），无需执行';
+        }
+        return array('ok' => $ok, 'fail' => $fail, 'ms' => $total, 'results' => $results, 'error' => '', 'note' => $note);
     }
 
     /**

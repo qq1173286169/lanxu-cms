@@ -33,6 +33,9 @@ if (is_post() && post_val('act') !== '') {
         $onlyFrag = $act === 'OPTIMIZE' && post_val('only_fragmented') === '1';
         $res = DbTool::maintain($act, $onlyFrag, $tables);
         $msg = t('%s 完成：成功 %d 张，失败 %d 张，耗时 %d ms', array($act, $res['ok'], $res['fail'], $res['ms']));
+        if (!empty($res['note'])) {
+            $msg = $res['note'];
+        }
         $failDetail = array();
         foreach ($res['results'] as $r) {
             if (!$r['ok']) {

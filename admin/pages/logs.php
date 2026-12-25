@@ -112,7 +112,14 @@ $base = admin_url('p=logs' . ($uid ? '&user=' . $uid : '') . ($action ? '&action
       <?php foreach ($rows as $l): ?>
         <tr>
           <td class="muted"><?php echo date_fmt($l['created_at'], 'Y-m-d H:i:s'); ?></td>
-          <td><strong><?php echo e($l['username']); ?></strong><div class="muted"><code><?php echo e($l['ip']); ?></code></div></td>
+          <td>
+            <strong><?php echo e($l['username']); ?></strong>
+            <div class="muted"><code><?php echo e($l['ip'] !== '' ? $l['ip'] : '—'); ?></code>
+              <?php if ($l['ip'] !== ''): ?>
+                <a href="<?php echo e(admin_url('p=logs&ip=' . urlencode($l['ip']))); ?>" style="font-size:11px;margin-left:4px"><?php echo t('筛选'); ?></a>
+              <?php endif; ?>
+            </div>
+          </td>
           <td><span class="pill"><?php echo e($l['action']); ?></span><?php if ($l['target']): ?><div class="muted"><?php echo e($l['target']); ?></div><?php endif; ?></td>
           <td>
             <div class="logdetail"><?php echo e($l['detail']); ?></div>

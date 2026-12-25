@@ -21,6 +21,8 @@
   部分云数据库 / 兼容库（Dolt、某些分布式 MySQL）不支持 `CHECK TABLE` / `OPTIMIZE TABLE` 语法。属服务端限制，不影响数据安全，跳过即可。
 - **`InnoDB 表无需 REPAIR`**
   正常提示。InnoDB 有崩溃恢复机制，不需要 REPAIR。
+- **`OPTIMIZE 成功 0 张`**
+  勾了「只优化有碎片的表」但当前没有碎片表，页面会直接提示「未检测到需要优化的碎片表」，属正常。
 - **`Lock wait timeout`**
   有别的请求正在写这张表，稍后再点一次。
 

@@ -153,6 +153,11 @@ if (is_post() && post_val('act') === 'save') {
     $changed = array();
     foreach ($fieldsMap[$postTab] as $k) {
         $old = opt($k, '');
+        // 非开关字段如果本次表单里根本没提交（控件被隐藏/禁用），保持原值不动，
+        // 避免把已有设置（如 user_write_enable=1）误清空成空字符串
+        if (!in_array($k, $boolFields, true) && !isset($_POST[$k]) && (string)$old !== '') {
+            continue;
+        }
         if (in_array($k, $boolFields, true)) {
             $new = isset($_POST[$k]) ? '1' : '0';
         } else {
@@ -179,8 +184,13 @@ if (is_post() && post_val('act') === 'save') {
                 $new = mb_substr($new, 0, 20000);
             }
         }
+        // 新功能首次写入时旧值为空，与 '0'/空 比较属于噪音，不计入“变更”，但照常落库
+        $noise = ((string)$old === '' && ((string)$new === '0' || (string)$new === ''));
+        if ((string)$old !== (string)$new && !$noise) {
+            $oldShow = (string)$old === '' ? t('未设置') : (string)$old;
+            $changed[] = $k . '：' . mb_substr($oldShow, 0, 30) . ' → ' . mb_substr((string)$new, 0, 30);
+        }
         if ((string)$old !== (string)$new) {
-            $changed[] = $k . '：' . mb_substr((string)$old, 0, 30) . ' → ' . mb_substr((string)$new, 0, 30);
             opt_set($k, $new);
         }
         // 后台入口变更时，生成/清理入口文件
