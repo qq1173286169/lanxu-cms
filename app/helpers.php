@@ -629,7 +629,45 @@ function body_class($extra = '')
 {
     $style = opt('theme', 'dux');
     $dark = opt('dark_mode', 'auto');
-    return trim('theme-' . $style . ' dark-' . $dark . ' locale-' . locale() . ' ' . $extra);
+    $gray = grayscale_active() ? ' is-grayscale' : '';
+    return trim('theme-' . $style . ' dark-' . $dark . ' locale-' . locale() . $gray . ' ' . $extra);
+}
+
+/**
+ * 是否处于「全站灰色」状态（悼念日）
+ *  grayscale_mode: off 关闭 / on 永久开启 / auto 按 grayscale_dates 自动
+ *  grayscale_dates: 逗号或空格分隔，支持 04-04（每年）与 2026-04-04（单日）
+ */
+function grayscale_active()
+{
+    static $active = null;
+    if ($active !== null) {
+        return $active;
+    }
+    $mode = opt('grayscale_mode', 'off');
+    if ($mode === 'on') {
+        return $active = true;
+    }
+    if ($mode !== 'auto') {
+        return $active = false;
+    }
+    $today = date('Y-m-d');
+    $md = date('m-d');
+    $list = preg_split('/[\s,，]+/', trim((string)opt('grayscale_dates', '')));
+    foreach ($list as $d) {
+        $d = trim($d);
+        if ($d === '') {
+            continue;
+        }
+        // 兼容 2026-4-4 / 04-04 / 4-4 写法
+        $norm = preg_replace_callback('/\d+/', function ($m) {
+            return strlen($m[0]) === 1 ? '0' . $m[0] : $m[0];
+        }, $d);
+        if ($norm === $today || $norm === $md) {
+            return $active = true;
+        }
+    }
+    return $active = false;
 }
 
 function lang_switch_url()

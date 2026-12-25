@@ -5,7 +5,7 @@ $__darkLogo = opt('site_logo_dark') ? upload_url(opt('site_logo_dark')) : $__log
 $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/assets/img/favicon.svg');
 ?>
 <!doctype html>
-<html lang="<?php echo locale() === 'en' ? 'en' : 'zh-CN'; ?>" data-darkmode="<?php echo e(opt('dark_mode', 'auto')); ?>" class="no-theme">
+<html lang="<?php echo locale() === 'en' ? 'en' : 'zh-CN'; ?>" data-darkmode="<?php echo e(opt('dark_mode', 'auto')); ?>" class="no-theme<?php echo grayscale_active() ? ' is-grayscale' : ''; ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

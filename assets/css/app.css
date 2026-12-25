@@ -396,3 +396,18 @@ html[data-theme="dark"] .logo .logo-dark{display:block}
 .editor.fullscreen{position:fixed;inset:0;z-index:999;border-radius:0;background:#fff;display:flex;flex-direction:column}
 .editor.fullscreen .editor-area{max-height:none;height:calc(100vh - 130px)}
 .editor.fullscreen #sourceArea{height:calc(100vh - 130px)}
+
+/* ---------- 悼念日 · 全站灰色 ---------- */
+/* 首选 backdrop-filter 覆盖层：不产生 containing block，fixed 元素（返回顶部、安装条）不受影响 */
+body.is-grayscale::after{
+  content:"";position:fixed;inset:0;z-index:2147483000;pointer-events:none;
+  background:rgba(127,127,127,.01);
+  -webkit-backdrop-filter:grayscale(1);
+  backdrop-filter:grayscale(1);
+}
+/* 不支持 backdrop-filter 的旧浏览器退化为根节点 filter */
+@supports not ((-webkit-backdrop-filter:grayscale(1)) or (backdrop-filter:grayscale(1))){
+  html.is-grayscale{filter:grayscale(1);-webkit-filter:grayscale(1)}
+}
+html.is-grayscale .site-header{backdrop-filter:none;-webkit-backdrop-filter:none}
+@media print{body.is-grayscale::after{display:none}}

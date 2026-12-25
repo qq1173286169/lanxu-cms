@@ -28,6 +28,9 @@ return array(
     'theme' => 'dux',
     'theme_color' => '#3b7ddd',
     'dark_mode' => 'auto',
+    // 悼念日全站灰色：off 关闭 / on 永久 / auto 按日期自动
+    'grayscale_mode' => 'off',
+    'grayscale_dates' => '04-04,05-12,12-13',
     'html_minify' => '1',
     'static_version' => '1',
     'maintenance' => '0',

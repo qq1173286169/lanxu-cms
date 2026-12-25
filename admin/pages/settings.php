@@ -12,7 +12,8 @@ if (!isset($tabs[$tab])) {
 $fieldsMap = array(
     'general' => array('site_name', 'site_subtitle', 'site_url', 'site_description', 'site_keywords', 'site_logo', 'site_logo_dark', 'site_favicon',
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
-        'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register'),
+        'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register',
+        'grayscale_mode', 'grayscale_dates'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'static_version'),
@@ -69,6 +70,9 @@ if (is_post() && post_val('act') === 'save') {
             }
             if ($k === 'theme' && !in_array($new, array('dux', 'justnews'), true)) {
                 $new = 'dux';
+            }
+            if ($k === 'grayscale_mode' && !in_array($new, array('off', 'on', 'auto'), true)) {
+                $new = 'off';
             }
         }
         if ((string)$old !== (string)$new) {
@@ -199,6 +203,24 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_check('html_minify', t('前端 HTML 压缩'), t('去除 HTML 注释与多余空白，减少传输体积（不影响后台与 XML）')); ?>
           <?php sf_check('maintenance', t('维护模式'), t('开启后前台显示维护页，管理员不受影响')); ?>
           <?php sf_check('allow_register', t('开放前台注册'), t('关闭后仅保留第三方登录与后台创建账号')); ?>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('悼念日 · 全站灰色'); ?></h2><span class="hint"><?php echo t('仅影响前台，后台与安装向导不受影响'); ?></span></div>
+          <div class="form-row">
+            <?php sf_select('grayscale_mode', t('灰色模式'), array(
+                'off' => t('关闭（正常彩色）'),
+                'on' => t('永久开启（整站灰度）'),
+                'auto' => t('按日期自动开启'),
+            ), t('开启后整站（含图片、图标、背景）变为灰度，常用国家公祭日与重大悼念日')); ?>
+            <?php sf_text('grayscale_dates', t('悼念日期'), t('仅「按日期自动」时生效。支持 04-04（每年重复）或 2026-04-04（仅当天），多个用逗号分隔'), 'text', '04-04,05-12,12-13'); ?>
+          </div>
+          <div class="hint">
+            <?php echo t('当前状态：'); ?>
+            <strong><?php echo grayscale_active() ? t('灰度中') : t('正常彩色'); ?></strong>
+            · <?php echo t('今天'); ?> <?php echo date('Y-m-d'); ?>
+            · <?php echo t('基于 CSS 覆盖层实现，无需改模板，刷新即生效'); ?>
+          </div>
         </div>
 
       <?php elseif ($tab === 'seo'): ?>
