@@ -155,6 +155,7 @@ return array(
     'login_max_attempts' => '5',
     'login_lock_minutes' => '15',
     'admin_ip_whitelist' => '',
+    'real_ip_header' => 'auto',
     'force_https' => '0',
     'csrf_enable' => '1',
     'csp_enable' => '0',

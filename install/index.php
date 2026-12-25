@@ -431,7 +431,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
 <body>
 <div class="wrap">
   <div class="head">
-    <div class="brand"><span class="logo">陈</span><span>Lanxu CMS<small style="display:block;font-weight:400;color:#9aa3af;font-size:11px"><?php echo L('轻量 · 安全 · 高效', 'Light · Secure · Fast'); ?></small></span></div>
+    <div class="brand"><span class="logo">岚</span><span>Lanxu CMS<small style="display:block;font-weight:400;color:#9aa3af;font-size:11px"><?php echo L('轻量 · 安全 · 高效', 'Light · Secure · Fast'); ?></small></span></div>
     <div class="lang"><a href="?step=<?php echo $step; ?>&lang=<?php echo $lang === 'en' ? 'zh-cn' : 'en'; ?>"><?php echo $lang === 'en' ? '中文' : 'English'; ?></a></div>
   </div>
   <div class="body">

@@ -63,7 +63,7 @@ $fieldsMap = array(
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify_css', 'asset_minify_js'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
-    'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
+    'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'real_ip_header', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
         'img_optimize', 'img_strip_meta', 'img_optimize_level', 'img_engine',
         'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
@@ -662,6 +662,14 @@ function sf_upload($key, $label, $hint = '')
           </div>
           <?php sf_check('login_captcha', t('登录图形验证码（算术题）'), t('前台与后台登录都需要先算一道加法题，可有效拦截撞库脚本；建议保持开启')); ?>
           <?php sf_area('admin_ip_whitelist', t('后台 IP 白名单'), t('每行一个 IP，留空表示不限制；启用前请确认自己出口 IP 固定，否则会被锁在后台外'), 3); ?>
+          <?php sf_select('real_ip_header', t('真实 IP 请求头'), array(
+              'auto' => t('自动识别（推荐）'),
+              'CF-Connecting-IP' => 'Cloudflare · CF-Connecting-IP',
+              'X-Forwarded-For' => 'X-Forwarded-For',
+              'X-Real-IP' => 'X-Real-IP',
+              'True-Client-IP' => 'True-Client-IP',
+              'X-Client-IP' => 'X-Client-IP',
+          ), t('操作记录 / 登录提醒里如果还是 CDN 节点 IP，选 CDN 实际传给源站的那个头；保存后只影响新记录。Cloudflare 选 CF-Connecting-IP，国内 CDN 多数选 X-Forwarded-For。')); ?>
           <?php sf_check('force_https', t('强制 HTTPS'), t('所有 HTTP 请求 301 跳转到 HTTPS，请先配置好 SSL 证书')); ?>
           <?php sf_check('csrf_enable', t('CSRF 令牌校验'), t('所有 POST 表单校验，强烈建议保持开启')); ?>
           <?php sf_check('csp_enable', t('启用内容安全策略 CSP'), t('限制脚本来源，可显著降低 XSS 风险；如使用了外部统计/广告脚本可能需要放行域名')); ?>

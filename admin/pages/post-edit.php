@@ -82,6 +82,39 @@ if (is_post()) {
             DB::run('UPDATE ' . DB::table('posts') . ' SET category_id=? WHERE id=?', array($data['category_id'], $id));
         }
         save_post_tags($id, post_val('tags'));
+        // 外链图片本地化：默认勾选，发布 / 保存时把正文、封面、图集里的外链图抓回本站
+        if (post_val('localize_remote') === '1') {
+            $__lr = RemoteImage::localizePost($data['content'], $data['cover'], isset($data['gallery']) ? $data['gallery'] : '', $id, (int)$user['id']);
+            $__upd = array();
+            if ($__lr['content'] !== $data['content']) {
+                $__upd['content'] = $__lr['content'];
+            }
+            if ($__lr['cover'] !== $data['cover']) {
+                $__upd['cover'] = $__lr['cover'];
+            }
+            if (isset($data['gallery']) && $__lr['gallery'] !== $data['gallery']) {
+                $__upd['gallery'] = $__lr['gallery'];
+            }
+            if ($__upd) {
+                DB::update('posts', $__upd, 'id=:w_id', array('w_id' => $id));
+            }
+            $__parts = array();
+            if ($__lr['localized'] > 0) {
+                $__parts[] = t('已本地化 %d 张外链图片', array($__lr['localized']));
+            }
+            if ($__lr['failed']) {
+                $__parts[] = t('%d 张抓取失败，已保留原链接', array(count($__lr['failed'])));
+            }
+            if ($__lr['skipped'] > 0) {
+                $__parts[] = t('%d 张超过单次上限，可再次保存继续处理', array($__lr['skipped']));
+            }
+            if ($__parts) {
+                flash('info', implode('；', $__parts));
+            }
+            if ($__lr['localized'] > 0 || $__lr['failed']) {
+                audit('外链图片本地化', '《' . $data['title'] . '》成功 ' . $__lr['localized'] . ' 张，失败 ' . count($__lr['failed']) . ' 张', 'post#' . $id);
+            }
+        }
         Cache::flush();
         // 发布/更新后立即向已配置的站长平台推送（去重由 Pusher 负责，失败不影响保存）
         if ($data['status'] === 'publish' && opt_bool('push_on_publish', true) && Pusher::enabled()) {
@@ -391,6 +424,8 @@ foreach ($__mediaRows as $__m) {
         </div>
         <label class="check"><input type="checkbox" name="is_top" value="1" <?php echo (int)$post['is_top'] === 1 ? 'checked' : ''; ?>><span><?php echo t('置顶显示'); ?></span></label>
         <label class="check"><input type="checkbox" name="allow_comment" value="1" <?php echo (int)$post['allow_comment'] === 1 ? 'checked' : ''; ?>><span><?php echo t('允许评论'); ?></span></label>
+        <label class="check" style="margin-top:8px"><input type="checkbox" name="localize_remote" value="1" checked><span><?php echo t('外链图片下载到本站'); ?></span></label>
+        <div class="hint" style="margin-top:2px"><?php echo t('保存时抓取正文、封面、产品图集里的 http(s) 图片，转存到附件库；使用 Chrome UA 直接访问、不发送来路，失败保留原链接。每篇最多 12 张，超出可再保存一次继续。'); ?></div>
         <button class="btn primary block" type="submit"><?php echo $id ? t('保存修改') : t('立即发布'); ?></button>
         <?php if ($id): ?><div class="hint" style="text-align:center;margin-top:8px">ID <?php echo $id; ?> · <?php echo t('浏览'); ?> <?php echo (int)$post['views']; ?> · <?php echo t('创建于'); ?> <?php echo date_fmt($post['created_at'], 'Y-m-d'); ?></div><?php endif; ?>
       </div>

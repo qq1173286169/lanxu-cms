@@ -27,8 +27,8 @@ $__website = trim((string)$author['website']);
     </div>
     <p class="author-home-desc"><?php echo trim((string)$author['bio']) !== '' ? e($author['bio']) : t('这个人还没有填写个人简介。'); ?></p>
     <div class="author-home-stats">
-      <span><b><?php echo (int)$stats['posts']; ?></b><?php echo t('篇文章'); ?></span>
-      <span><b><?php echo int_compact($stats['views']); ?></b><?php echo t('次阅读'); ?></span>
+      <a href="#author-posts" style="color:inherit;text-decoration:none"><b><?php echo (int)$stats['posts']; ?></b><?php echo t('篇文章'); ?></a>
+      <a href="#author-posts" style="color:inherit;text-decoration:none"><b><?php echo int_compact($stats['views']); ?></b><?php echo t('次阅读'); ?></a>
       <span><b><?php echo (int)$stats['comments']; ?></b><?php echo t('收到评论'); ?></span>
       <?php if ($__joined !== ''): ?><span><b><?php echo e($__joined); ?></b><?php echo t('加入'); ?></span><?php endif; ?>
     </div>
@@ -99,7 +99,7 @@ $__website = trim((string)$author['website']);
 </section>
 
 <div class="layout">
-  <div>
+  <div id="author-posts">
     <div class="section-head author-posts-head">
       <h2><?php echo t('TA 的文章'); ?></h2>
       <span class="hint"><?php echo t('共 %d 篇', array($total)); ?></span>

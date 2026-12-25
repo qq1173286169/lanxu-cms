@@ -127,17 +127,83 @@ class Security
 
     public static function ip()
     {
-        $keys = array('HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR');
+        // CDN / 反向代理后面，REMOTE_ADDR 往往是节点 IP。优先读 CDN 传来的真实客户端 IP。
+        // 可在后台「安全」里指定具体请求头；留空 / auto 时按常见 CDN 头自动识别。
+        $manual = function_exists('opt') ? trim((string)opt('real_ip_header', 'auto')) : 'auto';
+        if ($manual !== '' && strtolower($manual) !== 'auto' && strtolower($manual) !== 'off') {
+            $key = strtoupper(str_replace('-', '_', $manual));
+            if (strpos($key, 'HTTP_') !== 0) {
+                $key = 'HTTP_' . $key;
+            }
+            $ip = self::parseIpValue(isset($_SERVER[$key]) ? $_SERVER[$key] : '');
+            if ($ip !== '') {
+                return $ip;
+            }
+        }
+        // 顺序很重要：CF / True-Client 是单值；XFF 常见为「客户端, 代理1, 代理2」
+        $keys = array(
+            'HTTP_CF_CONNECTING_IP',
+            'HTTP_TRUE_CLIENT_IP',
+            'HTTP_X_FORWARDED_FOR',
+            'HTTP_X_REAL_IP',
+            'HTTP_X_CLIENT_IP',
+            'HTTP_FORWARDED',
+        );
         foreach ($keys as $k) {
             if (!empty($_SERVER[$k])) {
-                $parts = explode(',', $_SERVER[$k]);
-                $ip = trim($parts[0]);
-                if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                $ip = self::parseIpValue($_SERVER[$k]);
+                if ($ip !== '') {
                     return $ip;
                 }
             }
         }
-        return '0.0.0.0';
+        $remote = isset($_SERVER['REMOTE_ADDR']) ? trim((string)$_SERVER['REMOTE_ADDR']) : '';
+        return filter_var($remote, FILTER_VALIDATE_IP) ? $remote : '0.0.0.0';
+    }
+
+    /** 从 XFF / Forwarded / 单值头里取出第一个公网 IP；全是内网时退回第一个合法 IP */
+    private static function parseIpValue($raw)
+    {
+        $raw = trim((string)$raw);
+        if ($raw === '') {
+            return '';
+        }
+        if (stripos($raw, 'for=') !== false) {
+            if (preg_match_all('/for=(?:"?\[?)([0-9a-fA-F:.]+)/i', $raw, $m)) {
+                $raw = implode(',', $m[1]);
+            }
+        }
+        $parts = preg_split('/[,\s]+/', $raw);
+        $first = '';
+        $remote = isset($_SERVER['REMOTE_ADDR']) ? trim((string)$_SERVER['REMOTE_ADDR']) : '';
+        $public = array();
+        foreach ($parts as $part) {
+            $ip = trim($part, " \t\"'[]");
+            // IPv4 带端口：1.2.3.4:5678
+            if (preg_match('/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/', $ip, $pm)) {
+                $ip = $pm[1];
+            }
+            if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+                continue;
+            }
+            if ($first === '') {
+                $first = $ip;
+            }
+            $isPublic = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+            if ($isPublic) {
+                $public[] = $ip;
+            }
+        }
+        if ($public) {
+            // 有些 CDN 会把节点 IP 放在最前面，跳过和 REMOTE_ADDR 相同的值
+            foreach ($public as $ip) {
+                if ($ip !== $remote) {
+                    return $ip;
+                }
+            }
+            return $public[0];
+        }
+        return $first;
     }
 
     /**

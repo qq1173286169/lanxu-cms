@@ -55,10 +55,10 @@ foreach ($checks as $c) {
 }
 ?>
 <div class="grid-cards">
-  <div class="stat"><div class="bar"></div><div class="label"><?php echo t('文章总数'); ?></div><div class="num"><?php echo $stats['posts']; ?></div><div class="hint"><?php echo t('已发布 %d 篇', array($stats['published'])); ?></div></div>
-  <div class="stat orange"><div class="bar"></div><div class="label"><?php echo t('待审评论'); ?></div><div class="num"><?php echo $stats['pending']; ?></div><div class="hint"><?php echo t('共 %d 条评论', array($stats['comments'])); ?></div></div>
-  <div class="stat green"><div class="bar"></div><div class="label"><?php echo t('累计浏览'); ?></div><div class="num"><?php echo int_compact($stats['views']); ?></div><div class="hint"><?php echo t('注册用户 %d 人', array($stats['users'])); ?></div></div>
-  <div class="stat purple"><div class="bar"></div><div class="label"><?php echo t('附件占用'); ?></div><div class="num"><?php echo Uploader::humanSize($stats['att_size']); ?></div><div class="hint"><?php echo t('共 %d 个文件', array($stats['attachments'])); ?></div></div>
+  <a class="stat" href="<?php echo e(admin_url('p=posts')); ?>" style="text-decoration:none;color:inherit"><div class="bar"></div><div class="label"><?php echo t('文章总数'); ?></div><div class="num"><?php echo $stats['posts']; ?></div><div class="hint"><?php echo t('已发布 %d 篇', array($stats['published'])); ?></div></a>
+  <a class="stat orange" href="<?php echo e(admin_url('p=comments&status=pending')); ?>" style="text-decoration:none;color:inherit"><div class="bar"></div><div class="label"><?php echo t('待审评论'); ?></div><div class="num"><?php echo $stats['pending']; ?></div><div class="hint"><?php echo t('共 %d 条评论', array($stats['comments'])); ?></div></a>
+  <a class="stat green" href="<?php echo e(admin_url('p=posts')); ?>" style="text-decoration:none;color:inherit"><div class="bar"></div><div class="label"><?php echo t('累计浏览'); ?></div><div class="num"><?php echo int_compact($stats['views']); ?></div><div class="hint"><?php echo t('注册用户 %d 人', array($stats['users'])); ?></div></a>
+  <a class="stat purple" href="<?php echo e(admin_url('p=attachments')); ?>" style="text-decoration:none;color:inherit"><div class="bar"></div><div class="label"><?php echo t('附件占用'); ?></div><div class="num"><?php echo Uploader::humanSize($stats['att_size']); ?></div><div class="hint"><?php echo t('共 %d 个文件', array($stats['attachments'])); ?></div></a>
   <?php if ($orderStats): ?>
   <a class="stat green" href="<?php echo e(admin_url('p=orders')); ?>" style="text-decoration:none;color:inherit">
     <div class="bar"></div><div class="label"><?php echo t('产品订单'); ?></div>

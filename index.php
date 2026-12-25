@@ -748,6 +748,36 @@ if ($uri === '/write') {
                 audit('用户投稿', '《' . $title . '》状态：' . $status, 'post#' . $id);
             }
             save_post_tags($id, post_val('tags'));
+            // 投稿也可选择把外链图片抓回本站；默认勾选，失败保留原链接
+            if (post_val('localize_remote') === '1') {
+                $__lr = RemoteImage::localizePost($data['content'], $data['cover'], '', $id, (int)$u['id']);
+                $__upd = array();
+                if ($__lr['content'] !== $data['content']) {
+                    $__upd['content'] = $__lr['content'];
+                }
+                if ($__lr['cover'] !== $data['cover']) {
+                    $__upd['cover'] = $__lr['cover'];
+                }
+                if ($__upd) {
+                    DB::update('posts', $__upd, 'id=:w_id', array('w_id' => $id));
+                }
+                $__parts = array();
+                if ($__lr['localized'] > 0) {
+                    $__parts[] = t('已本地化 %d 张外链图片', array($__lr['localized']));
+                }
+                if ($__lr['failed']) {
+                    $__parts[] = t('%d 张抓取失败，已保留原链接', array(count($__lr['failed'])));
+                }
+                if ($__lr['skipped'] > 0) {
+                    $__parts[] = t('%d 张超过单次上限，可再次保存继续处理', array($__lr['skipped']));
+                }
+                if ($__parts) {
+                    flash('info', implode('；', $__parts));
+                }
+                if ($__lr['localized'] > 0 || $__lr['failed']) {
+                    audit('外链图片本地化', '《' . $title . '》成功 ' . $__lr['localized'] . ' 张，失败 ' . count($__lr['failed']) . ' 张', 'post#' . $id);
+                }
+            }
             Cache::flush();
             flash('success', $status === 'pending' ? t('已提交，等待管理员审核后展示') : t('文章已保存'));
             redirect('/profile?tab=posts');
