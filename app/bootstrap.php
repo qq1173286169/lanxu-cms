@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.9');
+define('APP_VERSION', '1.0.10');
 define('APP_NAME', 'MoYu CMS');
 
 if (!is_dir(ROOT . '/storage')) {

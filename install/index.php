@@ -68,6 +68,7 @@ if ($step < 1 || $step > 5) {
     $step = 1;
 }
 $errors = array();
+$needWipe = false;
 $oldDb = isset($data['db']) ? $data['db'] : array();
 $oldAdmin = isset($data['admin']) ? $data['admin'] : array();
 
@@ -209,9 +210,38 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $dsn = 'mysql:host=' . $db['host'] . ';port=' . $db['port'] . ';dbname=' . $db['name'] . ';charset=utf8mb4';
             $pdo = new PDO($dsn, $db['user'], $db['pass'], array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC));
 
-            // 1. 建表
             $sqlFile = __DIR__ . '/schema.sql';
-            $sql = str_replace('{{p}}', $db['prefix'], (string)file_get_contents($sqlFile));
+            $rawSql = (string)file_get_contents($sqlFile);
+            $prefixedSql = str_replace('{{p}}', $db['prefix'], $rawSql);
+
+            // 0. 旧数据检测：上次装到一半（或已经装过）时，直接写会撞 uk_username 之类的唯一键
+            $hasOld = false;
+            foreach (array('users', 'categories', 'options') as $__t) {
+                try {
+                    if ((int)$pdo->query('SELECT COUNT(*) FROM `' . $db['prefix'] . $__t . '`')->fetchColumn() > 0) {
+                        $hasOld = true;
+                        break;
+                    }
+                } catch (Exception $e) {
+                    // 表还不存在，说明是全新库
+                }
+            }
+            if ($hasOld && empty($_POST['force_wipe'])) {
+                $errors[] = L('表前缀「' . $db['prefix'] . '」下已经有一份安装数据（很可能是上次装到一半留下的），直接安装会撞用户名/分类唯一键。请勾选页面下方「清空旧数据后重装」，或回上一步换一个表前缀（例如 my2_）。', 'Existing data found under prefix "' . $db['prefix'] . '". Tick "Wipe existing data" below or change the table prefix.');
+                $needWipe = true;
+            } else {
+            if ($hasOld) {
+                // 只删当前前缀下、且是 schema 里定义过的表，不碰同库其他程序的数据
+                @unlink(__DIR__ . '/install.lock');
+                if (preg_match_all('/CREATE TABLE IF NOT EXISTS `([^`]+)`/', $prefixedSql, $__m)) {
+                    foreach ($__m[1] as $__tb) {
+                        $pdo->exec('DROP TABLE IF EXISTS `' . $__tb . '`');
+                    }
+                }
+            }
+
+            // 1. 建表
+            $sql = $prefixedSql;
             $statements = array_filter(array_map('trim', preg_split('/;\s*\n/', $sql)));
             foreach ($statements as $stmt) {
                 if ($stmt !== '' && strtoupper(substr($stmt, 0, 2)) !== '--') {
@@ -277,6 +307,7 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $pdo->commit();
+            } // end if (!$hasOld || force_wipe)
 
             // 5. 写配置
             $config = array(
@@ -506,6 +537,13 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
             <select name="theme"><option value="dux" <?php echo (isset($_POST['theme']) && $_POST['theme'] === 'justnews') ? '' : 'selected'; ?>>Dux 风格（卡片 · 沉浸）</option><option value="justnews" <?php echo (isset($_POST['theme']) && $_POST['theme'] === 'justnews') ? 'selected' : ''; ?>>JustNews 风格（资讯 · 门户）</option></select></div>
         </div>
         <label class="check"><input type="checkbox" name="demo" value="1" checked><span><?php echo L('安装示例内容（1 篇文章、1 个页面、1 个产品、默认分类），便于快速了解后台。', 'Install demo content (1 post, 1 page, 1 product).'); ?></span></label>
+        <?php if (!empty($needWipe)): ?>
+          <div class="alert" style="margin-top:14px">
+            <div><strong><?php echo L('检测到该表前缀下已有旧数据', 'Existing data detected under this prefix'); ?></strong></div>
+            <div style="margin-top:6px;font-size:13px"><?php echo L('勾选下面的选项会把该前缀下的 15 张表全部删除后重建（同库其他程序的数据不受影响）。若不想删数据，请回第 2 步换一个表前缀。', 'Tick below to drop and recreate the 15 tables under this prefix. Or go back to step 2 and use another prefix.'); ?></div>
+            <label class="check" style="margin-top:10px"><input type="checkbox" name="force_wipe" value="1" <?php echo !empty($_POST['force_wipe']) ? 'checked' : ''; ?>><span style="color:#b42318;font-weight:600"><?php echo L('我已确认：清空旧数据后重装（不可恢复）', 'Yes, wipe existing data and reinstall (irreversible)'); ?></span></label>
+          </div>
+        <?php endif; ?>
         <div class="actions"><a class="btn ghost" href="<?php echo step_url(3); ?>">← <?php echo L('上一步', 'Back'); ?></a><button class="btn" type="submit"><?php echo L('开始安装', 'Install Now'); ?> →</button></div>
       </form>
 
@@ -529,7 +567,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>MoYu CMS v1.0.9</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>MoYu CMS v1.0.10</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>
