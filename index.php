@@ -4,6 +4,8 @@
  */
 require __DIR__ . '/app/bootstrap.php';
 
+$__rawUri = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
+$__rawPath = rawurldecode((string)$__rawUri);
 $uri = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
 $uri = '/' . trim(rawurldecode($uri), '/');
 $base = rtrim(str_replace('\\', '/', dirname(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/index.php')), '/');
@@ -21,6 +23,24 @@ if ($uri === '') {
     $uri = '/';
 }
 $page = max(1, (int)get_val('page', 1));
+
+/* 自定义后台入口启用后，旧 /admin 地址直接 405；不跳转、不缓存，避免暴露新入口 */
+if (!defined('MOYU_ADMIN_ENTRY')) {
+    $__adminEntry = trim((string)opt('admin_path', 'admin'));
+    $__sitePath = rtrim((string)parse_url(site_url('/'), PHP_URL_PATH), '/');
+    $__relPath = $__rawPath;
+    if ($__sitePath !== '' && strpos($__relPath, $__sitePath . '/') === 0) {
+        $__relPath = substr($__relPath, strlen($__sitePath));
+    }
+    if ($__adminEntry !== '' && $__adminEntry !== 'admin' && ($__relPath === '/admin' || strpos($__relPath, '/admin/') === 0)) {
+        http_response_code(405);
+        header('Content-Type: text/plain; charset=UTF-8');
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        echo '405 Method Not Allowed';
+        exit;
+    }
+}
 
 /* ---------------- 页面缓存 ---------------- */
 $authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/friends', '/messages');

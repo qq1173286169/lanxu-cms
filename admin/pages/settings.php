@@ -397,7 +397,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('site_subtitle', t('副标题 / Slogan'), '', 'text', '记录、思考与分享'); ?>
           </div>
           <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改；保存时会给站长邮箱发安全提醒（SMTP 不可用时走主机 mail()）。'), 'url'); ?>
-          <?php sf_text('admin_path', t('后台入口文件名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k.php。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 始终跳转到新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
+          <?php sf_text('admin_path', t('后台入口文件名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k.php。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 也会直接返回 405，不再跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
           <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍')); ?>
           <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
           <div class="form-row">

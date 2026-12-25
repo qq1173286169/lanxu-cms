@@ -5,12 +5,15 @@
 require dirname(__DIR__) . '/app/bootstrap.php';
 ob_start(); // 后台整页缓冲：保存表单后可干净地 302 跳转，不出现半截页面
 
-/* 后台入口保护：设置了自定义入口后，直接访问 /admin 会跳到新入口（旧书签仍可用） */
+/* 后台入口保护：自定义入口启用后，旧 /admin 直接返回 405，不跳转、不暴露新入口 */
 if (!defined('MOYU_ADMIN_ENTRY')) {
     $__entry = trim((string)opt('admin_path', 'admin'));
     if ($__entry !== '' && $__entry !== 'admin') {
-        $__q = isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '';
-        header('Location: ' . site_url('/' . $__entry . '.php' . $__q), true, 302);
+        http_response_code(405);
+        header('Content-Type: text/plain; charset=UTF-8');
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        echo '405 Method Not Allowed';
         exit;
     }
 }
@@ -59,6 +62,7 @@ if (!Auth::isAdmin()) {
         }
     }
     $loginView = dirname(__DIR__) . '/admin/login.php';
+    define('MOYU_ADMIN_INCLUDED', 1);
     include $loginView;
     exit;
 }

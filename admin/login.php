@@ -1,5 +1,12 @@
 <?php
-/** 后台登录页（由 admin/index.php 引入） */
+/** 后台登录页（由 admin/index.php 引入，禁止直接访问） */
+if (!defined('MOYU_ADMIN_INCLUDED')) {
+    http_response_code(405);
+    header('Content-Type: text/plain; charset=UTF-8');
+    header('X-Robots-Tag: noindex, nofollow');
+    echo '405 Method Not Allowed';
+    exit;
+}
 $logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
 ?>
 <!doctype html>
