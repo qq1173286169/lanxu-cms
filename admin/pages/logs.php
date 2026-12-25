@@ -49,6 +49,23 @@ if ($to !== '') {
     $params[] = date('Y-m-d 23:59:59', strtotime($to));
 }
 $w = implode(' AND ', $where);
+
+/* 导出 CSV（按当前筛选条件，最多 5000 条） */
+if (get_val('export') === 'csv') {
+    $csvRows = DB::all('SELECT created_at,username,role,action,target,detail,ip,ua FROM ' . DB::table('audit_logs')
+        . ' WHERE ' . $w . ' ORDER BY id DESC LIMIT 5000', $params);
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="moyu-audit-' . date('Ymd-His') . '.csv"');
+    echo "\xEF\xBB\xBF";
+    $out = fopen('php://output', 'w');
+    fputcsv($out, array('时间', '操作人', '角色', '操作', '对象', '详情', 'IP', 'User-Agent'));
+    foreach ($csvRows as $r) {
+        fputcsv($out, array($r['created_at'], $r['username'], $r['role'], $r['action'], $r['target'], $r['detail'], $r['ip'], $r['ua']));
+    }
+    fclose($out);
+    audit('导出审计日志', '按筛选条件导出 ' . count($csvRows) . ' 条记录', 'logs');
+    exit;
+}
 $total = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('audit_logs') . ' WHERE ' . $w, $params);
 $rows = DB::all('SELECT * FROM ' . DB::table('audit_logs') . ' WHERE ' . $w . ' ORDER BY id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
 $actions = DB::all('SELECT action, COUNT(*) AS c FROM ' . DB::table('audit_logs') . ' GROUP BY action ORDER BY c DESC LIMIT 30');
@@ -83,6 +100,7 @@ $base = admin_url('p=logs' . ($uid ? '&user=' . $uid : '') . ($action ? '&action
       <input type="date" name="to" value="<?php echo e($to); ?>">
       <button class="btn" type="submit"><?php echo t('筛选'); ?></button>
       <a class="btn" href="<?php echo e(admin_url('p=logs')); ?>"><?php echo t('重置'); ?></a>
+      <a class="btn" href="<?php echo e($base . '&export=csv'); ?>"><?php echo t('导出 CSV'); ?></a>
     </form>
   </div>
 

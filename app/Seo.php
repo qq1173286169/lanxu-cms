@@ -57,8 +57,11 @@ class Seo
             $out .= '<meta property="og:title" content="' . e($title) . '">' . "\n";
             $out .= '<meta property="og:description" content="' . e($desc) . '">' . "\n";
             $out .= '<meta property="og:url" content="' . e($canonical) . '">' . "\n";
-            if ($img !== '') {
-                $out .= '<meta property="og:image" content="' . e($img) . '">' . "\n";
+            $ogImage = $img !== '' ? $img : default_og_image_url();
+            if ($ogImage !== '') {
+                $out .= '<meta property="og:image" content="' . e($ogImage) . '">' . "\n";
+                $out .= '<meta property="og:image:width" content="1200">' . "\n";
+                $out .= '<meta property="og:image:height" content="630">' . "\n";
             }
             if (self::$published !== '') {
                 $out .= '<meta property="article:published_time" content="' . e(date('c', strtotime(self::$published))) . '">' . "\n";
@@ -66,7 +69,10 @@ class Seo
             if (self::$updated !== '') {
                 $out .= '<meta property="article:modified_time" content="' . e(date('c', strtotime(self::$updated))) . '">' . "\n";
             }
-            $out .= '<meta name="twitter:card" content="summary_large_image">' . "\n";
+            $out .= '<meta name="twitter:card" content="' . e(opt('seo_twitter_card', 'summary_large_image')) . '">' . "\n";
+            if ($ogImage !== '') {
+                $out .= '<meta name="twitter:image" content="' . e($ogImage) . '">' . "\n";
+            }
         }
         if (opt_bool('seo_jsonld', true) && !empty(self::$schema)) {
             $out .= '<script type="application/ld+json">' . json_encode(self::$schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>' . "\n";
@@ -95,6 +101,15 @@ class Sitemap
         }
         $rows[] = array('loc' => site_url('/products'), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.7');
         $rows[] = array('loc' => site_url('/sitemap.html'), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.3');
+        if (opt_bool('archives_enable', true)) {
+            $rows[] = array('loc' => site_url('/archives'), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.5');
+        }
+        if (opt_bool('tags_enable', true)) {
+            $rows[] = array('loc' => site_url('/tags'), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.4');
+        }
+        if (opt_bool('links_enable', true)) {
+            $rows[] = array('loc' => site_url('/links'), 'lastmod' => date('c'), 'freq' => 'monthly', 'pri' => '0.3');
+        }
         return $rows;
     }
 

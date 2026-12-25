@@ -17,9 +17,9 @@ theme_include('header');
     <?php endif; ?>
     <div class="post-list">
       <?php if (!$posts): ?>
-        <div class="empty-state"><div class="big">🔍</div><p><?php echo $keyword !== '' ? t('没有找到相关内容，换个关键词试试。') : t('请输入关键词'); ?></p></div>
+        <div class="empty-state"><img src="<?php echo e(asset('/assets/img/empty.svg')); ?>" alt="" width="180" height="131"><p><?php echo $keyword !== '' ? t('没有找到相关内容，换个关键词试试。') : t('请输入关键词'); ?></p></div>
       <?php endif; ?>
-      <?php foreach ($posts as $p): ?><?php partial('post-card', array('p' => $p)); ?><?php endforeach; ?>
+      <?php foreach ($posts as $p): ?><?php partial('post-card', array('p' => $p, 'hl' => $keyword)); ?><?php endforeach; ?>
     </div>
     <?php echo paginate($page, $total, $per, $base); ?>
   </div>

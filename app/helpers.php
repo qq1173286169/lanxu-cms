@@ -732,6 +732,15 @@ function render_menu()
         }
     }
     $items[] = array('name' => t('产品中心'), 'url' => site_url('/products'));
+    if (opt_bool('archives_enable', true)) {
+        $items[] = array('name' => t('归档'), 'url' => site_url('/archives'));
+    }
+    if (opt_bool('tags_enable', true)) {
+        $items[] = array('name' => t('标签'), 'url' => site_url('/tags'));
+    }
+    if (opt_bool('links_enable', true)) {
+        $items[] = array('name' => t('友链'), 'url' => site_url('/links'));
+    }
     $page = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'page\' AND status=\'publish\' ORDER BY id ASC LIMIT 1');
     if ($page) {
         $items[] = array('name' => $page['title'], 'url' => post_url($page));
@@ -773,4 +782,86 @@ function sanitize_output($buffer)
         $buffer = strtr($buffer, $blocks);
     }
     return trim($buffer);
+}
+
+/**
+ * 文章默认封面（未设置封面时使用）
+ */
+function default_cover_url()
+{
+    $c = opt('default_cover');
+    if ($c) {
+        return upload_url($c);
+    }
+    return asset('/assets/img/cover-default.png');
+}
+
+/**
+ * 站点默认社交分享图（OG image 兜底）
+ */
+function default_og_image_url()
+{
+    $c = opt('seo_og_image');
+    if ($c) {
+        return upload_url($c);
+    }
+    return asset('/assets/img/og-default.png');
+}
+
+/**
+ * 顶部公告条（可关闭、可设起止日期）
+ * 返回 HTML 字符串，未启用或不在有效期内返回空串
+ */
+function notice_bar()
+{
+    if (!opt_bool('notice_enable', false)) {
+        return '';
+    }
+    $text = trim(opt('notice_text'));
+    if ($text === '') {
+        return '';
+    }
+    $today = date('Y-m-d');
+    $start = trim(opt('notice_start'));
+    $end = trim(opt('notice_end'));
+    if ($start !== '' && $today < $start) {
+        return '';
+    }
+    if ($end !== '' && $today > $end) {
+        return '';
+    }
+    $key = 'n' . substr(md5($text), 0, 8);
+    $link = trim(opt('notice_link'));
+    $inner = $link !== ''
+        ? '<a href="' . e($link) . '" target="_blank" rel="noopener nofollow">' . e($text) . '</a>'
+        : '<span>' . e($text) . '</span>';
+    return '<div class="notice-bar" id="noticeBar" data-key="' . $key . '" role="status">'
+        . '<span class="notice-icon">📢</span>' . $inner
+        . '<button type="button" class="notice-close" aria-label="' . e(t('关闭提示')) . '">×</button>'
+        . '</div>';
+}
+
+/**
+ * 搜索关键词高亮（输出已转义的 HTML）
+ */
+function highlight($text, $keyword)
+{
+    $text = e($text);
+    $keyword = trim($keyword);
+    if ($keyword === '') {
+        return $text;
+    }
+    $safe = e($keyword);
+    return str_ireplace($safe, '<mark class="hl">' . $safe . '</mark>', $text);
+}
+
+/**
+ * 归档统计：按年月返回文章数量
+ */
+function archive_counts()
+{
+    $rows = DB::all('SELECT YEAR(published_at) AS y, MONTH(published_at) AS m, COUNT(*) AS c
+        FROM ' . DB::table('posts') . " WHERE type='post' AND status='publish' AND published_at IS NOT NULL
+        GROUP BY y, m ORDER BY y DESC, m DESC");
+    return $rows ? $rows : array();
 }

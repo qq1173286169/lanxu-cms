@@ -49,7 +49,11 @@
   <button type="button" data-install><?php echo t('安装'); ?></button>
   <button type="button" class="close" aria-label="close">✕</button>
 </div>
+<?php if (opt_bool('progress_enable', true)): ?><div class="read-progress" id="readProgress" aria-hidden="true"><i></i></div><?php endif; ?>
 <script src="<?php echo e(asset('/assets/js/app.js')); ?>" defer></script>
+<?php if (trim(opt('custom_js')) !== ''): ?>
+<script id="customJs"><?php echo opt('custom_js'); ?></script>
+<?php endif; ?>
 <?php if (opt_bool('pwa_enable')): ?>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('<?php echo e(site_url('/sw.js')); ?>').catch(function(){})})}</script>
 <?php endif; ?>

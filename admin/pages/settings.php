@@ -1,8 +1,17 @@
 <?php
 /** 系统设置（分标签） */
 $tabs = array(
-    'general' => t('基础与外观'), 'seo' => t('SEO 设置'), 'cache' => t('缓存与 Redis'), 'cdn' => t('静态资源 / CDN'),
-    'pwa' => t('PWA 离线'), 'security' => t('安全与上传'), 'comment' => t('评论设置'), 'oauth' => t('第三方登录'), 'mail' => t('邮件通知'),
+    'general' => t('① 站点信息与外观'),
+    'features' => t('② 前台功能开关'),
+    'seo' => t('③ 搜索优化 SEO'),
+    'cache' => t('④ 缓存与 Redis'),
+    'cdn' => t('⑤ 静态资源 / CDN'),
+    'pwa' => t('⑥ PWA 离线应用'),
+    'security' => t('⑦ 安全与上传'),
+    'comment' => t('⑧ 评论与审核'),
+    'oauth' => t('⑨ 第三方登录'),
+    'mail' => t('⑩ 邮件通知'),
+    'code' => t('⑪ 自定义代码'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
@@ -13,21 +22,27 @@ $fieldsMap = array(
     'general' => array('site_name', 'site_subtitle', 'site_url', 'site_description', 'site_keywords', 'site_logo', 'site_logo_dark', 'site_favicon',
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register',
-        'grayscale_mode', 'grayscale_dates'),
-    'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_jsonld', 'robots_text'),
+        'grayscale_mode', 'grayscale_dates', 'default_cover'),
+    'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
+        'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
+        'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end'),
+    'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
-    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'static_version'),
+    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'static_version', 'http3_alt_svc', 'preload_css'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
-    'security' => array('login_max_attempts', 'login_lock_minutes', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
+    'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp'),
     'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist'),
     'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret', 'oauth_auto_register'),
     'mail' => array('mail_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
+    'code' => array('custom_css', 'custom_js'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
     'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp',
-    'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment');
+    'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
+    'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
+    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css');
 
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
@@ -139,6 +154,9 @@ function sf_upload($key, $label, $hint = '')
 ?>
 <div class="card">
   <div class="card-head"><h2><?php echo t('系统设置'); ?></h2><span class="hint"><?php echo t('修改后立即生效，并记录到审计日志'); ?></span></div>
+  <div class="notice" style="margin:0 0 12px">
+    <?php echo t('按左侧编号顺序配置最省事：①填站点信息与备案号 → ②按需开关前台功能 → ③填首页 TDK → ④缓存选 Redis（有扩展时）→ ⑤填 CDN 域名 → ⑥PWA 图标 → ⑦安全 → ⑧评论策略 → ⑨第三方登录 → ⑩邮件。每改完一个标签都要点右侧「保存设置」。'); ?>
+  </div>
   <div class="tabs">
     <?php foreach ($tabs as $k => $v): ?>
       <a class="<?php echo $tab === $k ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings&tab=' . $k)); ?>"><?php echo e($v); ?></a>
@@ -190,7 +208,8 @@ function sf_upload($key, $label, $hint = '')
           <div class="card-head"><h2><?php echo t('LOGO 与图标'); ?></h2></div>
           <?php sf_upload('site_logo', t('站点 LOGO（浅色）'), t('建议 PNG 透明底，高度 40-60px')); ?>
           <?php sf_upload('site_logo_dark', t('站点 LOGO（深色 / 暗色模式）'), t('留空则暗色模式复用浅色 LOGO')); ?>
-          <?php sf_upload('site_favicon', t('浏览器图标 favicon'), t('建议 32×32 或 64×64 PNG / ICO')); ?>
+          <?php sf_upload('site_favicon', t('浏览器图标 favicon'), t('建议 32×32 或 64×64 PNG / ICO；未上传时使用内置 assets/img/favicon.ico')); ?>
+          <?php sf_upload('default_cover', t('文章默认封面'), t('文章未单独设置封面时使用。建议 1200×675（16:9），留空使用内置默认封面')); ?>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -234,7 +253,12 @@ function sf_upload($key, $label, $hint = '')
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('结构化与索引'); ?></h2></div>
-          <?php sf_check('seo_og', t('输出 Open Graph / Twitter 卡片'), t('分享到社交平台时展示标题、描述与封面图')); ?>
+          <?php sf_check('seo_og', t('输出 Open Graph / Twitter 卡片'), t('分享到微信、QQ、微博、Twitter 时展示标题、描述与封面图')); ?>
+          <?php sf_upload('seo_og_image', t('站点默认分享图（OG Image）'), t('文章没有封面时使用，建议 1200×630。留空使用内置 assets/img/og-default.png')); ?>
+          <?php sf_select('seo_twitter_card', t('Twitter 卡片类型'), array(
+              'summary_large_image' => '大图卡片 summary_large_image（推荐）',
+              'summary' => '小图卡片 summary',
+          ), t('影响 X / Twitter 分享时的展示样式')); ?>
           <?php sf_check('seo_jsonld', t('输出 JSON-LD 结构化数据'), t('文章 BlogPosting、产品 Product、首页 WebSite + 搜索框，符合现代搜索引擎标准')); ?>
           <?php sf_area('robots_text', t('robots.txt 内容'), t('留空自动生成：允许抓取、屏蔽 /admin 与 /install、声明 sitemap 地址'), 6); ?>
           <div class="hint">
@@ -280,14 +304,17 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_check('cdn_enable', t('启用静态资源独立域名'), t('将 CSS / JS / 图片指向 CDN 或对象存储域名，减轻源站带宽')); ?>
           <?php sf_text('cdn_domain', t('资源域名'), t('例如 https://cdn.example.com（不带末尾斜杠）；需配置 CORS 允许主站跨域'), 'url'); ?>
           <?php sf_check('cdn_uploads', t('附件 / 上传图片同时走资源域名'), t('需将 uploads 目录同步到 CDN 源站或回源到本站')); ?>
-          <?php sf_text('static_version', t('静态资源版本号'), t('修改 CSS/JS 后递增，强制浏览器刷新缓存'), 'text', '1'); ?>
+          <?php sf_text('static_version', t('静态资源版本号'), t('修改 CSS/JS 后递增，强制浏览器刷新缓存；系统升级会自动 +1'), 'text', '3'); ?>
+          <?php sf_check('http3_alt_svc', t('输出 HTTP/3 提示头（Alt-Svc）'), t('服务器已开启 HTTP/3 时勾选：浏览器首次用 HTTP/2 访问后会记住，后续自动走 QUIC/HTTP3')); ?>
+          <?php sf_check('preload_css', t('预加载首屏样式（Link preload）'), t('提前加载 app.css，HTTP/2、HTTP/3 下可减少首屏等待（约 30-80ms）')); ?>
           <div class="hint"><?php echo t('Nginx 回源示例：location /assets/ { proxy_pass https://cdn.example.com; } 或在 CDN 控制台把 /assets/ 与 /uploads/ 作为回源路径。'); ?></div>
         </div>
         <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('图片加速建议'); ?></h2></div>
+          <div class="card-head"><h2><?php echo t('图片与传输加速建议'); ?></h2></div>
           <ul class="hint" style="line-height:1.9;padding-left:18px">
             <li><?php echo t('在「安全与上传」中开启 WebP 自动转换，平均减少 30% 体积'); ?></li>
-            <li><?php echo t('为 CDN 开启 Brotli / Gzip 压缩与 HTTP/2、HTTP/3'); ?></li>
+            <li><?php echo t('为 CDN 开启 Brotli / Gzip 压缩与 HTTP/2、HTTP/3（QUIC）'); ?></li>
+            <li><?php echo t('HTTP/3 需要 nginx 1.25+ 或 OpenResty，并放行 UDP 443；完整配置见 docs/nginx-http3.conf'); ?></li>
             <li><?php echo t('设置图片缓存 30 天，HTML 缓存 5-10 分钟'); ?></li>
             <li><?php echo t('文章图片使用 loading="lazy" 延迟加载（主题已内置）'); ?></li>
           </ul>
@@ -321,6 +348,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('login_max_attempts', t('登录失败上限（次）'), t('超过后按 IP 锁定，0 表示不限制（不建议）'), 'number'); ?>
             <?php sf_text('login_lock_minutes', t('锁定时长（分钟）'), '', 'number'); ?>
           </div>
+          <?php sf_check('login_captcha', t('登录图形验证码（算术题）'), t('前台与后台登录都需要先算一道加法题，可有效拦截撞库脚本；建议保持开启')); ?>
           <?php sf_area('admin_ip_whitelist', t('后台 IP 白名单'), t('每行一个 IP，留空表示不限制；启用前请确认自己出口 IP 固定，否则会被锁在后台外'), 3); ?>
           <?php sf_check('force_https', t('强制 HTTPS'), t('所有 HTTP 请求 301 跳转到 HTTPS，请先配置好 SSL 证书')); ?>
           <?php sf_check('csrf_enable', t('CSRF 令牌校验'), t('所有 POST 表单校验，强烈建议保持开启')); ?>
@@ -414,6 +442,56 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_check('notify_comment', t('新评论邮件提醒管理员'), t('需服务器允许外发 25/465/587 端口')); ?>
           <div class="hint"><?php echo t('本版本内置 SMTP 配置项，若需完整发信队列可在后续版本扩展；当前建议搭配云厂商邮件推送服务。'); ?></div>
         </div>
+      <?php elseif ($tab === 'features'): ?>
+        <div class="notice" style="margin-bottom:14px">
+          <?php echo t('这里的开关直接影响访客体验，改完记得点右侧「保存设置」。不确定就先保持默认，全部可随时关闭。'); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('阅读体验'); ?></h2><span class="hint"><?php echo t('作用范围：文章详情页'); ?></span></div>
+          <?php sf_check('toc_enable', t('自动生成文章目录'), t('正文里有两个以上小标题（H2/H3）时，自动生成可点击目录，滚动时高亮当前章节；手机上可折叠')); ?>
+          <?php sf_check('progress_enable', t('顶部阅读进度条'), t('页面最上方一条细进度条，显示当前阅读到文章的百分比')); ?>
+          <?php sf_check('lightbox_enable', t('图片点击放大（灯箱）'), t('访客点击正文图片可全屏查看，按 ESC 或点空白处关闭')); ?>
+          <?php sf_check('code_copy_enable', t('代码块一键复制'), t('鼠标移到代码块上出现「复制」按钮，方便读者取用命令与代码')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('互动与推荐'); ?></h2></div>
+          <?php sf_check('likes_enable', t('点赞按钮'), t('访客可对文章点赞，同一浏览器 24 小时内只计一次')); ?>
+          <?php sf_check('share_enable', t('分享按钮'), t('提供复制链接、分享到微博 / QQ 的入口')); ?>
+          <?php sf_check('related_enable', t('文末相关推荐'), t('按分类与标签自动推荐 4 篇相关文章，提升站内停留时长')); ?>
+          <?php sf_check('pwa_bar', t('底部「安装到桌面」提示条'), t('支持安装的浏览器首次访问时提示安装，访客关闭后不再弹出')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('独立页面'); ?></h2><span class="hint"><?php echo t('关闭后前台入口与页面同时隐藏'); ?></span></div>
+          <?php sf_check('archives_enable', t('文章归档页 /archives'), t('按年份、月份整理全部文章，方便老读者翻旧文，也有利于搜索引擎抓取')); ?>
+          <?php sf_check('tags_enable', t('标签云页 /tags'), t('展示全部标签与文章数量，点击进入标签列表')); ?>
+          <?php sf_check('links_enable', t('友情链接页 /links'), t('展示后台「友链管理」中的站点，可用于交换友链')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('全站公告条'); ?></h2><span class="hint"><?php echo t('显示在页面最顶部，高度约 36px'); ?></span></div>
+          <?php sf_check('notice_enable', t('启用公告条'), t('适合发布停机维护、活动通知、重要公告')); ?>
+          <?php sf_area('notice_text', t('公告内容'), t('一句话说清，建议 40 字以内；过长在手机上会换行'), 2); ?>
+          <?php sf_text('notice_link', t('公告跳转链接（可选）'), t('填写后整条公告可点击，例如 https://blog.example.com/notice；留空则只显示文字'), 'url'); ?>
+          <div class="form-row">
+            <?php sf_text('notice_start', t('开始日期（可选）'), t('格式 2026-01-01，留空表示立即生效'), 'date'); ?>
+            <?php sf_text('notice_end', t('结束日期（可选）'), t('格式 2026-01-07，到期自动隐藏'), 'date'); ?>
+          </div>
+          <div class="hint"><?php echo t('访客点击右侧「×」关闭后，本机当天不再显示同一条公告（更换文案会重新出现）。'); ?></div>
+        </div>
+
+      <?php elseif ($tab === 'code'): ?>
+        <div class="notice warn" style="margin-bottom:14px">
+          <?php echo t('⚠️ 自定义代码会原样输出到前台，仅管理员可见。写错可能导致页面错乱甚至白屏，修改前请先备份，必要时删掉内容即可恢复。'); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('自定义 CSS'); ?></h2><span class="hint"><?php echo t('追加到 &lt;head&gt; 内，可覆盖主题样式'); ?></span></div>
+          <?php sf_area('custom_css', t('CSS 代码'), t('示例：.post-card{border-radius:6px} 想改主色请到「站点信息与外观 → 主题色调」'), 8); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('自定义 JS'); ?></h2><span class="hint"><?php echo t('插入到页面底部，app.js 之后执行'); ?></span></div>
+          <?php sf_area('custom_js', t('JavaScript 代码'), t('示例：统计代码、客服悬浮窗。不要写 &lt;script&gt; 标签，直接写 JS 内容即可'), 8); ?>
+          <div class="hint"><?php echo t('如需在 &lt;head&gt; 中放置统计脚本（如百度统计、CNZZ），推荐使用支持异步加载的官方代码片段放入此处。'); ?></div>
+        </div>
+
       <?php endif; ?>
 
       </div>

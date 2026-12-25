@@ -13,6 +13,7 @@ theme_include('header');
       <input type="text" name="account" required autofocus value="<?php echo e(get_val('account')); ?>">
       <label><?php echo t('密码'); ?></label>
       <input type="password" name="password" required>
+      <?php echo Security::captchaHtml(); ?>
       <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:12px">
         <input type="checkbox" name="remember" value="1" style="width:auto"> <?php echo t('记住我 30 天'); ?>
       </label>

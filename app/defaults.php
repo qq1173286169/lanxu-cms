@@ -32,7 +32,13 @@ return array(
     'grayscale_mode' => 'off',
     'grayscale_dates' => '04-04,05-12,12-13',
     'html_minify' => '1',
-    'static_version' => '2',
+    'static_version' => '3',
+    // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
+    'http3_alt_svc' => '0',
+    'preload_css' => '1',
+    // 自定义外观（仅管理员可见，谨慎填写）
+    'custom_css' => '',
+    'custom_js' => '',
     'maintenance' => '0',
 
     // SEO
@@ -41,6 +47,8 @@ return array(
     'seo_home_desc' => '',
     'seo_home_keywords' => '',
     'seo_og' => '1',
+    'seo_og_image' => '',
+    'seo_twitter_card' => 'summary_large_image',
     'seo_jsonld' => '1',
     'robots_text' => '',
 
@@ -69,6 +77,7 @@ return array(
     'pwa_bg_color' => '#ffffff',
     'pwa_icon' => '',
     'pwa_offline_page' => '/offline.html',
+    'pwa_bar' => '1',
 
     // 安全
     'login_max_attempts' => '5',
@@ -77,6 +86,8 @@ return array(
     'force_https' => '0',
     'csrf_enable' => '1',
     'csp_enable' => '0',
+    // 登录图形验证码（防暴力破解）
+    'login_captcha' => '1',
 
     // 评论
     'comment_moderation' => 'guest',
@@ -91,6 +102,8 @@ return array(
     'image_quality' => '82',
     'image_webp' => '0',
     'keep_attachment_on_post_delete' => '0',
+    // 文章未设置封面时使用的默认图，留空使用内置 assets/img/cover-default.png
+    'default_cover' => '',
 
     // 第三方登录
     'oauth_qq_enable' => '0',
@@ -103,6 +116,23 @@ return array(
     'oauth_weibo_appkey' => '',
     'oauth_weibo_appsecret' => '',
     'oauth_auto_register' => '1',
+
+    // 前台功能开关
+    'toc_enable' => '1',
+    'progress_enable' => '1',
+    'lightbox_enable' => '1',
+    'code_copy_enable' => '1',
+    'likes_enable' => '1',
+    'share_enable' => '1',
+    'related_enable' => '1',
+    'notice_enable' => '0',
+    'notice_text' => '',
+    'notice_link' => '',
+    'notice_start' => '',
+    'notice_end' => '',
+    'archives_enable' => '1',
+    'tags_enable' => '1',
+    'links_enable' => '1',
 
     // 邮件
     'mail_enable' => '0',

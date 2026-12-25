@@ -22,7 +22,7 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
         <h1><?php echo e($post['title']); ?></h1>
         <div class="article-meta">
           <span class="author">
-            <img src="<?php echo e(avatar_url(array('email' => isset($post['email']) ? $post['email'] : '', 'avatar' => isset($post['avatar']) ? $post['avatar'] : ''), 56)); ?>" alt="">
+            <img src="<?php echo e(avatar_url(array('email' => isset($post['email']) ? $post['email'] : '', 'avatar' => isset($post['avatar']) ? $post['avatar'] : ''), 56)); ?>" alt="" data-avatar>
             <?php echo e($post['nickname'] ? $post['nickname'] : $post['username']); ?>
           </span>
           <span>📅 <time datetime="<?php echo e(date('c', strtotime($post['published_at']))); ?>"><?php echo date_fmt($post['published_at'], 'Y-m-d'); ?></time></span>
@@ -34,6 +34,13 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
           <figure class="article-cover"><img src="<?php echo e(upload_url($post['cover'])); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high"></figure>
         <?php endif; ?>
       </header>
+
+      <?php if (opt_bool('toc_enable', true)): ?>
+      <nav class="toc-card" id="tocCard" hidden aria-label="<?php echo t('文章目录'); ?>">
+        <div class="toc-head"><strong><?php echo t('文章目录'); ?></strong><button type="button" class="toc-toggle" id="tocToggle" aria-label="<?php echo t('折叠目录'); ?>">−</button></div>
+        <ol class="toc-list" id="tocList"></ol>
+      </nav>
+      <?php endif; ?>
 
       <div class="article-body" id="articleBody">
         <?php echo $__content; ?>

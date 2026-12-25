@@ -373,3 +373,46 @@ chmod +x /usr/local/bin/moyu-backup.sh
 | 首屏 LCP（4G，图片走 CDN） | < 1.8s |
 
 压测：`ab -n 2000 -c 50 https://blog.example.com/`，关注 `Requests per second` 与 `Time per request`。
+
+---
+
+## 十一、HTTP/3（QUIC）最佳实践
+
+HTTP/3 跑在 UDP 上，握手更少、弱网与移动网络下丢包恢复更快。对博客这类「首屏 HTML + 若干静态资源」的站点，**HTTP/3 + Brotli + 长缓存**通常能把首屏再压 10%–25%。
+
+### 1. 服务器要求
+| 项目 | 要求 |
+| --- | --- |
+| nginx | ≥ 1.25.0（`listen 443 quic`），且编译了支持 QUIC 的 OpenSSL 3.x / quictls |
+| 或 | OpenResty ≥ 1.21、Caddy 2（默认自动 HTTP/3）、LiteSpeed（控制台一键开 QUIC） |
+| 防火墙 | **放行 UDP 443**（云服务器安全组 + 系统防火墙都要放行，这是最常见的失败原因） |
+| 证书 | 有效 TLS 证书（HTTP/3 强制 TLS 1.3） |
+
+### 2. 直接可用的配置
+完整配置（含 HSTS、0-RTT、Brotli、静态资源长缓存、伪静态、PHP-FPM、敏感目录 404）见项目内 **`docs/nginx-http3.conf`**，改 4 处（域名、根目录、证书路径、PHP-FPM socket）即可。
+
+核心三行：
+
+```nginx
+listen 443 quic reuseport;
+http2 on;
+add_header Alt-Svc 'h3=":443"; ma=86400; persist=1' always;
+```
+
+### 3. 本程序内的配合项
+- 后台「⑤ 静态资源 / CDN」→ 勾选 **输出 HTTP/3 提示头（Alt-Svc）**：如果 nginx / CDN 已经在响应头里加了 `Alt-Svc`，这里可以关掉，避免重复。
+- 同一分栏勾选 **预加载首屏样式（Link preload）**：程序会在响应头下发 `Link: </assets/css/app.css>; rel=preload; as=style`，HTTP/2 与 HTTP/3 下都能省一次串行等待。
+- 静态版本号每次升级自动 +1，配合 `immutable` 长缓存，老访客不会拿到旧 CSS。
+- 整页 HTML 缓存命中时响应极快，HTTP/3 的「多路复用 + 0-RTT 恢复」能让回访几乎无握手感。
+
+### 4. 验证
+```bash
+curl -I --http3 https://blog.example.com          # 期望 HTTP/3 200
+curl -I https://blog.example.com | grep -i alt-svc  # 期望 h3=":443"
+```
+Chrome DevTools → Network → Protocol 列显示 `h3`；或访问 `https://http3check.net/?host=你的域名`。
+
+> 提示：浏览器首次访问仍走 HTTP/2，记住 `Alt-Svc` 后自动升级。用隐身窗或清缓存可重新观察首次行为。
+
+### 5. 用 CDN 时
+在 CDN 控制台开启 QUIC / HTTP3 即可，源站继续用 HTTP/2 也能享受边缘 HTTP/3；同时开启 Brotli 与「静态资源 30 天缓存」，并把 `/login`、`/admin/`、`/comment` 排除在缓存之外（否则验证码与登录态会串）。

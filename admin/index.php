@@ -5,7 +5,7 @@
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 $p = get_val('p', 'dashboard');
-$pages = array('dashboard', 'posts', 'post-edit', 'categories', 'comments', 'attachments', 'ads', 'links', 'users', 'logs', 'settings', 'optimize', 'profile');
+$pages = array('dashboard', 'posts', 'post-edit', 'categories', 'comments', 'attachments', 'ads', 'links', 'users', 'logs', 'settings', 'optimize', 'seo-check', 'profile');
 if (!in_array($p, $pages, true)) {
     $p = 'dashboard';
 }
@@ -26,6 +26,8 @@ if (!Auth::isAdmin()) {
             $error = t('表单已过期，请刷新后重试');
         } elseif (Security::throttle('admin_login', 8, 600) === false) {
             $error = t('尝试过于频繁，请 10 分钟后再试');
+        } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
+            $error = t('安全验证未通过，请重新计算');
         } else {
             $res = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : false);
             if ($res[0]) {
@@ -154,6 +156,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><i class="ico">⚡</i><?php echo t('数据库优化'); ?></a>
     <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><i class="ico">👤</i><?php echo t('用户管理'); ?></a>
     <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><i class="ico">📋</i><?php echo t('安全审计'); ?></a>
+    <a class="nav-link <?php echo $p === 'seo-check' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=seo-check')); ?>"><i class="ico">◎</i><?php echo t('SEO 体检'); ?></a>
     <div class="side-foot">
       <a href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('访问站点'); ?> ↗</a>
       <a href="<?php echo e(admin_url('p=profile&action=logout&_token=' . urlencode(Security::csrfToken()))); ?>"><?php echo t('退出登录'); ?></a>

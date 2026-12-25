@@ -3,7 +3,8 @@
 if (!isset($p) || !$p) {
     return;
 }
-$__cover = $p['cover'] ? upload_url($p['cover']) : asset('/assets/img/placeholder.svg');
+$__cover = $p['cover'] ? upload_url($p['cover']) : default_cover_url();
+$__hl = isset($hl) ? $hl : '';
 ?>
 <article class="post-card">
   <a class="thumb" href="<?php echo e(post_url($p)); ?>" aria-hidden="true" tabindex="-1">
@@ -12,9 +13,9 @@ $__cover = $p['cover'] ? upload_url($p['cover']) : asset('/assets/img/placeholde
   <div class="body">
     <h3>
       <?php if (!empty($p['is_top'])): ?><span class="badge-top"><?php echo t('置顶'); ?></span><?php endif; ?>
-      <a href="<?php echo e(post_url($p)); ?>"><?php echo e($p['title']); ?></a>
+      <a href="<?php echo e(post_url($p)); ?>"><?php echo $__hl !== '' ? highlight($p['title'], $__hl) : e($p['title']); ?></a>
     </h3>
-    <p class="excerpt"><?php echo e(excerpt($p, 110)); ?></p>
+    <p class="excerpt"><?php echo $__hl !== '' ? highlight(excerpt($p, 110), $__hl) : e(excerpt($p, 110)); ?></p>
     <div class="meta">
       <?php if (!empty($p['category_name'])): ?><a class="cat" href="<?php echo e(category_url(array('slug' => $p['category_slug']))); ?>"><?php echo e($p['category_name']); ?></a><?php endif; ?>
       <span><?php echo date_fmt($p['published_at']); ?></span>

@@ -26,6 +26,7 @@ $logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
       <input type="text" name="account" required autofocus placeholder="<?php echo t('请输入管理员账号'); ?>">
       <label><?php echo t('登录密码'); ?></label>
       <input type="password" name="password" required placeholder="<?php echo t('请输入密码'); ?>">
+      <?php echo Security::captchaHtml(); ?>
       <button class="btn primary block" type="submit"><?php echo t('登录'); ?></button>
     </form>
     <?php if (OAuth::enabled('qq') || OAuth::enabled('wechat') || OAuth::enabled('weibo')): ?>

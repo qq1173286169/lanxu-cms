@@ -136,4 +136,156 @@
       a.setAttribute('target', '_blank');
     }
   });
+
+  /* ================= v1.0.2 新增交互 ================= */
+
+  // 1) 公告条：当天关闭后不再打扰（按内容 hash 记忆）
+  var notice = document.getElementById('noticeBar');
+  if (notice) {
+    var nkey = 'my_notice_' + (notice.dataset.key || '');
+    if (localStorage.getItem(nkey) === '1') {
+      notice.style.display = 'none';
+    } else {
+      var nclose = notice.querySelector('.notice-close');
+      if (nclose) nclose.addEventListener('click', function () {
+        notice.style.display = 'none';
+        localStorage.setItem(nkey, '1');
+      });
+    }
+  }
+
+  // 2) 文章目录：自动从 h2/h3 生成，滚动高亮
+  var tocCard = document.getElementById('tocCard');
+  var body = document.getElementById('articleBody');
+  if (tocCard && body) {
+    var heads = body.querySelectorAll('h2, h3');
+    var list = document.getElementById('tocList');
+    if (heads.length >= 2 && list) {
+      var items = [];
+      Array.prototype.forEach.call(heads, function (h, i) {
+        if (!h.id) {
+          h.id = 'sec-' + (i + 1);
+        }
+        var li = document.createElement('li');
+        li.className = h.tagName === 'H2' ? 'lv-2' : 'lv-3';
+        var a = document.createElement('a');
+        a.href = '#' + h.id;
+        a.textContent = h.textContent.replace(/^#\s*/, '');
+        li.appendChild(a);
+        list.appendChild(li);
+        items.push(a);
+        a.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          var top = h.getBoundingClientRect().top + window.pageYOffset - 80;
+          window.scrollTo({ top: top, behavior: 'smooth' });
+          history.replaceState(null, '', '#' + h.id);
+        });
+      });
+      tocCard.hidden = false;
+      var tocToggle = document.getElementById('tocToggle');
+      if (tocToggle) tocToggle.addEventListener('click', function () {
+        tocCard.classList.toggle('collapsed');
+        tocToggle.textContent = tocCard.classList.contains('collapsed') ? '+' : '−';
+      });
+      var spy = function () {
+        var pos = window.pageYOffset + 120, cur = null;
+        Array.prototype.forEach.call(heads, function (h, i) {
+          if (h.offsetTop <= pos) cur = i;
+        });
+        items.forEach(function (a, i) { a.classList.toggle('active', i === cur); });
+      };
+      window.addEventListener('scroll', spy, { passive: true });
+      spy();
+    }
+  }
+
+  // 3) 阅读进度条
+  var rp = document.getElementById('readProgress');
+  if (rp) {
+    var rpi = rp.firstElementChild;
+    var calc = function () {
+      var h = document.documentElement;
+      var max = h.scrollHeight - h.clientHeight;
+      rpi.style.width = (max > 0 ? (h.scrollTop || document.body.scrollTop) / max * 100 : 0) + '%';
+    };
+    window.addEventListener('scroll', calc, { passive: true });
+    window.addEventListener('resize', calc);
+    calc();
+  }
+
+  // 4) 正文图片灯箱
+  var lb = null;
+  if (body) {
+    body.addEventListener('click', function (ev) {
+      var img = ev.target.closest && ev.target.closest('img');
+      if (!img || img.closest('a')) return;
+      if (!lb) {
+        lb = document.createElement('div');
+        lb.className = 'lightbox';
+        lb.innerHTML = '<span class="lb-close">✕</span><img alt="">';
+        lb.addEventListener('click', function () { lb.classList.remove('open'); });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') lb.classList.remove('open');
+        });
+        document.body.appendChild(lb);
+      }
+      lb.querySelector('img').src = img.currentSrc || img.src;
+      lb.classList.add('open');
+    });
+  }
+
+  // 5) 代码块一键复制
+  if (body) {
+    body.querySelectorAll('pre').forEach(function (pre) {
+      if (pre.parentNode.classList.contains('code-wrap')) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'code-wrap';
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function () {
+        var code = pre.querySelector('code') || pre;
+        var text = code.innerText;
+        var done = function () {
+          btn.textContent = '已复制';
+          btn.classList.add('done');
+          setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('done'); }, 1600);
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done);
+        else {
+          var ta = document.createElement('textarea');
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta); done();
+        }
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  // 6) 头像加载失败兜底（外链头像被墙/失效时）
+  var fallbackAvatar = document.body.getAttribute('data-avatar-fallback');
+  if (fallbackAvatar) {
+    document.querySelectorAll('img[data-avatar]').forEach(function (img) {
+      img.addEventListener('error', function () { img.src = fallbackAvatar; }, { once: true });
+    });
+  }
+
+  // 7) 验证码换一题
+  var capBtn = document.getElementById('captchaRefresh');
+  if (capBtn) {
+    capBtn.addEventListener('click', function () {
+      fetch(capBtn.dataset.url, { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.q) document.getElementById('captchaQ').textContent = d.q;
+          var input = document.getElementById('captchaInput');
+          if (input) { input.value = ''; input.focus(); }
+        })
+        .catch(function () { location.reload(); });
+    });
+  }
 })();

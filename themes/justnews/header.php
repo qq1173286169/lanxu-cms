@@ -23,9 +23,13 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
 <?php if (opt_bool('pwa_enable')): ?><link rel="manifest" href="<?php echo e(site_url('/manifest.webmanifest')); ?>"><?php endif; ?>
 <link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>">
 <link rel="stylesheet" href="<?php echo e(asset('/assets/css/app.css')); ?>">
+<?php if (!opt('site_favicon')): ?><link rel="alternate icon" href="<?php echo e(asset('/assets/img/favicon.ico')); ?>"><?php endif; ?>
+<?php if (trim(opt('custom_css')) !== ''): ?>
+<style id="customCss"><?php echo opt('custom_css'); ?></style>
+<?php endif; ?>
 <style>:root{--brand:<?php echo e(theme_color()); ?>;--brand-2:<?php echo e(theme_color()); ?>}</style>
 </head>
-<body class="<?php echo e(body_class('theme-justnews-body')); ?>">
+<body data-avatar-fallback="<?php echo e(asset('/assets/img/avatar-default.png')); ?>" class="<?php echo e(body_class('theme-justnews-body')); ?>">
 <header class="site-header jn-header">
   <div class="top-strip">
     <div class="container top-strip-inner">
@@ -62,6 +66,8 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
       <li><a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a></li>
       <?php foreach (get_categories() as $__c): ?><li><a href="<?php echo e(category_url($__c)); ?>"><?php echo e($__c['name']); ?></a></li><?php endforeach; ?>
       <li><a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a></li>
+      <?php if (opt_bool('archives_enable', true)): ?><li><a href="<?php echo e(site_url('/archives')); ?>"><?php echo t('归档'); ?></a></li><?php endif; ?>
+      <?php if (opt_bool('tags_enable', true)): ?><li><a href="<?php echo e(site_url('/tags')); ?>"><?php echo t('标签'); ?></a></li><?php endif; ?>
     </ul>
     <form action="<?php echo e(site_url('/search')); ?>" method="get" style="padding:12px 20px 16px;display:flex;gap:8px">
       <input type="search" name="q" placeholder="<?php echo t('搜索…'); ?>" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text)">
@@ -69,6 +75,7 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
     </form>
   </div>
 </header>
+<?php echo notice_bar(); ?>
 <main id="main" class="page-main">
   <div class="container">
     <?php foreach (flash_get() as $__f): ?><div class="notice <?php echo e($__f['type']); ?>"><?php echo e($__f['msg']); ?></div><?php endforeach; ?>

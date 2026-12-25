@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.1');
+define('APP_VERSION', '1.0.2');
 define('APP_NAME', 'MoYu CMS');
 
 if (!is_dir(ROOT . '/storage')) {
@@ -80,6 +80,18 @@ Cache::init(array(
 ));
 
 date_default_timezone_set(opt('timezone', isset($CONFIG['timezone']) ? $CONFIG['timezone'] : 'Asia/Shanghai'));
+
+/* HTTP/3（QUIC）与首屏优化：仅在满足条件时下发响应头，不产生额外开销 */
+if (!headers_sent()) {
+    if (opt('http3_alt_svc', '0') === '1') {
+        // 告诉浏览器下次可改用 h3 访问，CDN/网关若已开启 HTTP/3，此头可省
+        header('Alt-Svc: h3=":443"; ma=86400; persist=1');
+    }
+    if (opt('preload_css', '1') === '1' && strpos($_SERVER['SCRIPT_NAME'], '/admin') === false) {
+        // 提前推送首屏样式表，HTTP/2 与 HTTP/3 下均有效
+        header('Link: <' . asset('/assets/css/app.css') . '>; rel=preload; as=style', false);
+    }
+}
 
 // 维护模式（管理员与后台不受影响）
 if (opt('maintenance', '0') === '1' && strpos($_SERVER['SCRIPT_NAME'], '/admin') === false && !Auth::isAdmin()) {

@@ -16,11 +16,14 @@ if ($uri === '') {
 $page = max(1, (int)get_val('page', 1));
 
 /* ---------------- 页面缓存 ---------------- */
+$authPaths = array('/login', '/register', '/logout', '/profile', '/comment');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
+    && !in_array($uri, $authPaths, true)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
 // 缓存键包含灰度状态与主题：悼念日切换、换主题后立即生效，不会命中旧 HTML
 $pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale()
-    . '|g' . (grayscale_active() ? '1' : '0') . '|t' . opt('theme', 'dux'));
+    . '|g' . (grayscale_active() ? '1' : '0') . '|t' . opt('theme', 'dux')
+    . '|d' . date('Ymd') . '|v' . opt('static_version', '3'));
 if ($cacheable) {
     $cached = Cache::get($pageKey);
     if ($cached !== null) {
@@ -98,7 +101,14 @@ if ($uri === '/manifest.webmanifest') {
             array('src' => $icon192, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'),
             array('src' => $icon512, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'),
             array('src' => $icon512, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'),
+            array('src' => opt('pwa_icon') ? $icon192 : asset('/assets/img/pwa-maskable-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'),
+            array('src' => opt('pwa_icon') ? $icon512 : asset('/assets/img/pwa-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'monochrome'),
         ),
+        'shortcuts' => array(
+            array('name' => t('文章归档'), 'url' => site_url('/archives'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
+            array('name' => t('标签云'), 'url' => site_url('/tags'), 'icons' => array(array('src' => $icon192, 'sizes' => '192x192'))),
+        ),
+        'categories' => array('blog', 'news'),
     ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -154,6 +164,8 @@ if ($uri === '/login') {
             $error = t('表单已过期，请刷新后重试');
         } elseif (Security::throttle('login', 10, 600) === false) {
             $error = t('操作过于频繁，请稍后再试');
+        } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
+            $error = t('安全验证未通过，请重新计算');
         } else {
             list($ok, $msg) = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : '', isset($_POST['remember']));
             if ($ok) {
@@ -340,6 +352,13 @@ if ($uri === '/comment' && is_post()) {
 }
 
 /* ---------------- 点赞接口 ---------------- */
+if ($uri === '/api/captcha') {
+    if (!opt_bool('login_captcha', true)) {
+        json_out(array('ok' => false, 'msg' => 'disabled'));
+    }
+    json_out(array('ok' => true, 'q' => Security::captchaNew() . ' = ?'));
+}
+
 if ($uri === '/api/like' && is_post()) {
     if (!Security::csrfCheck()) {
         json_out(array('ok' => false, 'msg' => t('校验失败')), 403);
@@ -417,6 +436,38 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
 }
 
 /* ---------------- 归档 / 分类 / 标签 / 搜索 / 产品 ---------------- */
+/* ---------------- 归档 / 标签 / 友链 ---------------- */
+if ($uri === '/archives' && opt_bool('archives_enable', true)) {
+    $rows = DB::all('SELECT id, title, slug, type, published_at FROM ' . DB::table('posts') . "
+        WHERE status='publish' AND type='post' AND published_at IS NOT NULL ORDER BY published_at DESC LIMIT 500");
+    $groups = array();
+    foreach ($rows as $r) {
+        $y = date('Y', strtotime($r['published_at']));
+        $m = date('n', strtotime($r['published_at']));
+        $groups[$y][$m][] = $r;
+    }
+    Seo::title(t('文章归档'));
+    Seo::$desc = t('%s 的全部文章归档，按年月整理', array(opt('site_name')));
+    theme_view('archives', array('groups' => $groups, 'total' => count($rows)));
+    exit;
+}
+
+if ($uri === '/tags' && opt_bool('tags_enable', true)) {
+    $tags = get_tags(200);
+    Seo::title(t('标签云'));
+    Seo::$desc = t('%s 的全部标签，按文章数量排序', array(opt('site_name')));
+    theme_view('tags', array('tags' => $tags));
+    exit;
+}
+
+if ($uri === '/links' && opt_bool('links_enable', true)) {
+    $links = DB::all('SELECT * FROM ' . DB::table('links') . ' WHERE status=1 ORDER BY sort ASC, id ASC');
+    Seo::title(t('友情链接'));
+    Seo::$desc = t('与 %s 交换友链的站点', array(opt('site_name')));
+    theme_view('links', array('links' => $links));
+    exit;
+}
+
 if ($uri === '/products') {
     $total = count_posts(array('type' => 'product'));
     $per = (int)opt('posts_per_page', 10);

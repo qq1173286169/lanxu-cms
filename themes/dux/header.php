@@ -25,11 +25,15 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
 <?php endif; ?>
 <link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>">
 <link rel="stylesheet" href="<?php echo e(asset('/assets/css/app.css')); ?>">
+<?php if (!opt('site_favicon')): ?><link rel="alternate icon" href="<?php echo e(asset('/assets/img/favicon.ico')); ?>"><?php endif; ?>
+<?php if (trim(opt('custom_css')) !== ''): ?>
+<style id="customCss"><?php echo opt('custom_css'); ?></style>
+<?php endif; ?>
 <style>:root{--brand:<?php echo e(theme_color()); ?>;--brand-2:<?php echo e(theme_color()); ?>}</style>
 <?php if (opt_bool('csp_enable')): ?>
 <?php endif; ?>
 </head>
-<body class="<?php echo e(body_class()); ?>">
+<body data-avatar-fallback="<?php echo e(asset('/assets/img/avatar-default.png')); ?>" class="<?php echo e(body_class()); ?>">
 <a class="sr-only" href="#main"><?php echo t('跳到主要内容'); ?></a>
 <header class="site-header">
   <div class="container header-inner">
@@ -51,7 +55,7 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
         <button type="submit" aria-label="<?php echo t('搜索'); ?>">⌕</button>
       </form>
       <?php if (Auth::check()): ?>
-        <a class="icon-btn" href="<?php echo e(site_url('/profile')); ?>" title="<?php echo t('个人中心'); ?>"><img src="<?php echo e(avatar_url(Auth::user(), 40)); ?>" alt="" style="width:22px;height:22px;border-radius:50%"></a>
+        <a class="icon-btn" href="<?php echo e(site_url('/profile')); ?>" title="<?php echo t('个人中心'); ?>"><img src="<?php echo e(avatar_url(Auth::user(), 40)); ?>" alt="" data-avatar style="width:22px;height:22px;border-radius:50%"></a>
       <?php else: ?>
         <a class="icon-btn" href="<?php echo e(site_url('/login')); ?>" title="<?php echo t('登录'); ?>">👤</a>
       <?php endif; ?>
@@ -66,6 +70,8 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
         <li><a href="<?php echo e(category_url($__c)); ?>"><?php echo e($__c['name']); ?></a></li>
       <?php endforeach; ?>
       <li><a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a></li>
+      <?php if (opt_bool('archives_enable', true)): ?><li><a href="<?php echo e(site_url('/archives')); ?>"><?php echo t('归档'); ?></a></li><?php endif; ?>
+      <?php if (opt_bool('tags_enable', true)): ?><li><a href="<?php echo e(site_url('/tags')); ?>"><?php echo t('标签'); ?></a></li><?php endif; ?>
       <li><a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a></li>
     </ul>
     <form action="<?php echo e(site_url('/search')); ?>" method="get" style="padding:12px 20px 16px;display:flex;gap:8px">
@@ -74,6 +80,7 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
     </form>
   </div>
 </header>
+<?php echo notice_bar(); ?>
 <main id="main" class="page-main">
   <div class="container">
     <?php foreach (flash_get() as $__f): ?>

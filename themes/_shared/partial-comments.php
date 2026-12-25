@@ -13,7 +13,7 @@ $__renderComments = function ($parentId, $depth) use (&$__renderComments, &$__tr
     foreach ($__tree[$parentId] as $__c) {
         $__ua = Security::ua($__c['ua']);
         echo '<li class="comment-item" id="comment-' . (int)$__c['id'] . '">';
-        echo '<img class="avatar" src="' . e(avatar_url(array('email' => $__c['email'], 'avatar' => ''), 76)) . '" alt="" loading="lazy">';
+        echo '<img class="avatar" data-avatar src="' . e(avatar_url(array('email' => $__c['email'], 'avatar' => ''), 76)) . '" alt="" loading="lazy">';
         echo '<div class="comment-body">';
         echo '<div class="comment-head"><strong>' . e($__c['author']) . '</strong>';
         if ($__c['website']) {
@@ -52,7 +52,7 @@ $__user = $__logged ? Auth::user() : null;
       <div style="display:none" aria-hidden="true"><input type="text" name="hp" tabindex="-1" autocomplete="off"></div>
       <?php if ($__logged): ?>
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-          <img src="<?php echo e(avatar_url($__user, 56)); ?>" alt="" style="width:32px;height:32px;border-radius:50%">
+          <img src="<?php echo e(avatar_url($__user, 56)); ?>" alt="" data-avatar style="width:32px;height:32px;border-radius:50%">
           <span style="font-size:13px;color:var(--muted)"><?php echo t('以 %s 的身份评论', array(e($__user['nickname'] ? $__user['nickname'] : $__user['username']))); ?></span>
         </div>
       <?php else: ?>

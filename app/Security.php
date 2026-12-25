@@ -200,4 +200,47 @@ class Security
         }
         return false;
     }
+
+    /* ---------------- 登录验证码（算术题，无需 GD） ---------------- */
+
+    /** 生成新题并把答案存入 session，返回题面，如 "3 + 8" */
+    public static function captchaNew()
+    {
+        $a = random_int(2, 9);
+        $b = random_int(2, 9);
+        $_SESSION['_cap'] = array('v' => $a + $b, 't' => time());
+        return $a . ' + ' . $b;
+    }
+
+    /** 输出验证码表单片段（未启用时返回空串） */
+    public static function captchaHtml()
+    {
+        if (!opt_bool('login_captcha', true)) {
+            return '';
+        }
+        $q = self::captchaNew();
+        return '<div class="captcha-row">'
+            . '<label>' . t('安全验证') . '</label>'
+            . '<div class="captcha-box">'
+            . '<span class="captcha-q" id="captchaQ">' . e($q) . ' = ?</span>'
+            . '<input type="text" name="captcha" id="captchaInput" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required placeholder="' . e(t('请输入计算结果')) . '">'
+            . '<button type="button" class="captcha-refresh" id="captchaRefresh" data-url="' . e(site_url('/api/captcha')) . '">' . t('换一题') . '</button>'
+            . '</div>'
+            . '<p class="field-tip">' . t('为防止机器人暴力尝试，请先算出左侧结果再登录。') . '</p>'
+            . '</div>';
+    }
+
+    /** 校验验证码（一次性，10 分钟内有效） */
+    public static function captchaCheck($input)
+    {
+        $c = isset($_SESSION['_cap']) ? $_SESSION['_cap'] : null;
+        unset($_SESSION['_cap']);
+        if (!$c) {
+            return false;
+        }
+        if (time() - (int)$c['t'] > 600) {
+            return false;
+        }
+        return trim((string)$input) !== '' && (int)trim((string)$input) === (int)$c['v'];
+    }
 }
