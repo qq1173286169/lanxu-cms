@@ -40,7 +40,7 @@ if (!Auth::isAdmin()) {
     if (is_post()) {
         if (!Security::csrfCheck()) {
             $error = t('表单已过期，请刷新后重试');
-        } elseif (Security::throttle('admin_login', 8, 600) === false) {
+        } elseif (Security::throttle('admin_login', 30, 600) === false) {
             $error = t('尝试过于频繁，请 10 分钟后再试');
         } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
             $error = t('安全验证未通过，请重新计算');
@@ -117,6 +117,10 @@ $user = Auth::user();
 
 function badge_status($s)
 {
+    $roles = Roles::all();
+    if (isset($roles[$s])) {
+        return Roles::badge($s);
+    }
     $map = array(
         'publish' => array('已发布', 'green'), 'draft' => array('草稿', 'orange'), 'private' => array('私密', ''),
         'approved' => array('已通过', 'green'), 'pending' => array('待审核', 'orange'), 'spam' => array('垃圾', 'red'),
@@ -199,9 +203,21 @@ if ($p === 'post-edit' && $__navType === '' && (int)get_val('id') > 0) {
 if ($p === 'posts' || $p === 'post-edit') {
     $pageTitle = $__navType === 'product' ? t('产品展示') : ($__navType === 'page' ? t('独立页面') : t('文章管理'));
 }
-// 站长专属页面：即使手输地址，编辑账号也进不去
-if (in_array($p, array('settings', 'optimize', 'users', 'logs', 'login-alert', 'chat-settings'), true) && !Auth::isSuper()) {
+// 站长专属页面：即使手输地址，团队/编辑账号也进不去
+if (in_array($p, array('settings', 'optimize', 'users', 'logs', 'login-alert', 'chat-settings', 'nav'), true) && !Auth::isSuper()) {
     $p = 'dashboard';
+    $pageTitle = t('控制台');
+}
+// 按身份能力再拦一层：订单/友链/广告只给网站团队，内容类给编辑及以上
+$__capPages = array(
+    'orders' => 'orders.manage', 'links' => 'links.manage', 'ads' => 'ads.manage',
+    'chat' => 'chat.manage', 'categories' => 'category.manage', 'comments' => 'comment.moderate',
+    'attachments' => 'media.manage', 'posts' => 'content.manage', 'post-edit' => 'content.manage',
+    'seo-check' => 'admin.access',
+);
+if (isset($__capPages[$p]) && !Auth::can($__capPages[$p])) {
+    $p = 'dashboard';
+    $pageTitle = t('控制台');
 }
 
 $pageFile = __DIR__ . '/pages/' . $p . '.php';
@@ -231,17 +247,25 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType !== 'product' && $__navType !== 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts')); ?>"><i class="ico">✎</i><?php echo t('文章管理'); ?><span class="badge"><?php echo $counts['posts']; ?></span></a>
     <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'product') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><i class="ico">◈</i><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
     <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=page')); ?>"><i class="ico">▤</i><?php echo t('独立页面'); ?></a>
-    <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><i class="ico">🧾</i><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
+    <?php if (Auth::can('orders.manage')): ?>
+      <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><i class="ico">🧾</i><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
+    <?php endif; ?>
     <a class="nav-link <?php echo $p === 'categories' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=categories')); ?>"><i class="ico">☰</i><?php echo t('分类管理'); ?></a>
     <?php if (Auth::isSuper()): ?>
       <a class="nav-link <?php echo $p === 'nav' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=nav')); ?>"><i class="ico">☷</i><?php echo t('导航菜单'); ?></a>
     <?php endif; ?>
     <a class="nav-link <?php echo $p === 'comments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=comments')); ?>"><i class="ico">💬</i><?php echo t('评论审核'); ?><?php if ($counts['comments_pending']): ?><span class="badge warn"><?php echo $counts['comments_pending']; ?></span><?php endif; ?></a>
     <a class="nav-link <?php echo $p === 'attachments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=attachments')); ?>"><i class="ico">🖼</i><?php echo t('附件管理'); ?><span class="badge"><?php echo $counts['attachments']; ?></span></a>
-    <a class="nav-link <?php echo $p === 'ads' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=ads')); ?>"><i class="ico">▣</i><?php echo t('广告位'); ?></a>
-    <a class="nav-link <?php echo $p === 'links' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=links')); ?>"><i class="ico">🔗</i><?php echo t('友情链接'); ?></a>
+    <?php if (Auth::can('ads.manage')): ?>
+      <a class="nav-link <?php echo $p === 'ads' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=ads')); ?>"><i class="ico">▣</i><?php echo t('广告位'); ?></a>
+    <?php endif; ?>
+    <?php if (Auth::can('links.manage')): ?>
+      <a class="nav-link <?php echo $p === 'links' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=links')); ?>"><i class="ico">🔗</i><?php echo t('友情链接'); ?></a>
+    <?php endif; ?>
     <div class="nav-group"><?php echo t('运营'); ?></div>
-    <a class="nav-link <?php echo $p === 'chat' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat')); ?>"><i class="ico">💬</i><?php echo t('在线客服'); ?><?php if ($counts['chat_unread']): ?><span class="badge warn"><?php echo $counts['chat_unread']; ?></span><?php endif; ?></a>
+    <?php if (Auth::can('chat.manage')): ?>
+      <a class="nav-link <?php echo $p === 'chat' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat')); ?>"><i class="ico">💬</i><?php echo t('在线客服'); ?><?php if ($counts['chat_unread']): ?><span class="badge warn"><?php echo $counts['chat_unread']; ?></span><?php endif; ?></a>
+    <?php endif; ?>
     <?php if (Auth::isSuper()): ?>
       <a class="nav-link <?php echo $p === 'chat-settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat-settings')); ?>"><i class="ico">🛠</i><?php echo t('客服设置'); ?></a>
       <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><i class="ico">⚙</i><?php echo t('系统设置'); ?></a>
@@ -264,7 +288,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <div class="top-right">
       <a class="top-link" href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('查看站点'); ?></a>
       <a class="top-link" href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
-      <div class="user-chip"><img src="<?php echo e(!empty($user['avatar']) ? upload_url($user['avatar']) : asset('/assets/img/avatar-default.png')); ?>" alt="" width="64" height="64" loading="lazy" decoding="async"><span><?php echo e($user['nickname'] ? $user['nickname'] : $user['username']); ?><small><?php echo e($user['last_login_ip']); ?></small></span></div>
+      <div class="user-chip"><img src="<?php echo e(!empty($user['avatar']) ? upload_url($user['avatar']) : asset('/assets/img/avatar-default.png')); ?>" alt="" width="64" height="64" loading="lazy" decoding="async"><span><?php echo e($user['nickname'] ? $user['nickname'] : $user['username']); ?> <?php echo Roles::badge(isset($user['role']) ? $user['role'] : 'subscriber', 'sm'); ?><small><?php echo e($user['last_login_ip']); ?></small></span></div>
     </div>
   </header>
   <div class="content">

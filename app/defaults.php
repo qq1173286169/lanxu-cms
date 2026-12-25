@@ -39,9 +39,10 @@ return array(
     'grayscale_mode' => 'off',
     'grayscale_dates' => '04-04,05-12,12-13',
     'html_minify' => '1',
+    'asset_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '27',
+    'static_version' => '29',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',

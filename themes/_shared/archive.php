@@ -13,6 +13,12 @@ theme_include('header');
 <?php endif; ?>
 <div class="page-hero">
   <h1><?php echo e($title); ?></h1>
+  <?php if (!empty($author)): ?>
+    <div class="author-badge-line">
+      <?php echo Roles::badge($author['role'], 'lg'); ?>
+      <?php if (!empty($author['website'])): ?><a class="role-site" href="<?php echo e($author['website']); ?>" target="_blank" rel="nofollow noopener">🌐 <?php echo e(preg_replace('#^https?://#i', '', rtrim($author['website'], '/'))); ?></a><?php endif; ?>
+    </div>
+  <?php endif; ?>
   <?php if (!empty($desc)): ?><p><?php echo e($desc); ?></p><?php endif; ?>
   <span class="count"><?php echo t('共 %d 篇内容', array($total)); ?></span>
   <?php if (!empty($children)): ?>

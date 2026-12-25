@@ -138,6 +138,13 @@ function lite_active()
 function asset($path)
 {
     $path = '/' . ltrim($path, '/');
+    // 前端 CSS/JS 自动切到压缩混淆版（存在 .min 文件时），保留版权头
+    if (opt_bool('asset_minify', true) && preg_match('/\.(css|js)$/i', $path)) {
+        $__min = preg_replace('/\.(css|js)$/i', '.min.$1', $path);
+        if (is_file(ROOT . $__min)) {
+            $path = $__min;
+        }
+    }
     // 版本号 + 程序版本一起参与，升级后浏览器一定拿到新文件
     $ver = opt('static_version', '1') . '-' . APP_VERSION;
     $url = $path . (strpos($path, '?') === false ? '?' : '&') . 'v=' . rawurlencode($ver);
@@ -1256,8 +1263,13 @@ function sanitize_output($buffer)
     $buffer = preg_replace('#\s+(</?(?:' . $blockTags . ')\b)#i', '$1', $buffer);
     $buffer = preg_replace('#(</?(?:' . $blockTags . ')\b[^>]*>)\s+#i', '$1', $buffer);
 
-    // 5) 还原受保护区块
+    // 5) 还原受保护区块；内联 <style> 里的换行一并压掉（CSS 不受影响）
     if ($blocks) {
+        foreach ($blocks as $__k => $__html) {
+            if (stripos($__html, '<style') === 0) {
+                $blocks[$__k] = preg_replace('/\r?\n\s*/', ' ', $__html);
+            }
+        }
         $buffer = strtr($buffer, $blocks);
     }
     return trim($buffer);

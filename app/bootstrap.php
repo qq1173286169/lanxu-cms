@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.4.5');
+define('APP_VERSION', '1.5.0');
 define('APP_NAME', 'MoYu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -20,6 +20,7 @@ if (!is_dir(ROOT . '/storage/logs')) {
 require ROOT . '/app/Database.php';
 require ROOT . '/app/Cache.php';
 require ROOT . '/app/Security.php';
+require ROOT . '/app/Roles.php';
 require ROOT . '/app/Auth.php';
 require ROOT . '/app/Seo.php';
 require ROOT . '/app/Uploader.php';
@@ -267,6 +268,19 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
                 DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `phone` varchar(20) DEFAULT NULL");
                 DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD INDEX `idx_phone` (`phone`)");
             }
+            // v1.5.0：用户身份 / 个人站点 / 个人登录保护
+            if (!has_col('users', 'website')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `website` varchar(255) DEFAULT NULL");
+            }
+            if (!has_col('users', 'login_max_attempts')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `login_max_attempts` int(11) NOT NULL DEFAULT 0");
+            }
+            if (!has_col('users', 'login_lock_minutes')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `login_lock_minutes` int(11) NOT NULL DEFAULT 0");
+            }
+            DB::pdo()->exec("UPDATE " . DB::raw('users') . " SET `role`='subscriber' WHERE `role`='user' OR `role`=''");
+            // v1.5.0 默认开启 HTML 极致压缩与 CSS/JS 压缩混淆（后台仍可关）
+            DB::pdo()->exec("UPDATE " . DB::raw('options') . " SET `v`='1' WHERE `k` IN ('html_minify','asset_minify') AND `v`='0'");
         } catch (Exception $e) {
             // 无 ALTER 权限时忽略
         }

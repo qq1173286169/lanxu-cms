@@ -9,10 +9,21 @@ $bindings = isset($bindings) ? $bindings : array();
 $writeEnable = isset($writeEnable) ? $writeEnable : false;
 $displayName = $user['nickname'] !== '' ? $user['nickname'] : $user['username'];
 $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草稿', ''), 'pending' => array('待审核', 'orange'), 'private' => array('私密', ''));
+$website = isset($user['website']) ? (string)$user['website'] : '';
+$roleMeta = Roles::meta($user['role']);
+$roleKey = Roles::key($user['role']);
+$roleLevel = (int)$roleMeta['level'];
+$pmax = (int)(isset($user['login_max_attempts']) ? $user['login_max_attempts'] : 0);
+$plock = (int)(isset($user['login_lock_minutes']) ? $user['login_lock_minutes'] : 0);
+$protectPresets = array('loose' => array(10, 30), 'normal' => array(5, 15), 'strict' => array(3, 60), 'paranoid' => array(2, 180));
+$protectMode = ($pmax === 0 && $plock === 0) ? 'default' : 'custom';
+foreach ($protectPresets as $__pk => $__pv) {
+    if ($pmax === $__pv[0] && $plock === $__pv[1]) { $protectMode = $__pk; }
+}
 ?>
 <div class="profile-grid">
   <aside class="profile-side">
-    <div class="avatar-wrap">
+    <div class="avatar-wrap <?php echo e(Roles::ringClass($user['role'])); ?>">
       <form method="post" action="<?php echo e(site_url('/profile?tab=' . $tab)); ?>" enctype="multipart/form-data" class="avatar-form">
         <?php echo Security::csrfField(); ?>
         <input type="hidden" name="act" value="avatar">
@@ -32,6 +43,10 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
       <div class="avatar-hint"><?php echo t('jpg / png / webp，2MB 以内'); ?></div>
     </div>
     <h3><?php echo e($displayName); ?></h3>
+    <div class="role-line"><?php echo Roles::badge($user['role'], 'lg'); ?></div>
+    <?php if ($website !== ''): ?>
+      <a class="role-site" href="<?php echo e($website); ?>" target="_blank" rel="nofollow noopener">🌐 <?php echo e(preg_replace('#^https?://#i', '', rtrim($website, '/'))); ?></a>
+    <?php endif; ?>
     <p><?php echo e($user['bio'] !== '' ? $user['bio'] : t('这个人很懒，什么都没写')); ?></p>
     <div class="pstats">
       <div><strong><?php echo (int)$stats['published']; ?></strong><span><?php echo t('文章'); ?></span></div>
@@ -57,6 +72,14 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
     </nav>
 
     <?php if ($tab === 'overview'): ?>
+      <div class="role-hero rb-<?php echo e($roleKey); ?>">
+        <div class="rh-ico"><?php echo $roleMeta['icon']; ?></div>
+        <div class="rh-main">
+          <div class="rh-title"><?php echo e(Roles::label($user['role'])); ?> <span class="rh-lv">Lv.<?php echo $roleLevel; ?></span></div>
+          <p><?php echo e(Roles::desc($user['role'])); ?></p>
+        </div>
+        <div class="rh-bar"><i style="width:<?php echo (int)round($roleLevel / 7 * 100); ?>%"></i></div>
+      </div>
       <div class="pcard-grid">
         <div class="pc"><span><?php echo t('已发布'); ?></span><strong><?php echo (int)$stats['published']; ?></strong></div>
         <div class="pc"><span><?php echo t('草稿 / 待审'); ?></span><strong><?php echo (int)$stats['draft']; ?></strong></div>
@@ -165,6 +188,8 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
             <label><?php echo t('用户名（登录用，不可改）'); ?><input type="text" value="<?php echo e($user['username']); ?>" disabled></label>
           </div>
           <label><?php echo t('个人简介'); ?><textarea name="bio" style="min-height:70px" maxlength="255"><?php echo e($user['bio']); ?></textarea></label>
+          <label><?php echo t('个人网站 / 合作站点'); ?><input type="url" name="website" value="<?php echo e($website); ?>" placeholder="https://example.com" maxlength="255"></label>
+          <div class="hint"><?php echo t('填了之后会显示在个人主页，伙伴身份还会展示「伙伴」徽章；没有就留空。'); ?></div>
           <label><?php echo t('邮箱（登录账号）'); ?><input type="email" name="email" value="<?php echo e($user['email']); ?>" id="pEmail"></label>
           <div class="inline-code">
             <input type="text" name="email_code" placeholder="<?php echo t('改邮箱需填新邮箱收到的验证码'); ?>" maxlength="6" inputmode="numeric">
@@ -178,7 +203,7 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
       <div class="card pad" style="margin-top:16px">
         <div class="section-head"><h2><?php echo t('账号信息'); ?></h2></div>
         <div class="kv-list">
-          <div><span><?php echo t('账号角色'); ?></span><strong><?php echo e($user['role'] === 'admin' ? t('管理员') : ($user['role'] === 'editor' ? t('编辑') : t('普通用户'))); ?></strong></div>
+          <div><span><?php echo t('账号角色'); ?></span><strong><?php echo Roles::badge($user['role']); ?></strong></div>
           <div><span><?php echo t('注册时间'); ?></span><strong><?php echo e($user['created_at'] ? date_fmt($user['created_at'], 'Y-m-d H:i') : '—'); ?></strong></div>
           <div><span><?php echo t('上次登录'); ?></span><strong><?php echo e($user['last_login_at'] ? date_fmt($user['last_login_at'], 'Y-m-d H:i') : '—'); ?></strong></div>
           <div><span><?php echo t('上次登录 IP'); ?></span><strong><?php echo e($user['last_login_ip'] !== '' ? $user['last_login_ip'] : '—'); ?></strong></div>
@@ -198,6 +223,30 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
           </div>
           <label><?php echo t('确认新密码'); ?><input type="password" name="new_password2" required minlength="6" autocomplete="new-password"></label>
           <div class="foot"><span class="hint"><?php echo t('改完密码建议重新登录一次'); ?></span><button class="btn-primary" type="submit"><?php echo t('更新密码'); ?></button></div>
+        </form>
+      </div>
+
+      <div class="card pad" style="margin-top:16px">
+        <div class="section-head"><h2><?php echo t('登录保护'); ?></h2><span class="hint"><?php echo t('自己决定失败几次锁定多久'); ?></span></div>
+        <form method="post" action="<?php echo e(site_url('/profile?tab=security')); ?>" id="protectForm">
+          <?php echo Security::csrfField(); ?>
+          <input type="hidden" name="act" value="login_protect">
+          <label><?php echo t('保护强度'); ?>
+            <select name="protect_mode" id="protectMode">
+              <option value="default" <?php echo $protectMode === 'default' ? 'selected' : ''; ?>><?php echo t('跟随站点默认（推荐）'); ?></option>
+              <option value="loose" <?php echo $protectMode === 'loose' ? 'selected' : ''; ?>><?php echo t('宽松：10 次失败锁 30 分钟'); ?></option>
+              <option value="normal" <?php echo $protectMode === 'normal' ? 'selected' : ''; ?>><?php echo t('标准：5 次失败锁 15 分钟'); ?></option>
+              <option value="strict" <?php echo $protectMode === 'strict' ? 'selected' : ''; ?>><?php echo t('严格：3 次失败锁 60 分钟'); ?></option>
+              <option value="paranoid" <?php echo $protectMode === 'paranoid' ? 'selected' : ''; ?>><?php echo t('偏执：2 次失败锁 3 小时'); ?></option>
+              <option value="custom" <?php echo $protectMode === 'custom' ? 'selected' : ''; ?>><?php echo t('自定义次数与时长'); ?></option>
+            </select>
+          </label>
+          <div class="form-row" id="protectCustom" style="<?php echo $protectMode === 'custom' ? '' : 'display:none'; ?>">
+            <label><?php echo t('允许失败次数（1-50）'); ?><input type="number" name="login_max_attempts" min="1" max="50" value="<?php echo $pmax > 0 ? $pmax : 5; ?>"></label>
+            <label><?php echo t('锁定分钟数（1-1440）'); ?><input type="number" name="login_lock_minutes" min="1" max="1440" value="<?php echo $plock > 0 ? $plock : 15; ?>"></label>
+          </div>
+          <div class="hint"><?php echo t('当前：%s。失败次数按「同一 IP + 同一账号」统计，锁定期间即使密码正确也会拒绝登录。', array($pmax > 0 ? t('%d 次失败锁 %d 分钟', array($pmax, $plock)) : t('跟随站点默认'))); ?></div>
+          <div class="foot"><span class="hint"><?php echo t('提醒：设置得太严，自己输错也会被锁；忘了可让站长在后台重置。'); ?></span><button class="btn-primary" type="submit"><?php echo t('保存登录保护'); ?></button></div>
         </form>
       </div>
 
@@ -250,6 +299,11 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
 
 <script>
 (function () {
+  var pm = document.getElementById('protectMode');
+  var pc = document.getElementById('protectCustom');
+  if (pm && pc) {
+    pm.addEventListener('change', function () { pc.style.display = pm.value === 'custom' ? '' : 'none'; });
+  }
   var btn = document.getElementById('pSendCode');
   if (!btn) return;
   btn.addEventListener('click', function () {

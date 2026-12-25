@@ -866,3 +866,82 @@ html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!im
   .write-area{min-height:56vh;font-size:16px;line-height:1.95;padding:16px 14px}
   .write-title{font-size:19px}
 }
+
+/* ===== v1.5.0 用户身份体系 ===== */
+.role-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;color:#4b5563;background:#f3f5f9;border:1px solid #e6eaf1;vertical-align:middle;white-space:nowrap}
+.role-badge .rb-ico{font-size:12.5px;line-height:1}
+.role-badge.rb-sm{font-size:11px;padding:2px 7px;gap:3px}
+.role-badge.rb-sm .rb-ico{font-size:10.5px}
+.role-badge.rb-lg{font-size:13px;padding:5px 12px;gap:6px}
+.role-badge.rb-lg .rb-ico{font-size:15px}
+.role-badge.rb-contributor{color:#1e5fae;background:linear-gradient(135deg,#eef6ff,#dfeeff);border-color:#c9e2ff}
+.role-badge.rb-author{color:#087f6a;background:linear-gradient(135deg,#e9fbf6,#d6f6ee);border-color:#b7ecdf}
+.role-badge.rb-partner{color:#6b2fb5;background:linear-gradient(135deg,#f6efff,#eadcff);border-color:#ddc6ff;box-shadow:0 2px 8px rgba(124,58,237,.12)}
+.role-badge.rb-editor{color:#a35200;background:linear-gradient(135deg,#fff7e8,#ffeccd);border-color:#ffdda6}
+.role-badge.rb-team{color:#fff;background:linear-gradient(135deg,#4f6df5,#7c3aed);border-color:transparent;box-shadow:0 3px 10px rgba(79,109,245,.28)}
+.role-badge.rb-admin{color:#4a3000;background:linear-gradient(135deg,#ffe9a8,#f6c945 55%,#ffd977);border-color:#e8b52c;box-shadow:0 3px 12px rgba(230,170,30,.35)}
+.role-badge.rb-admin .rb-ico{filter:drop-shadow(0 1px 1px rgba(120,80,0,.25))}
+
+.avatar-wrap{--ring:#dfe6f0;--ring-soft:rgba(120,140,170,.16)}
+.avatar-wrap .avatar-edit{box-shadow:0 0 0 3px var(--ring),0 0 0 7px var(--ring-soft);border-radius:50%}
+.ring-subscriber{--ring:#dfe6f0;--ring-soft:rgba(120,140,170,.14)}
+.ring-contributor{--ring:#7fb4f5;--ring-soft:rgba(59,125,221,.18)}
+.ring-author{--ring:#5fd3b8;--ring-soft:rgba(14,159,110,.18)}
+.ring-partner{--ring:#b794f6;--ring-soft:rgba(124,58,237,.18)}
+.ring-editor{--ring:#f7b955;--ring-soft:rgba(217,119,6,.18)}
+.ring-team{--ring:#7c8cf8;--ring-soft:rgba(79,109,245,.22)}
+.ring-admin{--ring:#f0c23c;--ring-soft:rgba(240,180,41,.28)}
+.ring-admin .avatar-edit{box-shadow:0 0 0 3px var(--ring),0 0 0 8px var(--ring-soft),0 8px 24px rgba(240,180,41,.25)}
+
+.role-line{text-align:center;margin:2px 0 8px}
+.role-site{display:inline-block;max-width:100%;font-size:12px;color:var(--brand,#2563eb);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px 0 6px}
+.role-site:hover{text-decoration:underline}
+
+.role-hero{--r1:#eef2f8;--r2:#e3e9f2;--rt:#42526b;display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:16px;margin-bottom:16px;background:linear-gradient(135deg,var(--r1),var(--r2));color:var(--rt);position:relative;overflow:hidden;border:1px solid rgba(120,140,170,.14)}
+.role-hero.rb-subscriber{--r1:#f7f9fc;--r2:#eef2f8;--rt:#4b5563}
+.role-hero.rb-contributor{--r1:#eef6ff;--r2:#dcebff;--rt:#1e4e8c}
+.role-hero.rb-author{--r1:#e9fbf6;--r2:#d2f4ea;--rt:#086b5a}
+.role-hero.rb-partner{--r1:#f7f0ff;--r2:#e9d9ff;--rt:#5b21a8}
+.role-hero.rb-editor{--r1:#fff8e9;--r2:#ffe9c2;--rt:#8a4700}
+.role-hero.rb-team{--r1:#eef0ff;--r2:#dcdfff;--rt:#3730a3}
+.role-hero.rb-admin{--r1:#fff7d9;--r2:#ffe6a3;--rt:#5b3d00;box-shadow:0 8px 24px rgba(230,170,30,.18)}
+.rh-ico{width:56px;height:56px;flex:0 0 56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(20,40,80,.10)}
+.rh-main{min-width:0;flex:1}
+.rh-title{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+.rh-lv{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.65);color:inherit;opacity:.85}
+.rh-main p{margin:4px 0 0;font-size:12.5px;line-height:1.7;opacity:.82}
+.rh-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.5)}
+.rh-bar i{display:block;height:100%;background:currentColor;opacity:.55;border-radius:0 3px 3px 0}
+
+.author-badge-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+@media (max-width:640px){
+  .role-badge.rb-lg{font-size:12px;padding:4px 10px}
+  .role-hero{padding:15px 16px;gap:11px}
+  .rh-ico{width:46px;height:46px;flex:0 0 46px;font-size:23px;border-radius:13px}
+  .rh-title{font-size:15.5px}
+  .rh-main p{font-size:12px}
+}
+
+/* ===== v1.5.0 个人中心表单 / 选项卡修正 ===== */
+.profile-grid .card input[type=url]{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid #dfe4ec;border-radius:9px;background:#fff;font-size:14px;font-weight:400;color:#111827;outline:none;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+.profile-grid .card input[type=url]:focus{border-color:var(--brand,#2563eb);box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+@media(max-width:700px){
+  .ptabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .ptabs::-webkit-scrollbar{display:none}
+  .ptabs a{white-space:nowrap;flex:0 0 auto}
+}
+
+/* ===== v1.5.0 手机端客服面板修正 ===== */
+@media (max-width:520px){
+  .chat-widget.chat-mobile .chat-panel{height:74vh;max-height:74vh}
+  .chat-widget.chat-mobile .chat-log{min-height:0}
+  .chat-widget.chat-mobile .chat-fields{flex-direction:column;gap:6px}
+  .chat-widget.chat-mobile .chat-fields input{width:100%}
+  .chat-widget.chat-mobile .chat-quick{max-height:64px;overflow:auto}
+}
+
+@media (max-width:520px){
+  .chat-fields{flex-direction:column;gap:6px}
+  .chat-fields input{width:100%}
+  .chat-log{min-height:0}
+}

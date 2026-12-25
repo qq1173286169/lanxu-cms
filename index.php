@@ -295,7 +295,7 @@ if ($uri === '/login') {
     if (is_post()) {
         if (!Security::csrfCheck()) {
             $error = t('表单已过期，请刷新后重试');
-        } elseif (Security::throttle('login', 10, 600) === false) {
+        } elseif (Security::throttle('login', 30, 600) === false) {
             $error = t('操作过于频繁，请稍后再试');
         } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
             $error = t('安全验证未通过，请重新完成验证');
@@ -636,8 +636,8 @@ if ($uri === '/api/upload' && is_post()) {
     if ($token === '' || !hash_equals(Security::csrfToken(), $token)) {
         json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 419);
     }
-    if (!opt_bool('user_upload_enable', true) && !Auth::isAdmin()) {
-        json_out(array('ok' => false, 'msg' => t('本站暂未开放用户上传')));
+    if (!Auth::can('upload') || (!opt_bool('user_upload_enable', true) && !Auth::isAdmin())) {
+        json_out(array('ok' => false, 'msg' => t('你的身份暂时不能上传附件，请联系站长')));
     }
     $pid = (int)post_val('post_id');
     if ($pid > 0) {
@@ -660,6 +660,10 @@ if ($uri === '/api/upload' && is_post()) {
 if ($uri === '/write') {
     Auth::requireLogin();
     $u = Auth::user();
+    if (!Auth::can('write')) {
+        flash('error', t('你的身份是「%s」，暂时不能投稿；可先申请成为投稿者或作者。', array(Roles::label($u['role']))));
+        redirect('/profile');
+    }
     if (!opt_bool('user_write_enable', true) && !Auth::isAdmin()) {
         flash('error', t('本站暂未开放用户投稿，如需开通请联系站长'));
         redirect('/profile');
@@ -678,8 +682,9 @@ if ($uri === '/write') {
         $title = mb_substr(trim(post_val('title')), 0, 200);
         $content = Security::cleanHtml(isset($_POST['content']) ? (string)$_POST['content'] : '');
         $status = post_val('status') === 'publish' ? 'publish' : 'draft';
-        if ($status === 'publish' && opt_bool('user_write_audit', true) && !Auth::isAdmin()) {
-            $status = 'pending'; // 开启投稿审核后，先进入待审队列，通过后前台可见
+        // 投稿者只能进待审；作者及以上可直接发布（身份权限优先于全站投稿审核开关）
+        if ($status === 'publish' && !Auth::can('publish')) {
+            $status = 'pending';
         }
         $err = '';
         if ($title === '') {
@@ -757,7 +762,7 @@ if ($uri === '/write') {
     Seo::$noindex = true;
     theme_view('write', array(
         'post' => $post, 'cats' => $cats, 'tagNames' => $tagNames,
-        'audit' => opt_bool('user_write_audit', true) && !Auth::isAdmin(),
+        'audit' => opt_bool('user_write_audit', true) && !Auth::can('publish'),
     ));
     exit;
 }
@@ -809,9 +814,14 @@ if ($uri === '/profile') {
             audit('移除头像', '用户 ' . $u['username'] . ' 移除了头像', 'user#' . $u['id']);
             $okMsg = t('已恢复默认头像');
         } elseif ($act === 'profile') {
+            $website = trim((string)post_val('website'));
+            if ($website !== '' && (!preg_match('#^https?://#i', $website) || !filter_var($website, FILTER_VALIDATE_URL))) {
+                $err = t('个人网站要以 http:// 或 https:// 开头');
+            }
             $data = array(
                 'nickname' => mb_substr(Review::replace(trim(post_val('nickname'))), 0, 60),
                 'bio' => mb_substr(Review::replace(trim(post_val('bio'))), 0, 255),
+                'website' => $website === '' ? '' : mb_substr($website, 0, 255),
             );
             if ($data['nickname'] === '') {
                 $data['nickname'] = $u['username'];
@@ -836,6 +846,26 @@ if ($uri === '/profile') {
                 audit('修改个人资料', '昵称：' . $data['nickname'], 'user#' . $u['id']);
                 $okMsg = t('资料已更新');
             }
+        } elseif ($act === 'login_protect') {
+            // 用户自己决定登录保护的频率：失败几次锁多久，0 表示跟随站点默认
+            $presets = array(
+                'default' => array(0, 0), 'loose' => array(10, 30), 'normal' => array(5, 15),
+                'strict' => array(3, 60), 'paranoid' => array(2, 180),
+            );
+            $mode = (string)post_val('protect_mode');
+            if ($mode === 'custom') {
+                $pmax = max(1, min(50, (int)post_val('login_max_attempts')));
+                $plock = max(1, min(1440, (int)post_val('login_lock_minutes')));
+            } elseif (isset($presets[$mode])) {
+                $pmax = $presets[$mode][0];
+                $plock = $presets[$mode][1];
+            } else {
+                $pmax = 0;
+                $plock = 0;
+            }
+            DB::update('users', array('login_max_attempts' => $pmax, 'login_lock_minutes' => $plock), 'id=:w_id', array('w_id' => $u['id']));
+            audit('修改登录保护', '失败次数：' . ($pmax > 0 ? $pmax : '跟随默认') . '；锁定时长：' . ($plock > 0 ? $plock . ' 分钟' : '跟随默认'), 'user#' . $u['id']);
+            $okMsg = t('登录保护已更新');
         } elseif ($act === 'password') {
             $old = (string)post_val('old_password');
             $new = (string)post_val('new_password');
@@ -899,7 +929,7 @@ if ($uri === '/profile') {
     theme_view('profile', array(
         'user' => $u, 'tab' => $tab, 'stats' => $stats, 'myPosts' => $myPosts,
         'comments' => $comments, 'bindings' => $bindings,
-        'writeEnable' => opt_bool('user_write_enable', true) || Auth::isAdmin(),
+        'writeEnable' => Auth::can('write') && (opt_bool('user_write_enable', true) || Auth::isAdmin()),
     ));
     exit;
 }
@@ -1365,7 +1395,7 @@ if ($__permMatched) {
     }
     $prev = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' AND published_at<? ORDER BY published_at DESC LIMIT 1', array($post['published_at']));
     $next = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' AND published_at>? ORDER BY published_at ASC LIMIT 1', array($post['published_at']));
-    $comments = DB::all('SELECT * FROM ' . DB::table('comments') . ' WHERE post_id=? AND status=\'approved\' ORDER BY id ASC LIMIT 500', array($post['id']));
+    $comments = DB::all('SELECT c.*, u.role AS user_role FROM ' . DB::table('comments') . ' c LEFT JOIN ' . DB::table('users') . ' u ON u.id=c.user_id WHERE c.post_id=? AND c.status=\'approved\' ORDER BY c.id ASC LIMIT 500', array($post['id']));
     theme_view('single', array(
         'post' => $post, 'tags' => $tags, 'prev' => $prev, 'next' => $next,
         'comments' => $comments, 'related' => related_posts($post, 4),
@@ -1497,7 +1527,7 @@ if (preg_match('#^/author/(\d+)$#', $uri, $m)) {
     $total = count_posts(array('author' => $author['id']));
     $list = get_posts(array('author' => $author['id'], 'limit' => $per, 'offset' => ($page - 1) * $per));
     Seo::title(t('%s 的文章', array($author['nickname'] ? $author['nickname'] : $author['username'])));
-    theme_view('archive', array('posts' => $list, 'title' => $author['nickname'] ? $author['nickname'] : $author['username'], 'desc' => $author['bio'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/author/' . $author['id']), 'kind' => 'author'));
+    theme_view('archive', array('posts' => $list, 'title' => $author['nickname'] ? $author['nickname'] : $author['username'], 'desc' => $author['bio'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/author/' . $author['id']), 'kind' => 'author', 'author' => $author));
     exit;
 }
 

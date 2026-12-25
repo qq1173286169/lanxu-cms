@@ -16,6 +16,9 @@ $__renderComments = function ($parentId, $depth) use (&$__renderComments, &$__tr
         echo '<img class="avatar" data-avatar src="' . e(avatar_url(array('email' => $__c['email'], 'avatar' => ''), 76)) . '" alt="" loading="lazy">';
         echo '<div class="comment-body">';
         echo '<div class="comment-head"><strong>' . e($__c['author']) . '</strong>';
+        if (!empty($__c['user_role'])) {
+            echo ' ' . Roles::badge($__c['user_role'], 'sm');
+        }
         if ($__c['website']) {
             echo '<a href="' . e($__c['website']) . '" target="_blank" rel="nofollow noopener" style="color:var(--brand);font-size:11.5px">' . t('网站') . '</a>';
         }

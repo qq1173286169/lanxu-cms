@@ -5,7 +5,7 @@ if (!Auth::isSuper()) {
     return;
 }
 
-echo '<div class="notice" style="margin-bottom:14px">' . t('站长（超级管理员）拥有全部权限：系统设置、数据库优化、用户与客服设置、删除客服图片、查看安全审计；编辑只能管理文章、评论、附件与客服会话。') . '</div>';
+echo '<div class="notice" style="margin-bottom:14px">' . t('身份从低到高：订阅者 → 投稿者 → 作者 → 伙伴 → 网站编辑 → 网站团队 → 网站长。站长拥有全部权限；团队可管订单/友链/广告；编辑只管内容与评论；作者、投稿者在前台投稿；订阅者只能评论。') . '</div>';
 
 if (is_post()) {
     $uid = (int)post_val('id');
@@ -13,7 +13,8 @@ if (is_post()) {
     if ($act === 'create') {
         $res = Auth::register(post_val('username'), post_val('email'), post_val('password'));
         if ($res[0]) {
-            DB::update('users', array('role' => post_val('role') === 'admin' ? 'admin' : (post_val('role') === 'editor' ? 'editor' : 'subscriber')), 'id=:w_id', array('w_id' => $res[1]));
+            $__role = array_key_exists(post_val('role'), Roles::all()) ? post_val('role') : 'subscriber';
+            DB::update('users', array('role' => $__role), 'id=:w_id', array('w_id' => $res[1]));
             audit('新增用户', '用户名：' . post_val('username') . '；角色：' . post_val('role'), 'user#' . $res[1]);
             flash('success', t('用户已创建'));
         } else {
@@ -22,7 +23,7 @@ if (is_post()) {
     } elseif ($act === 'update' && $uid) {
         $target = DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE id=?', array($uid));
         if ($target) {
-            $role = in_array(post_val('role'), array('admin', 'editor', 'subscriber'), true) ? post_val('role') : 'subscriber';
+            $role = array_key_exists(post_val('role'), Roles::all()) ? post_val('role') : 'subscriber';
             if ((int)$target['id'] === (int)$user['id'] && $role !== 'admin') {
                 flash('error', t('不能降低自己的权限'));
             } else {
@@ -51,11 +52,27 @@ if (is_post()) {
 
 $editId = (int)get_val('edit');
 $editing = $editId ? DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE id=?', array($editId)) : null;
-$rows = DB::all('SELECT * FROM ' . DB::table('users') . ' ORDER BY id ASC');
+$roleFilter = (string)get_val('role');
+if ($roleFilter !== '' && !array_key_exists($roleFilter, Roles::all())) {
+    $roleFilter = '';
+}
+$rows = $roleFilter !== ''
+    ? DB::all('SELECT * FROM ' . DB::table('users') . ' WHERE role=? ORDER BY id ASC', array($roleFilter))
+    : DB::all('SELECT * FROM ' . DB::table('users') . ' ORDER BY id ASC');
+$roleCounts = array('' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('users')));
+foreach (Roles::all() as $__rk => $__rm) {
+    $roleCounts[$__rk] = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('users') . ' WHERE role=?', array($__rk));
+}
 ?>
 <div class="two-col">
   <div class="card">
     <div class="card-head"><h2><?php echo t('用户列表'); ?></h2><span class="pill"><?php echo count($rows); ?></span></div>
+    <div class="tabs" style="margin:0 0 12px;border:0;padding:0">
+      <a class="<?php echo $roleFilter === '' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><?php echo t('全部'); ?> (<?php echo $roleCounts['']; ?>)</a>
+      <?php foreach (Roles::all() as $__rk => $__rm): ?>
+        <a class="<?php echo $roleFilter === $__rk ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users&role=' . $__rk)); ?>"><?php echo $__rm['icon']; ?> <?php echo e(t($__rm['label'])); ?> (<?php echo $roleCounts[$__rk]; ?>)</a>
+      <?php endforeach; ?>
+    </div>
     <div class="table-wrap">
       <table class="data">
         <thead><tr><th><?php echo t('用户'); ?></th><th><?php echo t('角色'); ?></th><th><?php echo t('状态'); ?></th><th><?php echo t('最后登录'); ?></th><th><?php echo t('操作'); ?></th></tr></thead>
@@ -101,10 +118,11 @@ $rows = DB::all('SELECT * FROM ' . DB::table('users') . ' ORDER BY id ASC');
         <?php endif; ?>
         <div class="field"><label class="f"><?php echo t('角色'); ?></label>
           <select name="role">
-            <option value="subscriber" <?php echo $editing && $editing['role'] === 'subscriber' ? 'selected' : ''; ?>><?php echo t('订阅者（仅评论）'); ?></option>
-            <option value="editor" <?php echo $editing && $editing['role'] === 'editor' ? 'selected' : ''; ?>><?php echo t('编辑（可管理内容）'); ?></option>
-            <option value="admin" <?php echo $editing && $editing['role'] === 'admin' ? 'selected' : ''; ?>><?php echo t('超级管理员'); ?></option>
+            <?php foreach (Roles::all() as $__rk => $__rm): ?>
+              <option value="<?php echo e($__rk); ?>" <?php echo $editing && Roles::key($editing['role']) === $__rk ? 'selected' : ''; ?>><?php echo $__rm['icon']; ?> <?php echo e(t($__rm['label'])); ?>（<?php echo e(t($__rm['desc'])); ?>）</option>
+            <?php endforeach; ?>
           </select>
+          <div class="hint"><?php echo t('类似 WordPress：改完身份立即生效，对方下次刷新后台/前台就会按新权限显示。'); ?></div>
         </div>
         <label class="check"><input type="checkbox" name="status" value="1" <?php echo (!$editing || $editing['status']) ? 'checked' : ''; ?>><span><?php echo t('账号正常（可登录）'); ?></span></label>
         <button class="btn primary block" type="submit"><?php echo $editing ? t('保存修改') : t('创建用户'); ?></button>
@@ -113,9 +131,9 @@ $rows = DB::all('SELECT * FROM ' . DB::table('users') . ' ORDER BY id ASC');
     <div class="card">
       <div class="card-head"><h2><?php echo t('权限说明'); ?></h2></div>
       <dl class="kv">
-        <dt><?php echo t('超级管理员'); ?></dt><dd><?php echo t('全部权限，含设置、用户、数据库优化'); ?></dd>
-        <dt><?php echo t('编辑'); ?></dt><dd><?php echo t('文章、分类、评论、附件、广告管理'); ?></dd>
-        <dt><?php echo t('订阅者'); ?></dt><dd><?php echo t('前台登录、评论、个人中心'); ?></dd>
+        <?php foreach (array_reverse(Roles::all(), true) as $__rk => $__rm): ?>
+          <dt><?php echo $__rm['icon']; ?> <?php echo e(t($__rm['label'])); ?></dt><dd><?php echo e(t($__rm['desc'])); ?></dd>
+        <?php endforeach; ?>
       </dl>
     </div>
   </div>

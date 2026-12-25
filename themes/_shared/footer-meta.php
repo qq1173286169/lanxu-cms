@@ -9,15 +9,7 @@ echo perf_footer();
 <button class="lite-switch<?php echo lite_active() ? ' on' : ''; ?>" id="liteSwitch" type="button" title="<?php echo t('省流模式：不加载封面大图，弱网下更快打开'); ?>">
   <span class="dot"></span><span class="txt"><?php echo lite_active() ? t('省流模式 · 开') : t('省流模式'); ?></span>
 </button>
-<script>
-window.__MOYU_LITE__ = {
-  on: <?php echo lite_active() ? 'true' : 'false'; ?>,
-  weaknet: <?php echo opt_bool('weaknet_enable', true) ? 'true' : 'false'; ?>,
-  auto: <?php echo opt_bool('lite_auto', false) ? 'true' : 'false'; ?>,
-  api: <?php echo json_encode(site_url('/api/lite'), JSON_UNESCAPED_UNICODE); ?>,
-  probe: <?php echo json_encode(asset('/assets/img/favicon.svg'), JSON_UNESCAPED_UNICODE); ?>
-};
-</script>
+<script>window.__MOYU_LITE__={on:<?php echo lite_active() ? 'true' : 'false'; ?>,weaknet:<?php echo opt_bool('weaknet_enable', true) ? 'true' : 'false'; ?>,auto:<?php echo opt_bool('lite_auto', false) ? 'true' : 'false'; ?>,api:<?php echo json_encode(site_url('/api/lite'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,probe:<?php echo json_encode(asset('/assets/img/favicon.svg'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
 <?php endif; ?>
 <?php
 /* ---------------- 违法和不良信息举报入口（合规） ---------------- */
@@ -100,175 +92,15 @@ if (opt_bool('chat_enable', true)):
     </form>
   </section>
 </div>
-<script>
-(function () {
-  var root = document.getElementById('chatWidget');
-  if (!root) return;
-  var fab = document.getElementById('chatFab');
-  var panel = document.getElementById('chatPanel');
-  var close = document.getElementById('chatClose');
-  var form = document.getElementById('chatForm');
-  var log = document.getElementById('chatLog');
-  var tip = document.getElementById('chatTip');
-  var state = document.getElementById('chatState');
-  var online = root.getAttribute('data-online') === '1';
-  var api = <?php echo json_encode(site_url('/api/chat'), JSON_UNESCAPED_UNICODE); ?>;
-  var token = <?php echo json_encode(Security::csrfToken()); ?>;
-  var lastId = 0;
-  var polling = null;
-  var T = {
-    online: <?php echo json_encode(t('在线，马上回复'), JSON_UNESCAPED_UNICODE); ?>,
-    offline: <?php echo json_encode(t('当前不在线，可留言'), JSON_UNESCAPED_UNICODE); ?>,
-    sending: <?php echo json_encode(t('发送中…'), JSON_UNESCAPED_UNICODE); ?>,
-    fail: <?php echo json_encode(t('发送失败，请稍后再试'), JSON_UNESCAPED_UNICODE); ?>,
-    neterr: <?php echo json_encode(t('网络错误，请稍后再试'), JSON_UNESCAPED_UNICODE); ?>
-  };
-
-  function scroll() { log.scrollTop = log.scrollHeight; }
-  function bubble(sender, text) {
-    var wrap = document.createElement('div');
-    wrap.className = 'chat-msg ' + (sender === 'admin' ? 'them' : 'me');
-    var b = document.createElement('div');
-    b.className = 'chat-bubble';
-    var mm = /^\[img\](\/uploads\/chat\/[A-Za-z0-9_\-\/\.]+\.(?:jpg|jpeg|png|gif|webp))\[\/img\]$/i.exec((text || '').trim());
-    if (mm) {
-      b.className += ' chat-bubble-img';
-      var im = document.createElement('img');
-      im.src = mm[1];
-      im.alt = <?php echo json_encode(t('图片')); ?>;
-      im.loading = 'lazy';
-      im.addEventListener('load', scroll);
-      b.appendChild(im);
-    } else {
-      b.textContent = text;
-    }
-    wrap.appendChild(b);
-    log.appendChild(wrap);
-    scroll();
-  }
-  function setTip(msg, bad) {
-    tip.textContent = msg || '';
-    tip.className = 'chat-tip' + (bad ? ' bad' : '');
-  }
-  function poll() {
-    fetch(api + '?act=poll&since=' + lastId, { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res || !res.ok) return;
-        online = !!res.online;
-        state.textContent = online ? T.online : T.offline;
-        (res.messages || []).forEach(function (m) {
-          bubble(m.sender, m.content);
-          lastId = Math.max(lastId, parseInt(m.id, 10) || 0);
-        });
-      })
-      .catch(function () {});
-  }
-  function open() {
-    panel.hidden = false;
-    root.classList.add('open');
-    fetch(api + '?act=open', { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (res && res.ok) {
-          online = !!res.online;
-          state.textContent = online ? T.online : T.offline;
-          (res.messages || []).forEach(function (m) {
-            bubble(m.sender, m.content);
-            lastId = Math.max(lastId, parseInt(m.id, 10) || 0);
-          });
-        }
-      })
-      .catch(function () {});
-    if (polling) clearInterval(polling);
-    polling = setInterval(poll, 6000);
-    setTimeout(function () { form.content.focus(); }, 120);
-  }
-  function closePanel() {
-    panel.hidden = true;
-    root.classList.remove('open');
-    if (polling) { clearInterval(polling); polling = null; }
-  }
-  fab.addEventListener('click', function () { if (panel.hidden) { open(); } else { closePanel(); } });
-  close.addEventListener('click', closePanel);
-
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var text = (form.content.value || '').trim();
-    if (!text) return;
-    var fd = new FormData();
-    fd.append('act', online ? 'send' : 'mail');
-    fd.append('content', text);
-    fd.append('_token', token);
-    if (form.name) fd.append('name', form.name.value || '');
-    if (form.contact) fd.append('contact', form.contact.value || '');
-    setTip(T.sending);
-    form.content.disabled = true;
-    fetch(api, { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        form.content.disabled = false;
-        if (!res || !res.ok) { setTip((res && res.msg) || T.fail, true); return; }
-        bubble('user', text);
-        form.content.value = '';
-        form.content.style.height = 'auto';
-        setTip(res.msg || '');
-        if (online) poll();
-        else setTimeout(function () { setTip(''); }, 4000);
-      })
-      .catch(function () { form.content.disabled = false; setTip(T.neterr, true); });
-  });
-  form.content.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.dispatchEvent(new Event('submit', { cancelable: true })); }
-  });
-  var quickV = document.getElementById('chatQuickV');
-  if (quickV) {
-    quickV.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-q]');
-      if (!b) return;
-      form.content.value = b.getAttribute('data-q');
-      form.content.focus();
-      form.content.dispatchEvent(new Event('input'));
-    });
-  }
-  // 发图片：先上传，再以图片消息写入会话
-  var imgBtn = document.getElementById('chatImgBtn');
-  var imgFile = document.getElementById('chatImgFile');
-  if (imgBtn && imgFile) {
-    imgBtn.addEventListener('click', function () { imgFile.click(); });
-    imgFile.addEventListener('change', function () {
-      var f = imgFile.files && imgFile.files[0];
-      if (!f) return;
-      var fd = new FormData();
-      fd.append('act', 'upload');
-      fd.append('_token', token);
-      fd.append('file', f);
-      imgBtn.disabled = true;
-      setTip(T.sending);
-      fetch(api, { method: 'POST', body: fd, credentials: 'same-origin' })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-          imgBtn.disabled = false;
-          imgFile.value = '';
-          if (!res || !res.ok) { setTip((res && res.msg) || T.fail, true); return; }
-          bubble('user', '[img]' + res.url + '[/img]');
-          setTip('');
-          if (online) poll();
-        })
-        .catch(function () { imgBtn.disabled = false; imgFile.value = ''; setTip(T.neterr, true); });
-    });
-  }
-
-  // 首次进入自动展开一次（后台可关）
-  if (root.getAttribute('data-autopopup') === '1' && !sessionStorage.getItem('moyu_chat_auto')) {
-    sessionStorage.setItem('moyu_chat_auto', '1');
-    setTimeout(open, 2500);
-  }
-
-  form.content.addEventListener('input', function () {
-    this.style.height = 'auto';
-    this.style.height = Math.min(110, this.scrollHeight) + 'px';
-  });
-})();
+<script>window.MOYU_CHAT = <?php echo json_encode(array(
+  'api' => site_url('/api/chat'),
+  'token' => Security::csrfToken(),
+  't' => array(
+    'online' => t('在线，马上回复'), 'offline' => t('当前不在线，可留言'),
+    'sending' => t('发送中…'), 'fail' => t('发送失败，请稍后再试'),
+    'neterr' => t('网络错误，请稍后再试'), 'img' => t('图片'),
+  ),
+), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
+<script src="<?php echo e(asset('/assets/js/chat-widget.js')); ?>" defer></script>
 </script>
 <?php endif; ?>

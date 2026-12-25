@@ -1,24 +1,24 @@
 <?php
 /** 系统设置（分标签） */
 $tabs = array(
-    'general' => t('① 站点信息与外观'),
-    'rewrite' => t('② 伪静态 / URL 重写'),
-    'features' => t('③ 前台功能开关'),
-    'seo' => t('④ 搜索优化 SEO'),
-    'cache' => t('⑤ 缓存与 Redis'),
-    'cdn' => t('⑥ 静态资源 / CDN'),
-    'pwa' => t('⑦ PWA 离线应用'),
-    'security' => t('⑧ 安全与上传'),
-    'comment' => t('⑨ 评论与审核'),
-    'oauth' => t('⑩ 第三方登录'),
-    'mail' => t('⑪ 邮件通知'),
-    'code' => t('⑫ 自定义代码'),
-    'push' => t('⑬ 站长收录推送'),
-    'storage' => t('⑭ 对象存储'),
-    'home' => t('⑮ 首页 DIY'),
-    'login' => t('⑯ 短信与滑块验证'),
-    'shop' => t('⑰ 商城与订单'),
-    'review' => t('⑱ 内容审查与举报'),
+    'general' => t('🏠 ① 站点与外观'),
+    'rewrite' => t('🔗 ② 伪静态 / URL'),
+    'features' => t('🧩 ③ 前台功能'),
+    'seo' => t('🔍 ④ SEO'),
+    'cache' => t('⚡ ⑤ 缓存 / Redis'),
+    'cdn' => t('🚚 ⑥ 资源 / CDN'),
+    'pwa' => t('📱 ⑦ PWA'),
+    'security' => t('🛡️ ⑧ 安全与上传'),
+    'comment' => t('💬 ⑨ 评论审核'),
+    'oauth' => t('🔐 ⑩ 第三方登录'),
+    'mail' => t('✉️ ⑪ 邮件通知'),
+    'code' => t('🧑‍💻 ⑫ 自定义代码'),
+    'push' => t('📤 ⑬ 收录推送'),
+    'storage' => t('☁️ ⑭ 对象存储'),
+    'home' => t('🎨 ⑮ 首页 DIY'),
+    'login' => t('📲 ⑯ 短信 / 验证'),
+    'shop' => t('🛒 ⑰ 商城订单'),
+    'review' => t('🧹 ⑱ 审查举报'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
@@ -43,7 +43,7 @@ $fieldsMap = array(
         'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
-    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css'),
+    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
     'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
@@ -73,7 +73,7 @@ $fieldsMap = array(
     'home' => array('home_order', 'ui_sticky_header', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
-    'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
+    'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'asset_minify', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
     'review_enable', 'report_enable', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
@@ -356,7 +356,7 @@ function sf_upload($key, $label, $hint = '')
             <div class="field"><label class="f"><?php echo t('主题色调'); ?></label><input type="color" name="theme_color" value="<?php echo e(theme_color()); ?>" style="height:38px;padding:3px"><div class="hint"><?php echo t('用于按钮、链接、导航高亮；同时写入 PWA 主题色。'); ?></div></div>
           </div>
           <?php sf_select('dark_mode', t('暗色模式'), array('auto' => '跟随系统', 'on' => '默认开启', 'off' => '关闭'), t('跟随系统时访客可手动切换')); ?>
-          <?php sf_check('html_minify', t('前端 HTML 压缩'), t('去除 HTML 注释与多余空白，减少传输体积（不影响后台与 XML）')); ?>
+          <?php sf_check('html_minify', t('前端 HTML 压缩'), t('注释、缩进、换行全部去掉，整页输出压成一行；<pre> 代码块与多行输入框保持原样（不影响后台与 XML）')); ?>
           <?php sf_check('maintenance', t('维护模式'), t('开启后前台显示维护页，管理员不受影响')); ?>
         </div>
         <div class="card" style="box-shadow:none">
@@ -465,6 +465,7 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_text('static_version', t('静态资源版本号'), t('修改 CSS/JS 后递增，强制浏览器刷新缓存；系统升级会自动 +1'), 'text', '3'); ?>
           <?php sf_check('http3_alt_svc', t('输出 HTTP/3 提示头（Alt-Svc）'), t('服务器已开启 HTTP/3 时勾选：浏览器首次用 HTTP/2 访问后会记住，后续自动走 QUIC/HTTP3')); ?>
           <?php sf_check('preload_css', t('预加载首屏样式（Link preload）'), t('提前加载 app.css，HTTP/2、HTTP/3 下可减少首屏等待（约 30-80ms）')); ?>
+          <?php sf_check('asset_minify', t('CSS / JS 压缩混淆'), t('自动使用 app.min.css / app.min.js：去注释、压缩体积、混淆变量名，并保留版权头。能挡住直接复制源码的人，但浏览器里运行的代码无法做到真正加密')); ?>
           <div class="hint"><?php echo t('Nginx 回源示例：location /assets/ { proxy_pass https://cdn.example.com; } 或在 CDN 控制台把 /assets/ 与 /uploads/ 作为回源路径。'); ?></div>
         </div>
         <div class="card" style="box-shadow:none">
@@ -1284,7 +1285,7 @@ FLUSH PRIVILEGES;</pre>
         <div class="card" style="box-shadow:none;position:sticky;top:76px">
           <div class="card-head"><h2><?php echo t('保存设置'); ?></h2></div>
           <p class="hint" style="margin-top:0"><?php echo t('当前标签：'); ?><?php echo e($tabs[$tab]); ?></p>
-          <button class="btn primary block" type="submit"><?php echo t('保存设置'); ?></button>
+          <button class="btn primary block" type="submit">💾 <?php echo t('保存设置'); ?></button>
           <div class="hint" style="margin-top:10px"><?php echo t('所有修改都会记录操作人、IP 与变更内容，可在「安全审计」中回溯。'); ?></div>
         </div>
       </div>

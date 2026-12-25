@@ -30,8 +30,21 @@ class Auth
 
     public static function isAdmin()
     {
+        return self::can('admin.access');
+    }
+
+    /** 当前登录用户的身份（旧 user 归一为 subscriber） */
+    public static function role()
+    {
         $u = self::user();
-        return $u && in_array($u['role'], array('admin', 'editor'), true);
+        return $u ? Roles::key($u['role']) : '';
+    }
+
+    /** 能力判断：所有页面、导航、投稿都走这里，避免各处散落 role === 'editor' */
+    public static function can($cap)
+    {
+        $u = self::user();
+        return $u && Roles::canRole($u['role'], $cap);
     }
 
     public static function isSuper()
@@ -106,19 +119,23 @@ class Auth
     public static function login($account, $password, $remember = false)
     {
         $account = trim($account);
-        $max = (int)opt('login_max_attempts', 5);
-        $lock = (int)opt('login_lock_minutes', 15);
+        $u = DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE username=? OR email=? LIMIT 1', array($account, $account));
+        // 登录保护：用户可在个人中心设置自己的失败次数与锁定时长；0 表示跟随站点默认
+        $globalMax = (int)opt('login_max_attempts', 5);
+        $globalLock = (int)opt('login_lock_minutes', 15);
+        $max = $u && (int)$u['login_max_attempts'] > 0 ? (int)$u['login_max_attempts'] : $globalMax;
+        $lock = $u && (int)$u['login_lock_minutes'] > 0 ? (int)$u['login_lock_minutes'] : $globalLock;
+        $__attemptName = $u ? (string)$u['username'] : $account;
         if ($max > 0) {
-            $since = date('Y-m-d H:i:s', time() - $lock * 60);
-            $fails = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('login_attempts') . ' WHERE ip=? AND success=0 AND created_at>?', array(Security::ip(), $since));
+            $since = date('Y-m-d H:i:s', time() - max(1, $lock) * 60);
+            $fails = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('login_attempts') . ' WHERE ip=? AND username=? AND success=0 AND created_at>?', array(Security::ip(), mb_substr($__attemptName, 0, 50), $since));
             if ($fails >= $max) {
-                return array(false, t('尝试次数过多，请 %d 分钟后再试', array($lock)));
+                return array(false, t('尝试次数过多，请 %d 分钟后再试', array(max(1, $lock))));
             }
         }
-        $u = DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE username=? OR email=? LIMIT 1', array($account, $account));
         $ok = $u && (int)$u['status'] === 1 && Security::verify($password, $u['password']);
         DB::insert('login_attempts', array(
-            'ip' => Security::ip(), 'username' => mb_substr($account, 0, 50), 'success' => $ok ? 1 : 0,
+            'ip' => Security::ip(), 'username' => mb_substr($__attemptName, 0, 50), 'success' => $ok ? 1 : 0,
             'created_at' => date('Y-m-d H:i:s'),
         ));
         if (!$ok) {

@@ -371,3 +371,20 @@ textarea.ed-title-input:focus{outline:none;box-shadow:none}
   textarea.ed-title-input{font-size:23px;line-height:1.4;min-height:34px}
   .ed-title-row .pill{margin-top:4px;font-size:11px}
 }
+
+/* ===== v1.5.0 设置页按钮与身份徽章更清晰 ===== */
+.btn{min-height:36px;font-weight:600;letter-spacing:.01em}
+.btn.primary{background:linear-gradient(135deg,#3b7ddd,#2f66b8);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(59,125,221,.26)}
+.btn.primary:hover{filter:brightness(1.06);box-shadow:0 8px 20px rgba(59,125,221,.32)}
+.btn:focus-visible,.tabs a:focus-visible{outline:2px solid rgba(59,125,221,.45);outline-offset:2px}
+.tabs a{border:1px solid transparent;transition:.16s}
+.tabs a:hover{background:#eaf2ff;color:#2f66b8}
+.tabs a.active{background:linear-gradient(135deg,#3b7ddd,#2f66b8);border-color:transparent;box-shadow:0 5px 14px rgba(59,125,221,.24)}
+.role-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;color:#4b5563;background:#f3f5f9;border:1px solid #e6eaf1;white-space:nowrap}
+.role-badge.rb-sm{font-size:11px;padding:2px 7px}
+.role-badge.rb-contributor{color:#1e5fae;background:#eef6ff;border-color:#c9e2ff}
+.role-badge.rb-author{color:#087f6a;background:#e9fbf6;border-color:#b7ecdf}
+.role-badge.rb-partner{color:#6b2fb5;background:#f5edff;border-color:#ddc6ff}
+.role-badge.rb-editor{color:#a35200;background:#fff6e6;border-color:#ffdda6}
+.role-badge.rb-team{color:#fff;background:linear-gradient(135deg,#4f6df5,#7c3aed);border-color:transparent}
+.role-badge.rb-admin{color:#4a3000;background:linear-gradient(135deg,#ffe9a8,#f6c945 55%,#ffd977);border-color:#e8b52c}
