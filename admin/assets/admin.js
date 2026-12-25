@@ -91,3 +91,24 @@
     if (tab) tab.classList.add('active');
   }
 })();
+
+/* 一键复制（伪静态规则等长文本） */
+document.addEventListener('click', function (ev) {
+  var btn = ev.target.closest ? ev.target.closest('[data-copy]') : null;
+  if (!btn) return;
+  var box = document.getElementById(btn.getAttribute('data-copy'));
+  if (!box) return;
+  var text = box.value || box.innerText;
+  var done = function () {
+    var old = btn.textContent;
+    btn.textContent = '已复制';
+    setTimeout(function () { btn.textContent = old; }, 1600);
+  };
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(done, done);
+  } else {
+    box.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    done();
+  }
+});

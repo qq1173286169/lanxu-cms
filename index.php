@@ -10,6 +10,13 @@ $base = rtrim(str_replace('\\', '/', dirname(isset($_SERVER['SCRIPT_NAME']) ? $_
 if ($base !== '' && strpos($uri, $base) === 0) {
     $uri = substr($uri, strlen($base));
 }
+// 伪静态未开启时，链接形如 /index.php/post/xxx；这里统一剥掉前缀后按正常路由处理
+if (strpos($uri, '/index.php') === 0) {
+    $uri = substr($uri, strlen('/index.php'));
+    if ($uri === '' || $uri === false) {
+        $uri = '/';
+    }
+}
 if ($uri === '') {
     $uri = '/';
 }
@@ -388,7 +395,8 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
         exit;
     }
     if ($post['type'] === 'post') {
-        DB::run('UPDATE ' . DB::table('posts') . ' SET views=views+1 WHERE id=?', array($post['id']));
+        // 浏览量先累加到缓存，满 10 次再一次性写库，避免每次访问都产生一次写操作
+        bump_views($post['id']);
     }
     Seo::title($post['seo_title'] !== '' ? $post['seo_title'] : $post['title']);
     Seo::$desc = $post['seo_description'] !== '' ? $post['seo_description'] : excerpt($post, 160);

@@ -103,7 +103,12 @@ function site_url($path = '')
     if ($path === '' || $path === '/') {
         return $base . '/';
     }
-    return $base . '/' . ltrim($path, '/');
+    $p = '/' . ltrim($path, '/');
+    // 伪静态关闭时，前台内容链接自动带上 index.php，保证「没配置 rewrite 也能正常访问」
+    if (opt('url_rewrite', '1') !== '1' && preg_match('#^/(post|page|product|products|category|tag|search|archives|tags|links|author|sitemap\.(?:xml|html)|rss\.xml|robots\.txt|manifest\.webmanifest|offline\.html)(/|$|\?)#', $p)) {
+        $p = '/index.php' . $p;
+    }
+    return $base . $p;
 }
 
 function url($path = '')
@@ -466,10 +471,18 @@ function count_posts($args = array())
 
 function get_categories($withCount = false)
 {
-    if ($withCount) {
-        return DB::all('SELECT c.*, (SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE p.category_id=c.id AND p.status=\'publish\' AND p.type=\'post\') AS post_count FROM ' . DB::table('categories') . ' c ORDER BY c.sort ASC, c.id ASC');
+    // 请求级静态缓存：一页里头部、侧栏、页脚常各调一次，避免重复查询
+    static $memo = array();
+    $key = $withCount ? 'with' : 'plain';
+    if (isset($memo[$key])) {
+        return $memo[$key];
     }
-    return DB::all('SELECT * FROM ' . DB::table('categories') . ' ORDER BY sort ASC, id ASC');
+    if ($withCount) {
+        $memo[$key] = DB::all('SELECT c.*, (SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE p.category_id=c.id AND p.status=\'publish\' AND p.type=\'post\') AS post_count FROM ' . DB::table('categories') . ' c ORDER BY c.sort ASC, c.id ASC');
+    } else {
+        $memo[$key] = DB::all('SELECT * FROM ' . DB::table('categories') . ' ORDER BY sort ASC, id ASC');
+    }
+    return $memo[$key];
 }
 
 function get_tags($limit = 30)
@@ -864,4 +877,136 @@ function archive_counts()
         FROM ' . DB::table('posts') . " WHERE type='post' AND status='publish' AND published_at IS NOT NULL
         GROUP BY y, m ORDER BY y DESC, m DESC");
     return $rows ? $rows : array();
+}
+
+
+/**
+ * 站点统计（页脚用）：文章数、评论数、总浏览
+ * 三条 COUNT 合并成一次查询，并缓存 5 分钟，避免每次访问都扫表
+ */
+function site_stats($ttl = 300)
+{
+    $cached = Cache::get('site_stats');
+    if (is_array($cached) && isset($cached['t']) && $cached['t'] > time()) {
+        return $cached['d'];
+    }
+    $row = DB::one('SELECT
+        (SELECT COUNT(*) FROM ' . DB::table('posts') . " WHERE type='post' AND status='publish') AS posts,
+        (SELECT COUNT(*) FROM " . DB::table('comments') . " WHERE status='approved') AS comments,
+        (SELECT COALESCE(SUM(views),0) FROM " . DB::table('posts') . ') AS views');
+    $data = array(
+        'posts' => (int)$row['posts'],
+        'comments' => (int)$row['comments'],
+        'views' => (int)$row['views'],
+    );
+    Cache::set('site_stats', array('t' => time() + (int)$ttl, 'd' => $data), (int)$ttl + 60);
+    return $data;
+}
+
+/**
+ * 伪静态状态检测
+ * 返回 array('ok' => bool, 'msg' => 中文说明)
+ * 检测方式：先看当前请求，再对本机 sitemap.xml 发一次 HEAD（2 秒超时），结果缓存 5 分钟
+ */
+function rewrite_status($force = false)
+{
+    if (opt('url_rewrite', '1') !== '1') {
+        return array('ok' => false, 'msg' => t('已关闭：链接会带 index.php，功能可用但不利于 SEO'));
+    }
+    $ck = 'rewrite_state';
+    if (!$force) {
+        $cached = Cache::get($ck);
+        if (is_array($cached) && isset($cached['t']) && $cached['t'] > time()) {
+            return $cached['d'];
+        }
+    }
+    // 当前请求本身就带 index.php，说明重写没生效（后台地址除外）
+    $req = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+    if (strpos($req, '/admin') === false && strpos($req, 'index.php') !== false) {
+        $res = array('ok' => false, 'msg' => t('未生效：地址里仍出现 index.php，请按下方规则配置服务器'));
+    } elseif (!function_exists('curl_init')) {
+        $res = array('ok' => true, 'msg' => t('未安装 cURL，无法自动探测，请人工访问 /sitemap.xml 确认'));
+    } else {
+        $ch = curl_init(site_url('/sitemap.xml'));
+        curl_setopt_array($ch, array(
+            CURLOPT_NOBODY => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT => 2,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+        ));
+        curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $finalUrl = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+        curl_close($ch);
+        if ($code >= 200 && $code < 300 && strpos($finalUrl, 'index.php') === false) {
+            $res = array('ok' => true, 'msg' => t('已生效：/post/xxx 这类地址可直接访问'));
+        } elseif ($code === 0) {
+            $res = array('ok' => true, 'msg' => t('服务器禁止回环请求，无法自动探测，请人工访问 /sitemap.xml 确认'));
+        } else {
+            $res = array('ok' => false, 'msg' => t('未生效：/sitemap.xml 返回 %s，请检查重写规则', array($code)));
+        }
+    }
+    Cache::set($ck, array('t' => time() + 300, 'd' => $res), 330);
+    return $res;
+}
+
+/**
+ * 生成伪静态规则文本（按当前站点地址自动判断是否需要子目录前缀）
+ */
+function rewrite_rules($server = 'nginx')
+{
+    $host = parse_url(site_url('/'), PHP_URL_HOST);
+    $path = trim((string)parse_url(site_url('/'), PHP_URL_PATH), '/'); // 子目录，如 blog
+    $sub = $path !== '' ? '/' . $path : '';
+
+    if ($server === 'apache') {
+        $base = $path !== '' ? '/' . $path . '/' : '/';
+        return "# ===== 陈雄博客 · Apache 伪静态（保存为站点根目录 .htaccess，或粘贴到现有 .htaccess 内）=====\n"
+            . "<IfModule mod_rewrite.c>\n"
+            . "    RewriteEngine On\n"
+            . "    RewriteBase {$base}\n\n"
+            . "    # 已存在的文件/目录直接返回（静态资源、上传图片不受影响）\n"
+            . "    RewriteCond %{REQUEST_FILENAME} -f [OR]\n"
+            . "    RewriteCond %{REQUEST_FILENAME} -d\n"
+            . "    RewriteRule ^ - [L]\n\n"
+            . "    # 其余请求全部交给单入口 index.php\n"
+            . "    RewriteRule ^ index.php [L]\n"
+            . "</IfModule>\n";
+    }
+
+    $loc = $sub !== '' ? $sub . '/' : '/';
+    $idx = $sub . '/index.php?$query_string';
+    return "# ===== 陈雄博客 · Nginx 伪静态（粘到 server { } 内，域名 {$host}）=====\n"
+        . "location {$loc} {\n"
+        . "    try_files \$uri \$uri/ {$idx};\n"
+        . "}\n\n"
+        . "# 静态资源长缓存（可选，提升二次访问速度）\n"
+        . "location ~* ^/assets/.*\\.(css|js|png|jpg|jpeg|gif|webp|svg|woff2?|ico)$ {\n"
+        . "    expires 30d;\n"
+        . "    add_header Cache-Control \"public, max-age=2592000, immutable\";\n"
+        . "    access_log off;\n"
+        . "}\n\n"
+        . "# 禁止访问敏感目录（安全必加）\n"
+        . "location ~ ^/(config|storage|app|install|lang|docs)/ { return 404; }\n";
+}
+
+
+/**
+ * 浏览量累加（写缓冲）
+ * 每次访问只写缓存，累计到 $flushEvery 次再执行一条 UPDATE，
+ * 把「每访问一次就写一次数据库」变成「每 N 次写一次」，高并发下写压力降一个数量级。
+ */
+function bump_views($postId, $flushEvery = 10)
+{
+    $key = 'pv_' . (int)$postId;
+    $n = (int)Cache::get($key) + 1;
+    if ($n >= $flushEvery) {
+        DB::run('UPDATE ' . DB::table('posts') . ' SET views=views+' . (int)$n . ' WHERE id=?', array((int)$postId));
+        Cache::set($key, 0, 3600);
+        return;
+    }
+    Cache::set($key, $n, 3600);
 }

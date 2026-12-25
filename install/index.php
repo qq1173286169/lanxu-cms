@@ -158,7 +158,7 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     $site = array(
-        'name' => trim(isset($_POST['site_name']) ? $_POST['site_name'] : '墨羽博客'),
+        'name' => trim(isset($_POST['site_name']) ? $_POST['site_name'] : '陈雄博客'),
         'url' => trim(isset($_POST['site_url']) ? $_POST['site_url'] : guess_url()),
         'desc' => trim(isset($_POST['site_desc']) ? $_POST['site_desc'] : ''),
         'locale' => (isset($_POST['locale']) && $_POST['locale'] === 'en') ? 'en' : 'zh-cn',
@@ -217,9 +217,9 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($site['demo']) {
                 $now = date('Y-m-d H:i:s');
                 $st = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'posts` (`type`,`title`,`slug`,`summary`,`content`,`category_id`,`user_id`,`status`,`views`,`allow_comment`,`published_at`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-                $st->execute(array('post', L('欢迎使用墨羽博客', 'Welcome to MoYu CMS'), 'welcome',
-                    L('这是一篇示例文章，向你展示墨羽博客的写作与排版能力。', 'This is a demo post showing the writing experience.'),
-                    '<p>' . L('欢迎使用墨羽博客。你可以在后台「文章管理」中编辑或删除本文。', 'Welcome to MoYu CMS. You can edit or delete this post in the admin panel.') . '</p><h2>' . L('主要特性', 'Features') . '</h2><ul><li>' . L('安装向导 + 中英双语', 'Installer + bilingual') . '</li><li>' . L('文章独立 TDK、Redis 缓存、PWA 离线', 'Per-post TDK, Redis cache, PWA offline') . '</li><li>' . L('评论审核、第三方登录、广告位', 'Comment moderation, social login, ad slots') . '</li></ul><p>' . L('祝你写作愉快。', 'Happy writing.') . '</p>',
+                $st->execute(array('post', L('欢迎来到陈雄博客', 'Welcome to MoYu CMS'), 'welcome',
+                    L('这是一篇示例文章，向你展示本站的写作与排版能力。', 'This is a demo post showing the writing experience.'),
+                    '<p>' . L('欢迎来到陈雄博客。你可以在后台「文章管理」中编辑或删除本文。', 'Welcome to MoYu CMS. You can edit or delete this post in the admin panel.') . '</p><h2>' . L('主要特性', 'Features') . '</h2><ul><li>' . L('安装向导 + 中英双语', 'Installer + bilingual') . '</li><li>' . L('文章独立 TDK、Redis 缓存、PWA 离线', 'Per-post TDK, Redis cache, PWA offline') . '</li><li>' . L('评论审核、第三方登录、广告位', 'Comment moderation, social login, ad slots') . '</li></ul><p>' . L('祝你写作愉快。', 'Happy writing.') . '</p>',
                     $catId, $uid, 'publish', 128, 1, $now, $now, $now));
                 $postId = (int)$pdo->lastInsertId();
                 $st = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'tags` (`name`,`slug`) VALUES (?,?)');
@@ -333,7 +333,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
 <body>
 <div class="wrap">
   <div class="head">
-    <div class="brand"><span class="logo">墨</span><span>MoYu CMS<small style="display:block;font-weight:400;color:#9aa3af;font-size:11px"><?php echo L('轻量 · 安全 · 高效', 'Light · Secure · Fast'); ?></small></span></div>
+    <div class="brand"><span class="logo">陈</span><span>MoYu CMS<small style="display:block;font-weight:400;color:#9aa3af;font-size:11px"><?php echo L('轻量 · 安全 · 高效', 'Light · Secure · Fast'); ?></small></span></div>
     <div class="lang"><a href="?step=<?php echo $step; ?>&lang=<?php echo $lang === 'en' ? 'zh-cn' : 'en'; ?>"><?php echo $lang === 'en' ? '中文' : 'English'; ?></a></div>
   </div>
   <div class="body">
@@ -423,7 +423,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
       <form method="post" action="<?php echo step_url(4); ?>">
         <input type="hidden" name="_token" value="<?php echo h(token()); ?>">
         <div class="grid">
-          <div><label><?php echo L('站点名称', 'Site Name'); ?></label><input type="text" name="site_name" value="<?php echo h(isset($_POST['site_name']) ? $_POST['site_name'] : (isset($data['site']['name']) ? $data['site']['name'] : '墨羽博客')); ?>" required></div>
+          <div><label><?php echo L('站点名称', 'Site Name'); ?></label><input type="text" name="site_name" value="<?php echo h(isset($_POST['site_name']) ? $_POST['site_name'] : (isset($data['site']['name']) ? $data['site']['name'] : '陈雄博客')); ?>" required></div>
           <div><label><?php echo L('站点地址', 'Site URL'); ?></label><input type="url" name="site_url" value="<?php echo h(isset($_POST['site_url']) ? $_POST['site_url'] : guess_url()); ?>" required><div class="hint"><?php echo L('例如 https://blog.example.com，末尾不要加斜杠。', 'e.g. https://blog.example.com, no trailing slash.'); ?></div></div>
         </div>
         <label><?php echo L('站点描述', 'Description'); ?></label>
@@ -458,7 +458,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>MoYu CMS v1.0.2</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>MoYu CMS v1.0.3</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>

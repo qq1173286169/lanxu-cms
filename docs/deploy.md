@@ -416,3 +416,34 @@ Chrome DevTools → Network → Protocol 列显示 `h3`；或访问 `https://htt
 
 ### 5. 用 CDN 时
 在 CDN 控制台开启 QUIC / HTTP3 即可，源站继续用 HTTP/2 也能享受边缘 HTTP/3；同时开启 Brotli 与「静态资源 30 天缓存」，并把 `/login`、`/admin/`、`/comment` 排除在缓存之外（否则验证码与登录态会串）。
+
+---
+
+## 十二、伪静态（URL 重写）
+
+后台「② 伪静态 / URL 重写」会根据**当前站点地址**自动生成两份规则（Nginx / Apache），点「复制」粘贴即可，无需手写：
+
+**Nginx**（贴到 `server { }` 内；宝塔：网站 → 设置 → 伪静态）
+
+```nginx
+location / {
+    try_files $uri $uri/ /index.php?$query_string;
+}
+```
+
+**Apache**（站点根目录 `.htaccess`，需 `mod_rewrite` + `AllowOverride All`）
+
+```apache
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+    RewriteRule ^ index.php [L]
+</IfModule>
+```
+
+- **子目录部署**：规则会自动带上 `/blog/` 前缀，不要手动删。
+- **不想配服务器**：把开关关掉，前台链接自动变成 `/index.php/post/xxx`，功能完全正常，只是地址长一点。
+- **改完没变化**：清一次后台缓存，再强制刷新浏览器；`rewrite_status()` 会缓存 5 分钟，可在该分栏点「重新检测」立即重测。

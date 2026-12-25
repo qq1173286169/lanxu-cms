@@ -137,7 +137,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
 <aside class="sidebar" id="sidebar">
   <div class="side-brand">
     <a href="<?php echo e(site_url('/admin/')); ?>">
-      <span class="brand-logo">墨</span>
+      <span class="brand-logo">陈</span>
       <span class="brand-text"><?php echo e(opt('site_name')); ?><small>MoYu CMS v<?php echo APP_VERSION; ?></small></span>
     </a>
   </div>

@@ -15,7 +15,7 @@ $logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
 <div class="login-wrap">
   <div class="login-card">
     <div class="login-brand">
-      <?php if ($logo): ?><img src="<?php echo e($logo); ?>" alt=""><?php else: ?><span class="brand-logo big">墨</span><?php endif; ?>
+      <?php if ($logo): ?><img src="<?php echo e($logo); ?>" alt=""><?php else: ?><span class="brand-logo big">陈</span><?php endif; ?>
       <h1><?php echo t('欢迎回来'); ?></h1>
       <p><?php echo e(opt('site_name')); ?> · <?php echo t('管理后台'); ?></p>
     </div>

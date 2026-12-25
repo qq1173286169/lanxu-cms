@@ -7,11 +7,8 @@
       <div>
         <h4><?php echo e(opt('site_name')); ?></h4>
         <p><?php echo e(opt('site_description')); ?></p>
-        <p style="font-size:12px;color:#7f90a8"><?php echo t('文章 %d 篇 · 评论 %d 条 · 访问 %s', array(
-            (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\''),
-            (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'approved\''),
-            int_compact((int)DB::val('SELECT SUM(views) FROM ' . DB::table('posts')))
-        )); ?></p>
+        <?php $__st = site_stats(); ?>
+        <p style="font-size:12px;color:#7f90a8"><?php echo t('文章 %d 篇 · 评论 %d 条 · 访问 %s', array($__st['posts'], $__st['comments'], int_compact($__st['views']))); ?></p>
       </div>
       <div>
         <h4><?php echo t('栏目导航'); ?></h4>

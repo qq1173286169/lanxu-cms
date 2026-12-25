@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.2');
+define('APP_VERSION', '1.0.3');
 define('APP_NAME', 'MoYu CMS');
 
 if (!is_dir(ROOT . '/storage')) {
@@ -64,6 +64,29 @@ Security::headers();
 $OPTIONS = array();
 foreach (DB::all('SELECT k,v FROM ' . DB::table('options')) as $r) {
     $OPTIONS[$r['k']] = $r['v'];
+}
+
+/**
+ * 轻量升级迁移：
+ * 版本号变化时，把 app/defaults.php 里新增、但数据库 options 表还没有的配置项补进去。
+ * 用 INSERT IGNORE 保证并发安全、老数据不被覆盖；迁移完成后写入 db_schema，后续请求不再重复检查。
+ */
+$__schema = isset($OPTIONS['db_schema']) ? $OPTIONS['db_schema'] : '';
+if ($__schema !== APP_VERSION && DB::pdo()) {
+    try {
+        $__defaults = include ROOT . '/app/defaults.php';
+        $__ins = DB::pdo()->prepare('INSERT IGNORE INTO `' . DB::table('options') . '` (`k`,`v`) VALUES (?,?)');
+        foreach ($__defaults as $__k => $__v) {
+            if (!array_key_exists($__k, $OPTIONS)) {
+                $__ins->execute(array($__k, $__v));
+                $OPTIONS[$__k] = $__v;
+            }
+        }
+        $__ins->execute(array('db_schema', APP_VERSION));
+        $OPTIONS['db_schema'] = APP_VERSION;
+    } catch (Exception $e) {
+        // 迁移失败不影响站点运行，下次请求会再尝试
+    }
 }
 
 Security::$csrfOn = opt('csrf_enable', '1') === '1';

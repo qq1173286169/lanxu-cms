@@ -2,16 +2,17 @@
 /** 系统设置（分标签） */
 $tabs = array(
     'general' => t('① 站点信息与外观'),
-    'features' => t('② 前台功能开关'),
-    'seo' => t('③ 搜索优化 SEO'),
-    'cache' => t('④ 缓存与 Redis'),
-    'cdn' => t('⑤ 静态资源 / CDN'),
-    'pwa' => t('⑥ PWA 离线应用'),
-    'security' => t('⑦ 安全与上传'),
-    'comment' => t('⑧ 评论与审核'),
-    'oauth' => t('⑨ 第三方登录'),
-    'mail' => t('⑩ 邮件通知'),
-    'code' => t('⑪ 自定义代码'),
+    'rewrite' => t('② 伪静态 / URL 重写'),
+    'features' => t('③ 前台功能开关'),
+    'seo' => t('④ 搜索优化 SEO'),
+    'cache' => t('⑤ 缓存与 Redis'),
+    'cdn' => t('⑥ 静态资源 / CDN'),
+    'pwa' => t('⑦ PWA 离线应用'),
+    'security' => t('⑧ 安全与上传'),
+    'comment' => t('⑨ 评论与审核'),
+    'oauth' => t('⑩ 第三方登录'),
+    'mail' => t('⑪ 邮件通知'),
+    'code' => t('⑫ 自定义代码'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
@@ -23,6 +24,7 @@ $fieldsMap = array(
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register',
         'grayscale_mode', 'grayscale_dates', 'default_cover'),
+    'rewrite' => array('url_rewrite'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end'),
@@ -42,7 +44,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css');
+    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite');
 
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
@@ -155,7 +157,7 @@ function sf_upload($key, $label, $hint = '')
 <div class="card">
   <div class="card-head"><h2><?php echo t('系统设置'); ?></h2><span class="hint"><?php echo t('修改后立即生效，并记录到审计日志'); ?></span></div>
   <div class="notice" style="margin:0 0 12px">
-    <?php echo t('按左侧编号顺序配置最省事：①填站点信息与备案号 → ②按需开关前台功能 → ③填首页 TDK → ④缓存选 Redis（有扩展时）→ ⑤填 CDN 域名 → ⑥PWA 图标 → ⑦安全 → ⑧评论策略 → ⑨第三方登录 → ⑩邮件。每改完一个标签都要点右侧「保存设置」。'); ?>
+    <?php echo t('按左侧编号顺序配置最省事：①填站点信息与备案号 → ②确认伪静态规则已配置 → ③按需开关前台功能 → ④填首页 TDK → ⑤缓存选 Redis（有扩展时）→ ⑥填 CDN 域名 → ⑦PWA 图标 → ⑧安全 → ⑨评论策略 → ⑩第三方登录 → ⑪邮件。每改完一个标签都要点右侧「保存设置」。'); ?>
   </div>
   <div class="tabs">
     <?php foreach ($tabs as $k => $v): ?>
@@ -442,6 +444,63 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_check('notify_comment', t('新评论邮件提醒管理员'), t('需服务器允许外发 25/465/587 端口')); ?>
           <div class="hint"><?php echo t('本版本内置 SMTP 配置项，若需完整发信队列可在后续版本扩展；当前建议搭配云厂商邮件推送服务。'); ?></div>
         </div>
+      <?php elseif ($tab === 'rewrite'): ?>
+        <?php
+        // 手动点「重新检测」时强制刷新探测结果
+        if (get_val('check') === '1') {
+            Cache::forget('rewrite_state');
+        }
+        $rw = rewrite_status(get_val('check') === '1');
+        $nginxRules = rewrite_rules('nginx');
+        $apacheRules = rewrite_rules('apache');
+        $subDir = trim((string)parse_url(site_url('/'), PHP_URL_PATH), '/');
+        ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head">
+            <h2><?php echo t('伪静态开关与状态'); ?></h2>
+            <span class="pill <?php echo $rw['ok'] ? 'green' : 'orange'; ?>"><?php echo $rw['ok'] ? t('已生效') : t('未生效'); ?></span>
+          </div>
+          <?php sf_check('url_rewrite', t('开启伪静态（推荐）'), t('开启后文章地址形如 /post/hello；关闭后自动变成 /index.php/post/hello，功能不受影响，但地址较长、不利于 SEO')); ?>
+          <div class="hint" style="margin-top:6px">
+            <strong><?php echo t('当前状态：'); ?></strong><?php echo e($rw['msg']); ?> ·
+            <a href="<?php echo e(admin_url('p=settings&tab=rewrite&check=1')); ?>"><?php echo t('重新检测'); ?></a> ·
+            <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank"><?php echo t('打开 sitemap.xml 自测'); ?></a>
+          </div>
+          <?php if ($subDir !== ''): ?>
+            <div class="notice warn" style="margin-top:12px"><?php echo t('检测到站点部署在子目录 /%s，下方规则已自动带上该前缀，请勿手动删除。', array(e($subDir))); ?></div>
+          <?php endif; ?>
+          <div class="hint" style="margin-top:10px;line-height:1.9">
+            <?php echo t('关闭开关只是让链接带上 index.php，并不会修改数据库，可随时再打开。若开启后前台出现 404，说明服务器还没配置下面的规则。'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>Nginx <?php echo t('伪静态规则'); ?></h2><button type="button" class="btn small" data-copy="rwNginx"><?php echo t('复制'); ?></button></div>
+          <textarea id="rwNginx" readonly style="width:100%;min-height:190px;font:12.5px/1.7 Menlo,Consolas,monospace;background:#0f172a;color:#d6e2f0;border-radius:9px;padding:12px;border:0"><?php echo e($nginxRules); ?></textarea>
+          <div class="hint" style="margin-top:8px;line-height:1.9">
+            <?php echo t('粘贴位置：站点配置文件 server { } 内（宝塔面板 → 网站 → 设置 → 伪静态，直接粘贴即可）。改完执行 nginx -t 再 reload。'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>Apache <?php echo t('伪静态规则'); ?></h2><button type="button" class="btn small" data-copy="rwApache"><?php echo t('复制'); ?></button></div>
+          <textarea id="rwApache" readonly style="width:100%;min-height:150px;font:12.5px/1.7 Menlo,Consolas,monospace;background:#0f172a;color:#d6e2f0;border-radius:9px;padding:12px;border:0"><?php echo e($apacheRules); ?></textarea>
+          <div class="hint" style="margin-top:8px;line-height:1.9">
+            <?php echo t('前提：已启用 mod_rewrite，且站点配置里 AllowOverride All。程序自带 .htaccess，通常无需再改；若被主机面板覆盖，把上面内容贴回站点根目录 .htaccess。'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('常见问题排查'); ?></h2></div>
+          <div class="hint" style="line-height:2">
+            <div>1. <strong>首页正常、文章页 404</strong>：规则没生效或粘贴位置不对（Nginx 必须在 server 块内，不能贴到 http 块外）。</div>
+            <div>2. <strong>后台能进、前台 404</strong>：宝塔「伪静态」被其他框架规则覆盖，清空后只贴本页 Nginx 规则。</div>
+            <div>3. <strong>图片/样式 404</strong>：站点地址里带了多余子路径，检查「① 站点信息」里的站点地址是否与实际访问地址一致。</div>
+            <div>4. <strong>改完仍是旧地址</strong>：清一次后台缓存（⑤ 缓存与 Redis → 立即清理缓存），并强制刷新浏览器。</div>
+            <div>5. <strong>用了 CDN</strong>：CDN 回源地址要指向源站域名，且不要开启「缓存 HTML」以外的路径改写。</div>
+          </div>
+        </div>
+
       <?php elseif ($tab === 'features'): ?>
         <div class="notice" style="margin-bottom:14px">
           <?php echo t('这里的开关直接影响访客体验，改完记得点右侧「保存设置」。不确定就先保持默认，全部可随时关闭。'); ?>

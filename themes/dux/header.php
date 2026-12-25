@@ -42,7 +42,7 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
         <img src="<?php echo e($__logo); ?>" alt="<?php echo e(opt('site_name')); ?>" class="logo-light">
         <?php if ($__darkLogo !== $__logo): ?><img src="<?php echo e($__darkLogo); ?>" alt="<?php echo e(opt('site_name')); ?>" class="logo-dark"><?php endif; ?>
       <?php else: ?>
-        <span class="logo-mark">墨</span>
+        <span class="logo-mark">陈</span>
       <?php endif; ?>
       <span><?php echo e(opt('site_name')); ?></span>
     </a>

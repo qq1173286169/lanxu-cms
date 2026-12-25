@@ -15,7 +15,7 @@ foreach ($rows as $r) {
     if ($len > 32) { $stat['long_title']++; }
     if ($d === '') { $stat['no_desc']++; }
     if ($d !== '' && mb_strlen($d) < 40) { $issues[] = array($r, '描述偏短（' . mb_strlen($d) . ' 字，建议 60-120 字）'); }
-    if (!$r['cover'] && $r['type'] === 'post') { $stat['no_cover']++; }
+    if (empty($r['cover']) && $r['type'] === 'post') { $stat['no_cover']++; }
     if (mb_strlen(strip_tags((string)$r['content'])) < 300 && $r['type'] === 'post') { $stat['thin']++; }
     $titles[$t] = isset($titles[$t]) ? $titles[$t] + 1 : 1;
 }
@@ -61,7 +61,7 @@ $checks = array(
     <tbody>
     <?php foreach ($checks as $c): ?>
       <tr>
-        <td><?php echo $c[1] ? '<span class="pill green">通过</span>' : '<span class="pill warn">待优化</span>'; ?></td>
+        <td><?php echo $c[1] ? '<span class="pill green">通过</span>' : '<span class="pill orange">待优化</span>'; ?></td>
         <td><?php echo e($c[0]); ?></td>
         <td class="hint"><?php echo $c[2]; ?></td>
         <td><?php if ($c[3]): ?><a class="btn small" href="<?php echo e($c[3]); ?>"><?php echo t('去设置'); ?></a><?php endif; ?></td>

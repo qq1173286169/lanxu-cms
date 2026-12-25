@@ -4,14 +4,14 @@
  */
 return array(
     // 站点基础
-    'site_name' => '墨羽博客',
-    'site_subtitle' => '记录、思考与分享',
+    'site_name' => '陈雄博客',
+    'site_subtitle' => '记录技术、产品与生活',
     'site_url' => '',
     'site_logo' => '',
     'site_logo_dark' => '',
     'site_favicon' => '',
-    'site_description' => '一个专注于技术、产品与生活的独立博客。',
-    'site_keywords' => '博客,技术,产品,生活',
+    'site_description' => '陈雄的个人博客，记录技术实践、产品思考与生活随笔。',
+    'site_keywords' => '陈雄,个人博客,技术,产品,生活',
     'site_icp' => '',
     'site_icp_link' => 'https://beian.miit.gov.cn/',
     'site_police' => '',
@@ -32,7 +32,9 @@ return array(
     'grayscale_mode' => 'off',
     'grayscale_dates' => '04-04,05-12,12-13',
     'html_minify' => '1',
-    'static_version' => '3',
+    // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
+    'url_rewrite' => '1',
+    'static_version' => '4',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
