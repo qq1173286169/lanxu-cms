@@ -44,7 +44,8 @@ $fieldsMap = array(
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
         'footer_show_sitemap', 'footer_show_rss', 'rss_enable', 'footer_sitemap_label', 'footer_rss_label',
-        'avatar_show', 'avatar_local_cache', 'avatar_cache_days', 'avatar_source', 'gravatar_mirror'),
+        'avatar_show', 'avatar_local_cache', 'avatar_cache_days', 'avatar_source', 'gravatar_mirror',
+        'translate_google_enable', 'translate_google_key'),
     'cookie' => array('cookie_enable', 'cookie_title', 'cookie_text', 'cookie_accept', 'cookie_reject',
         'cookie_more', 'cookie_more_enable', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content',
         'privacy_enable', 'privacy_title', 'privacy_footer_label', 'privacy_content'),
@@ -106,7 +107,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on',
     'footer_show_sitemap', 'footer_show_rss', 'rss_enable',
     'chat_enable', 'lite_prompt_enable', 'lite_enable', 'lite_auto',
-    'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable');
+    'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable', 'translate_google_enable');
 
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
@@ -458,6 +459,13 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('footer_rss_label', t('RSS 入口名称'), t('前台页脚显示的文字，例如「RSS 订阅」「订阅本站」'), 'text', 'RSS 订阅'); ?>
           </div>
           <div class="hint"><?php echo t('文章数、评论数、访问量已彻底从页脚移除，不再自动显示。'); ?></div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('缺失翻译自动补全'); ?><span class="hint"><?php echo t('仅补语言包没有的界面短词'); ?></span></div>
+          <?php sf_check('translate_google_enable', t('启用 Google 翻译补全'), t('英文界面遇到语言包没有的词条时，把中文原文发给 Google Cloud Translation API；已有译文优先，不会覆盖人工翻译')); ?>
+          <?php sf_text('translate_google_key', t('Google Cloud Translation API Key'), t('只保存在本站数据库，前台不会输出。需要启用 Cloud Translation API 并允许服务器访问 translation.googleapis.com。不提供自定义 IP、hosts、代理或镜像设置；服务器访问不了 Google 时会自动回退中文，不会报 500。'), 'password', 'AIza...'); ?>
+          <div class="hint"><?php echo t('译文会缓存在 storage/cache，清一次缓存后才会重新请求；带 %s / %d 占位符的文案不送翻译，避免占位符被改坏。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">

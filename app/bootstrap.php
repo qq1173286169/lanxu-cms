@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.8.1');
+define('APP_VERSION', '1.8.2');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -43,6 +43,7 @@ require ROOT . '/app/Chat.php';
 require ROOT . '/app/Social.php';
 require ROOT . '/app/Review.php';
 require ROOT . '/app/AttachmentLink.php';
+require ROOT . '/app/Translator.php';
 require ROOT . '/app/helpers.php';
 
 $configFile = ROOT . '/config/config.php';

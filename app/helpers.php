@@ -68,7 +68,15 @@ function t($str, $args = array())
             }
         }
     }
-    $out = isset($dict[$str]) ? $dict[$str] : $str;
+    $out = isset($dict[$str]) ? $dict[$str] : null;
+    if ($out === null || trim((string)$out) === '') {
+        try {
+            $out = class_exists('Translator') ? Translator::fallback($str) : $str;
+        } catch (Throwable $e) {
+            // 翻译服务、缓存或数据库异常都不能影响页面本身
+            $out = $str;
+        }
+    }
     if (!empty($args)) {
         $out = vsprintf($out, $args);
     }

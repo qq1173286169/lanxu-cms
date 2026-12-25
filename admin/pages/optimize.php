@@ -23,7 +23,7 @@ foreach ($cleanCounts as $c) {
 /* ---------------- 提交处理：所有动作都在渲染前分发 ---------------- */
 if (is_post() && post_val('act') !== '') {
     $act = strtoupper(post_val('act'));
-    $allowed = array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR', 'FIXINDEX', 'CLEANUP');
+    $allowed = array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR', 'FIXINDEX', 'CLEANUP', 'CLEANUP_ALL');
     if (!in_array($act, $allowed, true)) {
         flash('error', t('不支持的操作'));
         redirect('/admin/index.php?p=optimize');
@@ -57,9 +57,11 @@ if (is_post() && post_val('act') !== '') {
         redirect(admin_url('p=optimize'));
     }
 
-    if ($act === 'CLEANUP') {
-        $keys = isset($_POST['clean']) && is_array($_POST['clean']) ? array_map('strval', $_POST['clean']) : array();
-        if (!$keys) {
+    if ($act === 'CLEANUP' || $act === 'CLEANUP_ALL') {
+        $keys = $act === 'CLEANUP_ALL'
+            ? array()
+            : (isset($_POST['clean']) && is_array($_POST['clean']) ? array_map('strval', $_POST['clean']) : array());
+        if ($act === 'CLEANUP' && !$keys) {
             flash('error', t('请至少勾选一项要清理的内容'));
             redirect(admin_url('p=optimize'));
         }
@@ -71,7 +73,7 @@ if (is_post() && post_val('act') !== '') {
             $parts[] = (isset($labels[$k]) ? $labels[$k] : $k) . ' ' . (int)$n;
             $total += (int)$n;
         }
-        audit('清理冗余数据', '保留近 ' . $cleanDays . ' 天；' . implode('，', $parts), 'database');
+        audit('清理冗余数据', ($act === 'CLEANUP_ALL' ? '一键清理全部；' : '') . '保留近 ' . $cleanDays . ' 天；' . implode('，', $parts), 'database');
         flash('success', t('清理完成，共处理 %d 项：', array($total)) . implode('，', $parts));
         redirect(admin_url('p=optimize'));
     }
@@ -172,6 +174,10 @@ if ($maint && !empty($maint['results'])):
     <p class="hint" style="margin-top:0"><?php echo t('只删「过期 / 无主」数据，不动正常文章、评论与附件。附件会同时删除本地文件与对象存储副本。'); ?></p>
     <form method="post">
       <?php echo Security::csrfField(); ?>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px">
+        <button class="btn danger" name="act" value="CLEANUP_ALL" type="submit" data-confirm="将一键清理全部过期日志、验证码、无主标签、无主附件和缓存文件，其中文件删除后不可恢复。确定继续？">🧹 <?php echo t('一键清理全部冗余数据'); ?></button>
+        <span class="hint" style="margin:0"><?php echo t('不用逐项勾选；下方保留天数仍然生效。'); ?></span>
+      </div>
       <div class="form-row" style="grid-template-columns:1fr 1fr;gap:4px 14px;margin-bottom:8px">
         <?php foreach (DbTool::cleanOptions() as $k => $label): $n = isset($cleanCounts[$k]) ? (int)$cleanCounts[$k] : 0; ?>
           <label class="check"><input type="checkbox" name="clean[]" value="<?php echo e($k); ?>" <?php echo $n > 0 ? 'checked' : ''; ?>><span><?php echo e($label); ?> <em style="color:#93a0b1"><?php echo (int)$n; ?></em></span></label>
