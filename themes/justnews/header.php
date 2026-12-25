@@ -13,6 +13,11 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
 <meta name="theme-color" content="<?php echo e(theme_color()); ?>">
 <meta name="format-detection" content="telephone=no">
 <meta name="pwa-enabled" content="<?php echo opt_bool('pwa_enable') ? '1' : '0'; ?>">
+<?php if (opt_bool('pwa_enable')): ?>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="<?php echo e(opt('pwa_short_name', opt('site_name'))); ?>">
+<?php endif; ?>
 <link rel="icon" href="<?php echo e($__favicon); ?>">
 <link rel="apple-touch-icon" href="<?php echo e(opt('pwa_icon') ? upload_url(opt('pwa_icon')) : asset('/assets/img/icon-192.png')); ?>">
 <?php if (opt_bool('pwa_enable')): ?><link rel="manifest" href="<?php echo e(site_url('/manifest.webmanifest')); ?>"><?php endif; ?>

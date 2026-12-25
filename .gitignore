@@ -21,3 +21,4 @@ node_modules/
 
 # 发布包
 /moyu-cms-*.zip
+.tmp-tool-results/

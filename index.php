@@ -78,20 +78,24 @@ if ($uri === '/rss.xml' || $uri === '/feed') {
 }
 if ($uri === '/manifest.webmanifest') {
     header('Content-Type: application/manifest+json; charset=utf-8');
-    $icon = opt('pwa_icon') ? upload_url(opt('pwa_icon')) : asset('/assets/img/icon-512.png');
+    $icon512 = opt('pwa_icon') ? upload_url(opt('pwa_icon')) : asset('/assets/img/icon-512.png');
+    $icon192 = opt('pwa_icon') ? $icon512 : asset('/assets/img/icon-192.png');
     echo json_encode(array(
         'name' => opt('pwa_name', opt('site_name')),
         'short_name' => opt('pwa_short_name', opt('site_name')),
         'description' => opt('site_description'),
+        'id' => site_url('/'),
         'start_url' => site_url('/'),
         'scope' => site_url('/'),
         'display' => 'standalone',
+        'orientation' => 'portrait-primary',
         'background_color' => opt('pwa_bg_color', '#ffffff'),
         'theme_color' => opt('pwa_theme_color', theme_color()),
         'lang' => locale(),
         'icons' => array(
-            array('src' => $icon, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any maskable'),
-            array('src' => $icon, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'),
+            array('src' => $icon192, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'),
+            array('src' => $icon512, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'),
+            array('src' => $icon512, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'),
         ),
     ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
@@ -101,8 +105,10 @@ if ($uri === '/sw.js') {
     header('Service-Worker-Allowed: /');
     $ver = opt('static_version', '1');
     $offline = site_url('/offline.html');
+    $basePath = rtrim((string)parse_url(site_url('/'), PHP_URL_PATH), '/');
     echo "const CACHE='moyu-v{$ver}';\n";
     echo "const OFFLINE='" . $offline . "';\n";
+    echo "const BASE='" . $basePath . "';\n";
     echo "const PRECACHE=['" . site_url('/') . "','" . asset('/assets/css/app.css') . "','" . asset('/assets/js/app.js') . "','" . $offline . "'];\n";
     echo <<<'JS'
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PRECACHE).catch(()=>{})))});
@@ -110,7 +116,8 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
 self.addEventListener('fetch',e=>{
   const req=e.request; if(req.method!=='GET') return;
   const url=new URL(req.url);
-  if(url.pathname.startsWith('/admin')||url.pathname.startsWith('/install')) return;
+  if(url.origin!==location.origin) return;
+  if(url.pathname.indexOf(BASE+'/admin')===0||url.pathname.indexOf(BASE+'/install')===0||url.pathname.indexOf(BASE+'/oauth')===0) return;
   if(req.mode==='navigate'){
     e.respondWith(fetch(req).then(r=>{const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp));return r;}).catch(()=>caches.match(req).then(r=>r||caches.match(OFFLINE))));
     return;

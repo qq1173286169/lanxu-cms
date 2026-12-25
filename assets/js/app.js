@@ -104,15 +104,7 @@
     });
   }
 
-  // PWA
-  if ('serviceWorker' in navigator) {
-    var pwaEnabled = document.querySelector('meta[name="pwa-enabled"]');
-    if (pwaEnabled && pwaEnabled.getAttribute('content') === '1') {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/sw.js').catch(function () {});
-      });
-    }
-  }
+  // PWA：Service Worker 由主题 footer 用正确站点路径注册，这里只做安装提示
   var installEvent = null;
   var pwaBar = document.getElementById('pwaBar');
   window.addEventListener('beforeinstallprompt', function (e) {
