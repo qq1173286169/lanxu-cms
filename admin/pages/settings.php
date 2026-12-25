@@ -19,11 +19,20 @@ $tabs = array(
     'login' => t('📲 ⑯ 短信 / 验证'),
     'shop' => t('🛒 ⑰ 商城订单'),
     'review' => t('🧹 ⑱ 审查举报'),
+    'cookie' => t('🍪 ⑲ Cookie 合规'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
     $tab = 'general';
 }
+// 升级场景：旧库没有新增选项时，用 defaults.php 兜底展示，避免开关默认未勾选、保存后被误关
+$__defs = require ROOT . '/app/defaults.php';
+foreach ($__defs as $__k => $__v) {
+    if (!array_key_exists($__k, $GLOBALS['OPTIONS'])) {
+        $GLOBALS['OPTIONS'][$__k] = $__v;
+    }
+}
+unset($__defs, $__k, $__v);
 
 $fieldsMap = array(
     'general' => array('site_name', 'site_subtitle', 'site_url', 'site_description', 'site_keywords', 'site_logo', 'site_logo_dark', 'site_favicon',
@@ -33,6 +42,8 @@ $fieldsMap = array(
         'grayscale_mode', 'grayscale_dates', 'default_cover',
         'footer_show_sitemap', 'footer_show_rss',
         'avatar_show', 'avatar_local_cache', 'avatar_source', 'gravatar_mirror'),
+    'cookie' => array('cookie_enable', 'cookie_title', 'cookie_text', 'cookie_accept', 'cookie_reject',
+        'cookie_more', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content'),
     'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable',
@@ -43,7 +54,7 @@ $fieldsMap = array(
         'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
-    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify'),
+    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify_css', 'asset_minify_js'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
     'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
@@ -80,7 +91,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only',
     'pwa_update_tip', 'pwa_pull_refresh',
     'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
-    'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache',
+    'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'asset_minify_css', 'asset_minify_js',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
     'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
     'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on',
@@ -189,6 +200,12 @@ if (is_post() && post_val('act') === 'save') {
             if ($k === 'review_words') {
                 $new = mb_substr($new, 0, 20000);
             }
+            if ($k === 'cookie_expire_days') {
+                $new = (string)max(1, min(3650, (int)$new));
+            }
+            if ($k === 'cookie_position' && !in_array($new, array('bottom', 'center'), true)) {
+                $new = 'bottom';
+            }
         }
         // 新功能首次写入时旧值为空，与 '0'/空 比较属于噪音，不计入“变更”，但照常落库
         $noise = ((string)$old === '' && ((string)$new === '0' || (string)$new === ''));
@@ -277,7 +294,7 @@ function sf_upload($key, $label, $hint = '')
 <div class="card">
   <div class="card-head"><h2><?php echo t('系统设置'); ?></h2><span class="hint"><?php echo t('修改后立即生效，并记录到审计日志'); ?></span></div>
   <div class="notice" style="margin:0 0 12px">
-    <?php echo t('按左侧编号顺序配置最省事：①填站点信息与备案号 → ②确认伪静态规则已配置 → ③按需开关前台功能 → ④填首页 TDK → ⑤缓存选 Redis（有扩展时）→ ⑥填 CDN 域名 → ⑦PWA 图标 → ⑧安全 → ⑨评论策略 → ⑩第三方登录 → ⑪邮件。每改完一个标签都要点右侧「保存设置」。'); ?>
+    <?php echo t('按左侧编号顺序配置最省事：①填站点信息与备案号 → ②确认伪静态规则已配置 → ③按需开关前台功能 → ④填首页 TDK → ⑤缓存选 Redis（有扩展时）→ ⑥填 CDN 域名 → ⑦PWA 图标 → ⑧安全 → ⑨评论策略 → ⑩第三方登录 → ⑪邮件 → ⑫自定义代码 → ⑬收录推送 → ⑭对象存储 → ⑮首页 DIY → ⑯短信 / 验证 → ⑰商城订单 → ⑱审查举报 → ⑲Cookie 合规。每改完一个标签都要点右侧「保存设置」。'); ?>
   </div>
   <div class="tabs">
     <?php foreach ($tabs as $k => $v): ?>
@@ -342,6 +359,22 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_upload('site_logo_dark', t('站点 LOGO（深色 / 暗色模式）'), t('留空则暗色模式复用浅色 LOGO')); ?>
           <?php sf_upload('site_favicon', t('浏览器图标 favicon'), t('建议 32×32 或 64×64 PNG / ICO；未上传时使用内置 assets/img/favicon.ico')); ?>
           <?php sf_upload('default_cover', t('文章默认封面'), t('文章未单独设置封面时使用。建议 1200×675（16:9），留空使用内置默认封面')); ?>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('头像策略（国内加速）'); ?></h2><span class="hint"><?php echo t('避免 Gravatar 在国内加载慢、拖累首屏'); ?></span></div>
+          <?php sf_check('avatar_show', t('显示访客头像'), t('关闭后评论、文章作者、导航头像统一使用本地默认图，不再请求任何头像站')); ?>
+          <?php sf_select('avatar_source', t('头像来源'), array(
+              'cravatar' => t('Cravatar 国内源（推荐，默认）'),
+              'mirror' => t('自定义镜像域名（自己指定）'),
+              'gravatar' => t('Gravatar 官方（国内可能慢）'),
+              'letter' => t('只用本地默认图 / 文字头像'),
+          ), t('国内访问优先 Cravatar；有自己的对象存储或 CDN 时选「自定义镜像」，填自己的域名'), 'avatar-source', 'id="avatarSource"'); ?>
+          <div id="avatarMirrorWrap">
+            <?php sf_text('gravatar_mirror', t('自定义头像域名'), t('例如 https://cdn.example.com 或 https://cravatar.cn；只填域名会自动补 /avatar。建议开启下面的本地缓存，第一次抓取后直接走本站'), 'url', 'https://cdn.example.com'); ?>
+          </div>
+          <?php sf_check('avatar_local_cache', t('头像本地缓存'), t('第一次访问时抓回头像存到 uploads/avatars，之后直接走本站 / CDN；抓取失败自动回退默认图，不会卡住页面。需要 PHP cURL 扩展与 uploads 写权限')); ?>
+          <div class="hint"><?php echo t('建议组合：Cravatar 国内源 + 本地缓存；或自定义镜像域名 + 本地缓存。这样评论多、头像多时也不会被外部域名拖慢。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -465,7 +498,11 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_text('static_version', t('静态资源版本号'), t('修改 CSS/JS 后递增，强制浏览器刷新缓存；系统升级会自动 +1'), 'text', '3'); ?>
           <?php sf_check('http3_alt_svc', t('输出 HTTP/3 提示头（Alt-Svc）'), t('服务器已开启 HTTP/3 时勾选：浏览器首次用 HTTP/2 访问后会记住，后续自动走 QUIC/HTTP3')); ?>
           <?php sf_check('preload_css', t('预加载首屏样式（Link preload）'), t('提前加载 app.css，HTTP/2、HTTP/3 下可减少首屏等待（约 30-80ms）')); ?>
-          <?php sf_check('asset_minify', t('CSS / JS 压缩混淆'), t('自动使用 app.min.css / app.min.js：去注释、压缩体积、混淆变量名，并保留版权头。能挡住直接复制源码的人，但浏览器里运行的代码无法做到真正加密')); ?>
+          <div class="form-row">
+            <?php sf_check('asset_minify_css', t('CSS 压缩混淆'), t('使用 app.min.css：去注释、压缩空白与体积，保留版权头；关掉立即回退 app.css')); ?>
+            <?php sf_check('asset_minify_js', t('JS 压缩混淆'), t('使用 app.min.js / chat-widget.min.js：压缩体积、混淆变量名，保留版权头；关掉立即回退源文件')); ?>
+          </div>
+          <div class="hint"><?php echo t('两项都可以单独开关。浏览器里运行的代码无法真正加密，这里做的是压缩 + 混淆 + 版权头，能挡住直接复制源码的人，但不能阻止有能力的逆向。'); ?></div>
           <div class="hint"><?php echo t('Nginx 回源示例：location /assets/ { proxy_pass https://cdn.example.com; } 或在 CDN 控制台把 /assets/ 与 /uploads/ 作为回源路径。'); ?></div>
         </div>
         <div class="card" style="box-shadow:none">
@@ -1278,6 +1315,37 @@ FLUSH PRIVILEGES;</pre>
           <div class="hint"><?php echo t('如需在 &lt;head&gt; 中放置统计脚本（如百度统计、CNZZ），推荐使用支持异步加载的官方代码片段放入此处。'); ?></div>
         </div>
 
+      <?php elseif ($tab === 'cookie'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('Cookie 提示条'); ?></h2><span class="hint"><?php echo t('首次访问显示，选择后记住'); ?></span></div>
+          <?php sf_check('cookie_enable', t('启用 Cookie 合规提示'), t('关闭后前台不再显示提示条，但 /cookie-policy 页面仍可访问。开启后会记录访客选择，不记录任何广告画像')); ?>
+          <?php sf_text('cookie_title', t('提示标题'), t('建议一句话说明用途，例如「我们使用 Cookie」')); ?>
+          <?php sf_area('cookie_text', t('提示正文'), t('说明必要 Cookie 的用途；不要写「继续浏览即同意」这类被监管点名的方式，给访客明确的选择按钮'), 4); ?>
+          <div class="form-row">
+            <?php sf_text('cookie_accept', t('接受按钮文字'), t('默认「接受全部」')); ?>
+            <?php sf_text('cookie_reject', t('仅必要按钮文字'), t('默认「仅必要」，必须保留一个拒绝/最小化选项')); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('cookie_more', t('政策链接文字'), t('默认「查看 Cookie 政策」')); ?>
+            <?php sf_text('cookie_policy_url', t('政策页面地址'), t('默认 /cookie-policy；可改成自己写的隐私政策页面'), 'text', '/cookie-policy'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('cookie_expire_days', t('记住选择天数'), t('默认 180 天；到期后再次提示'), 'number', '180'); ?>
+            <?php sf_select('cookie_position', t('提示条位置'), array(
+                'bottom' => t('底部横向（推荐，不挡内容）'),
+                'center' => t('页面中央（更醒目，适合合规严格场景）'),
+            ), t('手机端都会自动变成底部卡片，不会遮住整屏')); ?>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('Cookie 政策页面'); ?></h2><span class="hint"><?php echo t('不填正文时自动生成标准说明'); ?></span></div>
+          <?php sf_area('cookie_policy_content', t('政策正文（可选）'), t('支持换行，不支持 HTML。留空会自动列出本站实际使用的 Cookie 清单、用途、保存时长和撤回方式，建议保留自动生成'), 10); ?>
+          <div class="hint" style="line-height:1.9">
+            <?php echo t('自动清单包含：登录会话 MYSSID、记住登录 my_remember、语言 my_lang、省流/主题偏好 localStorage、客服会话 moyu_cid、Cookie 选择 moyu_cookie_consent。本站不接入广告画像或第三方统计。'); ?><br>
+            <a href="<?php echo e(site_url('/cookie-policy')); ?>" target="_blank"><?php echo t('预览 Cookie 政策页面'); ?> →</a>
+          </div>
+        </div>
+
       <?php endif; ?>
 
       </div>
@@ -1366,6 +1434,25 @@ FLUSH PRIVILEGES;</pre>
     var syncPay = function () { setPanels('pay', paySel.value); };
     paySel.addEventListener('change', syncPay);
     syncPay();
+  }
+
+  // 头像来源：选哪个只显示对应设置，避免一长串都堆着
+  var avatarSel = document.getElementById('avatarSource');
+  if (avatarSel) {
+    var avatarShow = document.querySelector('input[name="avatar_show"]');
+    var mirrorWrap = document.getElementById('avatarMirrorWrap');
+    var cacheField = fieldOf('avatar_local_cache');
+    var syncAvatar = function () {
+      if (mirrorWrap) mirrorWrap.style.display = avatarSel.value === 'mirror' ? '' : 'none';
+      var off = avatarShow && !avatarShow.checked;
+      if (cacheField) cacheField.style.display = off ? 'none' : '';
+      var srcField = avatarSel.closest('.field');
+      if (srcField) srcField.style.display = off ? 'none' : '';
+      if (mirrorWrap) mirrorWrap.style.display = (off || avatarSel.value !== 'mirror') ? 'none' : '';
+    };
+    avatarSel.addEventListener('change', syncAvatar);
+    if (avatarShow) avatarShow.addEventListener('change', syncAvatar);
+    syncAvatar();
   }
 
   // 阻止 Chrome / 密码管理器把站长账号自动填进第三方密钥输入框

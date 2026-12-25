@@ -1065,3 +1065,55 @@
     if (form) form.submit();
   });
 })();
+
+/* Cookie 合规提示：接受 / 仅必要 / 撤回选择 */
+(function () {
+  function getCookie(name) {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.*+?^${}()|[\]\\])/g, '\\$1') + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  var savedConsent = getCookie('moyu_cookie_consent');
+  if (savedConsent === 'accepted' || savedConsent === 'rejected') {
+    document.documentElement.setAttribute('data-cookie-consent', savedConsent);
+    var savedBanner = document.getElementById('cookieBanner');
+    if (savedBanner) savedBanner.parentNode.removeChild(savedBanner);
+  }
+  // 政策页可能被整页缓存，当前选择以浏览器 Cookie 为准，每次都用 JS 校正
+  var savedCurrent = document.getElementById('cookieCurrent');
+  if (savedCurrent) {
+    savedCurrent.textContent = savedConsent === 'accepted' ? '当前选择：接受全部'
+      : (savedConsent === 'rejected' ? '当前选择：仅必要 Cookie' : '当前还没有选择');
+  }
+  function setCookie(name, value, days) {
+    var d = new Date();
+    d.setTime(d.getTime() + days * 864e5);
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + secure;
+  }
+  function delCookie(name) {
+    document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
+  }
+  function applyChoice(value, days) {
+    setCookie('moyu_cookie_consent', value, days || 180);
+    document.documentElement.setAttribute('data-cookie-consent', value);
+    window.MOYU_COOKIE_CONSENT = value;
+    var banner = document.getElementById('cookieBanner');
+    if (banner) banner.remove();
+    var cur = document.getElementById('cookieCurrent');
+    if (cur) cur.textContent = value === 'accepted' ? '当前选择：接受全部' : '当前选择：仅必要 Cookie';
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-cookie]') : null;
+    if (!btn) return;
+    var value = btn.getAttribute('data-cookie');
+    var box = btn.closest('[data-cookie-days]') || document.getElementById('cookieBanner');
+    var days = box ? parseInt(box.getAttribute('data-days'), 10) || 180 : 180;
+    if (value === 'reset') {
+      delCookie('moyu_cookie_consent');
+      location.reload();
+      return;
+    }
+    if (value !== 'accepted' && value !== 'rejected') return;
+    applyChoice(value, days);
+  });
+})();

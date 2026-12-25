@@ -6,7 +6,7 @@
 - **后台头像本地化**：没上传自定义头像时，后台顶栏直接用本地默认头像，不再向 Gravatar / Cravatar 发请求，弱网下不会出现“头像转半天、页面像卡住”。
 - **客服心跳降频**：站长在线状态从“每个请求都写文件”改为 20 秒最多写一次，减少磁盘 IO。
 - **评论状态索引**：`comments.status` 增加单列索引，后台「待审核」计数不再全表扫描（升级时自动创建，失败不影响使用）。
-- **静态资源缓存头**：Apache 的 `.htaccess` 里给 css/js/图片/字体加了 7 天 `Cache-Control` 与 `mod_expires`，并开启 `mod_deflate` 压缩 HTML/CSS/JS/JSON/SVG。Nginx 用户用 `docs/deploy.md` 里现成的 `gzip` 与长缓存段。
+- **静态资源缓存头**：Apache 的 `.htaccess` 里给 css/js/图片/字体加了 30 天 `Cache-Control` 与 `mod_expires`，并开启 `mod_deflate` 压缩 HTML/CSS/JS/JSON/SVG。Nginx 用户用 `docs/deploy.md` 里现成的 `gzip` 与长缓存段。
 - **慢查询日志**：任何 SQL 超过 300ms 会写入 `storage/logs/slow-query.log`（同一 SQL 每小时只记一次），定位卡顿不用猜。
 
 ## 还能再快的手段（按收益排序）
@@ -23,3 +23,13 @@
 - 打开 `storage/logs/slow-query.log`：有记录就是数据库慢，看 SQL 涉及哪张表、是否缺索引。
 - 浏览器 DevTools → Network：看 TTFB（服务器慢）还是资源加载慢（带宽/CDN 问题）。
 - 后台底部或前台性能条（若开启）看「生成 xx ms」：几十毫秒属正常，几百毫秒以上再查慢查询日志。
+
+
+## v1.5.1 Core Web Vitals 补充
+
+- 首页首屏封面自动 `<link rel=preload as=image fetchpriority=high>`，只预加载真正首屏的那张，不浪费带宽。
+- 头像来源域名自动 `preconnect` + `dns-prefetch`；头像可切 Cravatar、自定义镜像或本地文字头像，并支持首次抓取后本地缓存。
+- 首屏图 `decoding=async`，首屏外卡片 `content-visibility:auto`，减少首屏渲染与主线程工作。
+- `.htaccess` 静态资源统一 30 天 `Cache-Control: immutable`，升级时通过 `?v=static_version-APP_VERSION` 自动换缓存。
+
+CSS / JS 压缩混淆已拆成两个独立开关：系统设置 → 资源 / CDN，可只压 CSS 或只压 JS，关掉立即回退源文件。

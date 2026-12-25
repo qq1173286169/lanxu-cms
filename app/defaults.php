@@ -39,10 +39,13 @@ return array(
     'grayscale_mode' => 'off',
     'grayscale_dates' => '04-04,05-12,12-13',
     'html_minify' => '1',
+    // CSS / JS 压缩混淆：可分别开关，关掉即回退源文件
     'asset_minify' => '1',
+    'asset_minify_css' => '1',
+    'asset_minify_js' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '29',
+    'static_version' => '30',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -213,6 +216,17 @@ return array(
     'avatar_local_cache' => '0',
     'avatar_source' => 'cravatar',
     'gravatar_mirror' => '',
+    // Cookie 合规提示（后台可整体关闭，也可改文案 / 位置 / 有效期）
+    'cookie_enable' => '1',
+    'cookie_title' => '我们使用 Cookie',
+    'cookie_text' => '本站使用必要的 Cookie 保持登录状态、记住语言与省流偏好，并让在线客服能连续对话。你可以接受全部，也可以仅允许必要 Cookie。',
+    'cookie_accept' => '接受全部',
+    'cookie_reject' => '仅必要',
+    'cookie_more' => '查看 Cookie 政策',
+    'cookie_policy_url' => '/cookie-policy',
+    'cookie_expire_days' => '180',
+    'cookie_position' => 'bottom',
+    'cookie_policy_content' => '',
     'storage_driver' => 'local',
     'storage_keep_local' => '0',
     'storage_cdn' => '',

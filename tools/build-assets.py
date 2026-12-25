@@ -25,7 +25,7 @@ css = ''.join(out)
 css = re.sub(r'\s+', ' ', css)
 css = re.sub(r'\s*([{}:;,>~])\s*', r'\1', css)
 css = re.sub(r';}', '}', css)
-banner = '/*! MoYu CMS v1.5.0 | (c) 2026 陈雄博客 cxle.cn | 未经授权禁止复制、镜像或二次分发 */\n'
+banner = '/*! MoYu CMS v1.5.1 | (c) 2026 陈雄博客 cxle.cn | 未经授权禁止复制、镜像或二次分发 */\n'
 (root/'assets/css/app.min.css').write_text(banner + css.strip() + '\n', encoding='utf-8')
 print('css', len(css))
 for name in ('app.js', 'chat-widget.js'):
@@ -37,5 +37,5 @@ for name in ('app.js', 'chat-widget.js'):
     except Exception as e:
         print('terser failed:', e); sys.exit(1)
     text = minjs.read_text(encoding='utf-8')
-    minjs.write_text('/*! MoYu CMS v1.5.0 | (c) 2026 陈雄博客 cxle.cn | 未经授权禁止复制、镜像或二次分发 */\n' + text, encoding='utf-8')
+    minjs.write_text('/*! MoYu CMS v1.5.1 | (c) 2026 陈雄博客 cxle.cn | 未经授权禁止复制、镜像或二次分发 */\n' + text, encoding='utf-8')
     print(name, len(text))

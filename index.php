@@ -30,7 +30,7 @@ $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUES
 // 缓存键包含灰度状态与主题：悼念日切换、换主题后立即生效，不会命中旧 HTML
 $pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale()
     . '|g' . (grayscale_active() ? '1' : '0') . '|t' . opt('theme', 'dux')
-    . '|d' . date('Ymd') . '|v' . opt('static_version', '3'));
+    . '|d' . date('Ymd') . '|v' . opt('static_version', '3') . '|a' . APP_VERSION);
 if ($cacheable) {
     $cached = Cache::get($pageKey);
     if ($cached !== null) {
@@ -1444,6 +1444,13 @@ if ($uri === '/links' && opt_bool('links_enable', true)) {
     Seo::title(t('友情链接'));
     Seo::$desc = t('与 %s 交换友链的站点', array(opt('site_name')));
     theme_view('links', array('links' => $links));
+    exit;
+}
+
+if ($uri === '/cookie-policy') {
+    Seo::title(t('Cookie 政策'));
+    Seo::$desc = t('%s 的 Cookie 使用说明、必要 Cookie 清单与撤回方式', array(opt('site_name')));
+    theme_view('cookie-policy');
     exit;
 }
 

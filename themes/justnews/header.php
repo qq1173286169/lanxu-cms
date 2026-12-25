@@ -11,7 +11,8 @@ $__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/ass
 <?php
 // 资源预连接：提前握手，静态资源与图片能快 100~300ms（HTTP/2、HTTP/3 同样受益）
 $__cdn = opt_bool('cdn_enable') ? rtrim(trim((string)opt('cdn_domain')), '/') : '';
-$__hintHosts = array_filter(array($__cdn, site_url('/')));
+$__avHost = function_exists('avatar_host') ? avatar_host() : '';
+$__hintHosts = array_unique(array_filter(array($__cdn, site_url('/'), $__avHost ? 'https://' . $__avHost : '')));
 foreach ($__hintHosts as $__h):
     $__hh = parse_url($__h, PHP_URL_HOST);
     if (!$__hh) { continue; }
@@ -19,6 +20,21 @@ foreach ($__hintHosts as $__h):
 <link rel="preconnect" href="<?php echo e((strpos($__h, 'http') === 0 ? $__h : 'https://' . $__h)); ?>" crossorigin>
 <link rel="dns-prefetch" href="//<?php echo e($__hh); ?>">
 <?php endforeach; ?>
+<?php
+// 首屏 LCP 封面预加载：只预加载真正会出现在首屏的那一张，避免浪费带宽
+$__lcp = isset($GLOBALS['LCP_IMAGE']) ? (string)$GLOBALS['LCP_IMAGE'] : '';
+$__isHome = isset($GLOBALS['PAGE']['type']) && $GLOBALS['PAGE']['type'] === 'home';
+if ($__lcp === '' && $__isHome && function_exists('lite_active') && !lite_active()) {
+    if (isset($top) && is_array($top) && !empty($top[0]['cover'])) {
+        $__lcp = upload_url($top[0]['cover']);
+    } elseif ((!isset($top) || !$top) && isset($posts) && is_array($posts) && !empty($posts[0]['cover'])) {
+        $__lcp = upload_url($posts[0]['cover']);
+    }
+}
+if ($__lcp !== '') {
+    echo '<link rel="preload" as="image" href="' . e($__lcp) . '" fetchpriority="high">';
+}
+?>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <?php echo Seo::render(); ?>
 <meta name="theme-color" content="<?php echo e(theme_color()); ?>">

@@ -155,7 +155,8 @@ html[data-theme="dark"] .site-header{background:rgba(21,29,40,.88)}
 .article-meta{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .article-meta img{width:28px;height:28px;border-radius:50%;object-fit:cover}
 .article-meta .author{display:flex;align-items:center;gap:8px;color:var(--text-2)}
-.article-cover{margin:22px 0 0;border-radius:12px;overflow:hidden}
+.article-cover{margin:22px 0 0;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:var(--bg)}
+.article-cover img{width:100%;height:100%;object-fit:cover}
 .article-body{font-size:16px;line-height:1.95;color:var(--text-2);padding-top:22px;overflow-wrap:break-word}
 .article-body p{margin:0 0 1.15em}
 .article-body h2{font-size:22px;margin:1.6em 0 .7em;padding-left:12px;border-left:4px solid var(--brand);line-height:1.4;color:var(--text)}
@@ -944,4 +945,41 @@ html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!im
   .chat-fields{flex-direction:column;gap:6px}
   .chat-fields input{width:100%}
   .chat-log{min-height:0}
+}
+
+/* ===== v1.5.1 Cookie 合规提示 / 政策页 ===== */
+html[data-cookie-consent="accepted"] .cookie-banner,html[data-cookie-consent="rejected"] .cookie-banner{display:none}
+.cookie-banner{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9998;width:min(820px,calc(100vw - 32px));background:var(--card,#fff);color:var(--text,#111827);border:1px solid rgba(17,24,39,.10);border-radius:16px;box-shadow:0 18px 50px rgba(17,24,39,.20);padding:16px 18px;display:flex;align-items:center;gap:18px}
+body:has(.chat-widget) .cookie-banner{width:min(820px,calc(100vw - 160px))}
+.cookie-banner.center{top:50%;bottom:auto;transform:translate(-50%,-50%);box-shadow:0 28px 80px rgba(17,24,39,.30)}
+.cookie-copy{flex:1;min-width:0}
+.cookie-copy strong{display:block;font-size:14px;margin-bottom:4px}
+.cookie-copy p{margin:0 0 6px;font-size:12.5px;line-height:1.7;color:var(--muted,#6b7280)}
+.cookie-copy a{font-size:12.5px;color:var(--brand,#2563eb);text-decoration:none}
+.cookie-actions{display:flex;gap:8px;flex:0 0 auto}
+.cookie-btn{border:1px solid transparent;border-radius:9px;padding:9px 14px;font-size:13px;cursor:pointer;font-family:inherit;min-height:38px}
+.cookie-btn.primary{background:var(--brand,#2563eb);color:#fff;font-weight:600}
+.cookie-btn.ghost{background:transparent;border-color:var(--line,#dfe4ec);color:var(--text,#374151)}
+.cookie-btn:hover{filter:brightness(.97)}
+.footer-cookie{text-align:center;font-size:12px;padding:6px 0 2px}
+.footer-cookie a{color:var(--muted,#7b8798)}
+.cookie-policy .article-body h2{margin-top:26px}
+.cookie-table{font-size:13px}
+.cookie-table td:nth-child(1),.cookie-table th:nth-child(1){width:28%}
+.cookie-table td:nth-child(3),.cookie-table th:nth-child(3){width:72px;white-space:nowrap}
+.cookie-table code{font-size:12px;background:rgba(37,99,235,.07);padding:2px 5px;border-radius:5px}
+.cookie-policy-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 8px}
+.cookie-current{font-size:13px;color:var(--muted,#6b7280)}
+@media(max-width:640px){
+  .cookie-banner{left:12px;right:12px;bottom:12px;transform:none;width:auto;flex-direction:column;align-items:stretch;gap:10px;padding:14px}
+  .cookie-banner.center{top:auto;bottom:12px;transform:none}
+  body:has(.chat-widget) .cookie-banner{width:auto;bottom:calc(82px + env(safe-area-inset-bottom))}
+  .cookie-actions{justify-content:flex-end}
+  .cookie-btn{flex:1}
+}
+
+/* ===== v1.5.1 Core Web Vitals：首屏外卡片延迟渲染，减少主线程工作量 ===== */
+@supports (content-visibility:auto){
+  .post-card{content-visibility:auto;contain-intrinsic-size:320px}
+  .home-block:not(.hero){content-visibility:auto;contain-intrinsic-size:420px}
 }

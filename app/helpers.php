@@ -138,11 +138,18 @@ function lite_active()
 function asset($path)
 {
     $path = '/' . ltrim($path, '/');
-    // 前端 CSS/JS 自动切到压缩混淆版（存在 .min 文件时），保留版权头
-    if (opt_bool('asset_minify', true) && preg_match('/\.(css|js)$/i', $path)) {
-        $__min = preg_replace('/\.(css|js)$/i', '.min.$1', $path);
-        if (is_file(ROOT . $__min)) {
-            $path = $__min;
+    // 前端 CSS/JS 自动切到压缩混淆版（存在 .min 文件时），CSS 与 JS 可分别开关
+    if (preg_match('/\.(css|js)$/i', $path) && strpos($path, '.min.') === false) {
+        $__ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $__master = opt_bool('asset_minify', true);
+        $__on = $__ext === 'css'
+            ? opt_bool('asset_minify_css', $__master)
+            : opt_bool('asset_minify_js', $__master);
+        if ($__on) {
+            $__min = preg_replace('/\.(css|js)$/i', '.min.$1', $path);
+            if (is_file(ROOT . $__min)) {
+                $path = $__min;
+            }
         }
     }
     // 版本号 + 程序版本一起参与，升级后浏览器一定拿到新文件
@@ -601,6 +608,27 @@ function _avatar_remote($hash, $email, $size, $source)
         return 'https://gravatar.com/avatar/' . $hash . '?d=mp&s=' . $size;
     }
     return 'https://cravatar.cn/avatar/' . $hash . '?d=mp&s=' . $size;
+}
+
+/** 头像远端域名（用于 preconnect / dns-prefetch，避免头像拖慢首屏） */
+function avatar_host()
+{
+    if (!opt_bool('avatar_show', true)) {
+        return '';
+    }
+    $source = (string)opt('avatar_source', 'cravatar');
+    if ($source === 'letter') {
+        return '';
+    }
+    if ($source === 'mirror') {
+        $base = trim((string)opt('gravatar_mirror', ''));
+        if ($base === '') {
+            $base = 'https://cravatar.cn';
+        }
+        $host = parse_url($base, PHP_URL_HOST);
+        return $host ? $host : 'cravatar.cn';
+    }
+    return $source === 'gravatar' ? 'gravatar.com' : 'cravatar.cn';
 }
 
 function paginate($page, $total, $per, $baseUrl)

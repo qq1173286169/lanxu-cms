@@ -1,4 +1,7 @@
 <?php
+if (!empty($post['cover']) && function_exists('lite_active') && !lite_active()) {
+    $GLOBALS['LCP_IMAGE'] = upload_url($post['cover']);
+}
 /** 文章详情（通用） */
 theme_include('header');
 $__content = $post['content'];
@@ -32,7 +35,7 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
           <span>💬 <?php echo $__commentCount; ?></span>
         </div>
         <?php if ($post['cover']): ?>
-          <figure class="article-cover"><img src="<?php echo e(upload_url($post['cover'])); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high"></figure>
+          <figure class="article-cover"><img src="<?php echo e(upload_url($post['cover'])); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high" decoding="async"></figure>
         <?php endif; ?>
       </header>
 

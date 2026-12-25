@@ -102,5 +102,35 @@ if (opt_bool('chat_enable', true)):
   ),
 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
 <script src="<?php echo e(asset('/assets/js/chat-widget.js')); ?>" defer></script>
-</script>
+<?php endif; ?>
+<?php
+/* ---------------- Cookie 合规提示 ---------------- */
+$__ckPath = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
+// 注意：不按 $_COOKIE 隐藏，否则开启整页缓存后，第一个访客的选择会被缓存给所有人。
+// 这里始终输出提示条，由 app.js 读取 moyu_cookie_consent 立即隐藏已选择过的访客。
+if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
+    $__ckUrl = trim((string)opt('cookie_policy_url', '/cookie-policy'));
+    if ($__ckUrl === '') { $__ckUrl = '/cookie-policy'; }
+    $__ckUrl = preg_match('#^https?://#i', $__ckUrl) ? $__ckUrl : site_url($__ckUrl);
+    $__ckDays = max(1, min(3650, (int)opt('cookie_expire_days', 180)));
+    $__ckPos = opt('cookie_position', 'bottom') === 'center' ? ' center' : '';
+?>
+<div class="cookie-banner<?php echo $__ckPos; ?>" id="cookieBanner" role="dialog" aria-live="polite" aria-label="<?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?>" data-days="<?php echo $__ckDays; ?>">
+  <div class="cookie-copy">
+    <strong><?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?></strong>
+    <p><?php echo nl2br(e(opt('cookie_text', t('本站使用必要的 Cookie 保持登录状态、记住语言与省流偏好，并让在线客服能连续对话。')))); ?></p>
+    <a href="<?php echo e($__ckUrl); ?>"><?php echo e(opt('cookie_more', t('查看 Cookie 政策'))); ?> →</a>
+  </div>
+  <div class="cookie-actions">
+    <button type="button" class="cookie-btn ghost" data-cookie="rejected"><?php echo e(opt('cookie_reject', t('仅必要'))); ?></button>
+    <button type="button" class="cookie-btn primary" data-cookie="accepted"><?php echo e(opt('cookie_accept', t('接受全部'))); ?></button>
+  </div>
+</div>
+<?php endif; ?>
+<?php if (opt_bool('cookie_enable', true)):
+    $__ckUrl2 = trim((string)opt('cookie_policy_url', '/cookie-policy'));
+    if ($__ckUrl2 === '') { $__ckUrl2 = '/cookie-policy'; }
+    $__ckUrl2 = preg_match('#^https?://#i', $__ckUrl2) ? $__ckUrl2 : site_url($__ckUrl2);
+?>
+<div class="footer-cookie"><a href="<?php echo e($__ckUrl2); ?>"><?php echo e(opt('cookie_more', t('Cookie 政策'))); ?></a></div>
 <?php endif; ?>

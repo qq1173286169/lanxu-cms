@@ -173,6 +173,9 @@ class Sitemap
         if (opt_bool('links_enable', true)) {
             $rows[] = array('loc' => site_url('/links'), 'lastmod' => date('c'), 'freq' => 'monthly', 'pri' => '0.3');
         }
+        if (opt_bool('cookie_enable', true)) {
+            $rows[] = array('loc' => site_url('/cookie-policy'), 'lastmod' => date('c'), 'freq' => 'yearly', 'pri' => '0.2');
+        }
         return $rows;
     }
 

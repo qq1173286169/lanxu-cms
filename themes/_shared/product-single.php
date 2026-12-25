@@ -1,4 +1,7 @@
 <?php
+if (!empty($post['cover']) && function_exists('lite_active') && !lite_active()) {
+    $GLOBALS['LCP_IMAGE'] = upload_url($post['cover']);
+}
 /** 产品详情（通用） */
 theme_include('header');
 $__gallery = array();
@@ -21,7 +24,7 @@ $__content = add_heading_anchors($__content);
 </div>
 <div class="product-detail">
   <div class="gallery">
-    <img src="<?php echo e(!empty($__gallery) ? upload_url($__gallery[0]) : asset('/assets/img/placeholder.svg')); ?>" alt="<?php echo e($post['title']); ?>">
+    <img src="<?php echo e(!empty($__gallery) ? upload_url($__gallery[0]) : asset('/assets/img/placeholder.svg')); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high" decoding="async">
     <?php if (count($__gallery) > 1): ?>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px">
         <?php foreach (array_slice($__gallery, 1, 8) as $__gi): ?>

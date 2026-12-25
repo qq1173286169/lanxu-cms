@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.5.0');
+define('APP_VERSION', '1.5.1');
 define('APP_NAME', 'MoYu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白

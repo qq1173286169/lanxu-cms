@@ -47,10 +47,6 @@ RedirectMatch 404 ^/\.(git|env|htaccess).*$
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
-    # 静态资源长缓存（文件名带版本号，可安全长缓存）
-    <FilesMatch "\.(css|js|png|jpg|jpeg|webp|svg|woff2|ico)$">
-        Header set Cache-Control "public, max-age=2592000"
-    </FilesMatch>
     <FilesMatch "\.(html|php)$">
         Header set Cache-Control "no-cache, must-revalidate"
     </FilesMatch>
@@ -72,20 +68,20 @@ Options -Indexes
 # ---------- 静态资源缓存与压缩（后台/前台都受益） ----------
 <IfModule mod_expires.c>
     ExpiresActive On
-    ExpiresByType text/css "access plus 7 days"
-    ExpiresByType application/javascript "access plus 7 days"
-    ExpiresByType image/png "access plus 7 days"
-    ExpiresByType image/jpeg "access plus 7 days"
-    ExpiresByType image/gif "access plus 7 days"
-    ExpiresByType image/webp "access plus 7 days"
-    ExpiresByType image/svg+xml "access plus 7 days"
+    ExpiresByType text/css "access plus 30 days"
+    ExpiresByType application/javascript "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/gif "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
     ExpiresByType image/x-icon "access plus 30 days"
     ExpiresByType font/woff2 "access plus 30 days"
     ExpiresByType application/font-woff2 "access plus 30 days"
 </IfModule>
 <IfModule mod_headers.c>
     <FilesMatch "\.(css|js|png|jpe?g|gif|webp|svg|ico|woff2?|ttf)$">
-        Header set Cache-Control "public, max-age=604800"
+        Header set Cache-Control "public, max-age=2592000, immutable"
     </FilesMatch>
 </IfModule>
 <IfModule mod_deflate.c>
