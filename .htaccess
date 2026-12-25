@@ -1,0 +1,70 @@
+# ============================================================
+#  MoYu CMS / 墨羽博客  Apache 伪静态与安全配置
+#  使用 Nginx 时请参考 docs/deploy.md 中的 server 段
+# ============================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # 若部署在子目录，把 RewriteBase 改成子目录，如 /blog/
+    RewriteBase /
+
+    # 强制 HTTPS（可选，开启前请确认证书已生效）
+    # RewriteCond %{HTTPS} off
+    # RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+
+    # 去掉 index.php 尾巴
+    RewriteCond %{THE_REQUEST} \s/+index\.php[\s?] [NC]
+    RewriteRule ^index\.php$ / [R=301,L]
+
+    # 静态资源与已存在文件直接返回
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # 其余全部交给单入口
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# ---------- 目录与文件保护 ----------
+<FilesMatch "\.(sql|log|lock|ini|sh|bak|swp|md|json|dist)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 禁止访问敏感目录（安装完成后 install 目录也应删除或改名）
+RedirectMatch 404 ^/(app|storage|config|lang|docs)/.*$
+RedirectMatch 404 ^/install/(schema\.sql|.*\.log)$
+RedirectMatch 404 ^/\.(git|env|htaccess).*$
+
+# ---------- 安全响应头 ----------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    # 静态资源长缓存（文件名带版本号，可安全长缓存）
+    <FilesMatch "\.(css|js|png|jpg|jpeg|webp|svg|woff2|ico)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+    <FilesMatch "\.(html|php)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>
+
+# ---------- 压缩 ----------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/javascript application/json image/svg+xml
+</IfModule>
+
+# ---------- 上传大小（按需调整） ----------
+<IfModule mod_php.c>
+    php_value upload_max_filesize 12M
+    php_value post_max_size 16M
+</IfModule>
+
+Options -Indexes

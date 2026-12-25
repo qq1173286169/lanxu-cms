@@ -1,0 +1,219 @@
+<?php
+/**
+ * 墨羽博客 - 附件上传（MIME + 扩展名双重校验、图片压缩 / WebP）
+ */
+class Uploader
+{
+    public static function allowedExts()
+    {
+        $raw = opt('upload_exts', 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,mp3,doc,docx,xls,xlsx,ppt,pptx,txt');
+        $list = array_filter(array_map('trim', explode(',', strtolower($raw))));
+        return $list ? $list : array('jpg', 'png', 'gif', 'webp');
+    }
+
+    public static function save($file, $postId = 0, $userId = 0)
+    {
+        if (!isset($file['tmp_name']) || $file['error'] !== UPLOAD_ERR_OK) {
+            return array('ok' => false, 'msg' => t('上传失败，错误码：%d', array(isset($file['error']) ? $file['error'] : -1)));
+        }
+        $maxMb = (float)opt('upload_max_size', 5);
+        if ($maxMb > 0 && $file['size'] > $maxMb * 1024 * 1024) {
+            return array('ok' => false, 'msg' => t('文件超过大小限制（%s MB）', array($maxMb)));
+        }
+        $name = isset($file['name']) ? $file['name'] : 'file';
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (!in_array($ext, self::allowedExts(), true)) {
+            return array('ok' => false, 'msg' => t('不允许的文件类型：%s', array($ext)));
+        }
+        if ($ext === 'php' || $ext === 'phtml' || $ext === 'phar' || $ext === 'htaccess') {
+            return array('ok' => false, 'msg' => t('危险文件类型已被拦截'));
+        }
+        $finfo = function_exists('finfo_open') ? finfo_open(FILEINFO_MIME_TYPE) : null;
+        $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : (isset($file['type']) ? $file['type'] : '');
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+        $deny = array('text/x-php', 'application/x-php', 'application/x-httpd-php', 'text/html', 'application/x-sh');
+        if (in_array($mime, $deny, true)) {
+            return array('ok' => false, 'msg' => t('文件内容类型不被允许'));
+        }
+        $dir = '/uploads/' . date('Y/m');
+        $absDir = ROOT . $dir;
+        if (!is_dir($absDir) && !@mkdir($absDir, 0755, true)) {
+            return array('ok' => false, 'msg' => t('无法创建上传目录，请检查 uploads 目录权限'));
+        }
+        $base = slugify(pathinfo($name, PATHINFO_FILENAME), 'file');
+        $base = mb_substr($base, 0, 60, 'UTF-8');
+        $filename = $base . '-' . substr(md5(uniqid('', true)), 0, 8) . '.' . $ext;
+        $target = $absDir . '/' . $filename;
+        if (!move_uploaded_file($file['tmp_name'], $target)) {
+            if (!@rename($file['tmp_name'], $target)) {
+                return array('ok' => false, 'msg' => t('文件写入失败，请检查目录权限'));
+            }
+        }
+        @chmod($target, 0644);
+        $width = 0;
+        $height = 0;
+        $isImage = in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp'), true);
+        if ($isImage) {
+            $info = @getimagesize($target);
+            if (!$info) {
+                @unlink($target);
+                return array('ok' => false, 'msg' => t('不是有效的图片文件'));
+            }
+            $width = (int)$info[0];
+            $height = (int)$info[1];
+            $maxW = (int)opt('image_max_width', 1600);
+            $quality = (int)opt('image_quality', 82);
+            if ($ext !== 'gif') {
+                $target = self::compress($target, $ext, $maxW, $quality);
+                if (opt_bool('image_webp') && $ext !== 'webp') {
+                    $webp = self::toWebp($target, $quality);
+                    if ($webp) {
+                        @unlink($target);
+                        $target = $webp;
+                        $ext = 'webp';
+                        $filename = pathinfo($target, PATHINFO_BASENAME);
+                    }
+                }
+            }
+        }
+        $rel = $dir . '/' . $filename;
+        $id = DB::insert('attachments', array(
+            'post_id' => (int)$postId, 'user_id' => (int)$userId, 'path' => $rel, 'url' => site_url($rel),
+            'name' => mb_substr($name, 0, 200), 'mime' => $mime, 'ext' => $ext,
+            'size' => filesize($target), 'width' => $width, 'height' => $height,
+            'created_at' => date('Y-m-d H:i:s'),
+        ));
+        audit('上传附件', '文件：' . $name . '（' . round(filesize($target) / 1024, 1) . ' KB）', 'attachment#' . $id);
+        return array('ok' => true, 'id' => $id, 'path' => $rel, 'url' => site_url($rel), 'msg' => t('上传成功'));
+    }
+
+    private static function compress($path, $ext, $maxW, $quality)
+    {
+        if (!function_exists('imagecreatetruecolor')) {
+            return $path;
+        }
+        $info = @getimagesize($path);
+        if (!$info) {
+            return $path;
+        }
+        $w = $info[0];
+        $h = $info[1];
+        switch ($ext) {
+            case 'jpg':
+            case 'jpeg':
+                $src = @imagecreatefromjpeg($path);
+                break;
+            case 'png':
+                $src = @imagecreatefrompng($path);
+                break;
+            case 'webp':
+                $src = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : null;
+                break;
+            default:
+                $src = null;
+        }
+        if (!$src) {
+            return $path;
+        }
+        if ($maxW > 0 && $w > $maxW) {
+            $nh = (int)round($h * $maxW / $w);
+            $dst = imagecreatetruecolor($maxW, $nh);
+            if ($ext === 'png') {
+                imagealphablending($dst, false);
+                imagesavealpha($dst, true);
+            }
+            imagecopyresampled($dst, $src, 0, 0, 0, 0, $maxW, $nh, $w, $h);
+            imagedestroy($src);
+            $src = $dst;
+        }
+        if ($ext === 'png') {
+            @imagepng($src, $path, 8);
+        } elseif ($ext === 'webp' && function_exists('imagewebp')) {
+            @imagewebp($src, $path, $quality);
+        } else {
+            @imagejpeg($src, $path, $quality);
+        }
+        imagedestroy($src);
+        return $path;
+    }
+
+    private static function toWebp($path, $quality)
+    {
+        if (!function_exists('imagewebp')) {
+            return null;
+        }
+        $info = @getimagesize($path);
+        if (!$info) {
+            return null;
+        }
+        $src = null;
+        switch ($info[2]) {
+            case IMAGETYPE_JPEG:
+                $src = @imagecreatefromjpeg($path);
+                break;
+            case IMAGETYPE_PNG:
+                $src = @imagecreatefrompng($path);
+                break;
+        }
+        if (!$src) {
+            return null;
+        }
+        $new = preg_replace('/\.[a-z0-9]+$/i', '.webp', $path);
+        $ok = @imagewebp($src, $new, $quality);
+        imagedestroy($src);
+        return $ok ? $new : null;
+    }
+
+    public static function delete($id, $removeFile = true)
+    {
+        $row = DB::one('SELECT * FROM ' . DB::table('attachments') . ' WHERE id=?', array($id));
+        if (!$row) {
+            return false;
+        }
+        if ($removeFile) {
+            $abs = ROOT . $row['path'];
+            if (is_file($abs)) {
+                @unlink($abs);
+            }
+        }
+        DB::delete('attachments', 'id=?', array($id));
+        audit('删除附件', '文件：' . $row['name'] . '（' . $row['path'] . '）', 'attachment#' . $id);
+        return true;
+    }
+
+    /**
+     * 删除文章时按设置决定是否保留附件
+     */
+    public static function handlePostDelete($postId)
+    {
+        $keep = opt_bool('keep_attachment_on_post_delete');
+        $rows = DB::all('SELECT * FROM ' . DB::table('attachments') . ' WHERE post_id=?', array($postId));
+        if ($keep) {
+            DB::update('attachments', array('post_id' => 0), 'post_id=:w_pid', array('w_pid' => $postId));
+            audit('保留附件', '文章 #' . $postId . ' 删除，按设置保留 ' . count($rows) . ' 个附件（转为未关联）', 'post#' . $postId);
+            return;
+        }
+        foreach ($rows as $r) {
+            $abs = ROOT . $r['path'];
+            if (is_file($abs)) {
+                @unlink($abs);
+            }
+        }
+        DB::delete('attachments', 'post_id=?', array($postId));
+        audit('清理附件', '文章 #' . $postId . ' 删除，同时删除 ' . count($rows) . ' 个附件', 'post#' . $postId);
+    }
+
+    public static function humanSize($bytes)
+    {
+        $bytes = (int)$bytes;
+        if ($bytes >= 1048576) {
+            return round($bytes / 1048576, 2) . ' MB';
+        }
+        if ($bytes >= 1024) {
+            return round($bytes / 1024, 1) . ' KB';
+        }
+        return $bytes . ' B';
+    }
+}

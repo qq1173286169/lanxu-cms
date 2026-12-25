@@ -1,0 +1,86 @@
+<?php
+/** 文章详情（通用） */
+theme_include('header');
+$__content = $post['content'];
+$__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decoding="async"', $__content);
+$__cat = $post['category_name'] ? array('name' => $post['category_name'], 'slug' => $post['category_slug']) : null;
+$__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE post_id=? AND status=\'approved\'', array($post['id']));
+?>
+<div class="breadcrumb">
+  <a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a>
+  <span>/</span>
+  <?php if ($__cat): ?><a href="<?php echo e(category_url($__cat)); ?>"><?php echo e($__cat['name']); ?></a><span>/</span><?php endif; ?>
+  <span><?php echo e($post['title']); ?></span>
+</div>
+
+<?php echo ad_slot('article_top'); ?>
+
+<div class="layout">
+  <div>
+    <article class="article">
+      <header class="article-header">
+        <h1><?php echo e($post['title']); ?></h1>
+        <div class="article-meta">
+          <span class="author">
+            <img src="<?php echo e(avatar_url(array('email' => isset($post['email']) ? $post['email'] : '', 'avatar' => isset($post['avatar']) ? $post['avatar'] : ''), 56)); ?>" alt="">
+            <?php echo e($post['nickname'] ? $post['nickname'] : $post['username']); ?>
+          </span>
+          <span>📅 <time datetime="<?php echo e(date('c', strtotime($post['published_at']))); ?>"><?php echo date_fmt($post['published_at'], 'Y-m-d'); ?></time></span>
+          <span>👁 <?php echo int_compact($post['views']); ?></span>
+          <span>⏱ <?php echo reading_time($post['content']); ?></span>
+          <span>💬 <?php echo $__commentCount; ?></span>
+        </div>
+        <?php if ($post['cover']): ?>
+          <figure class="article-cover"><img src="<?php echo e(upload_url($post['cover'])); ?>" alt="<?php echo e($post['title']); ?>" fetchpriority="high"></figure>
+        <?php endif; ?>
+      </header>
+
+      <div class="article-body" id="articleBody">
+        <?php echo $__content; ?>
+      </div>
+
+      <footer class="article-footer">
+        <?php if ($tags): ?>
+          <div class="article-tags">
+            <?php foreach ($tags as $__tg): ?>
+              <a href="<?php echo e(tag_url($__tg)); ?>">#<?php echo e($__tg['name']); ?></a>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+        <div class="article-actions">
+          <button class="action-btn <?php echo (int)$post['likes'] > 0 ? '' : ''; ?>" id="likeBtn" type="button" data-id="<?php echo (int)$post['id']; ?>" data-token="<?php echo e(Security::csrfToken()); ?>">♥ <span><?php echo (int)$post['likes']; ?></span></button>
+          <button class="action-btn" type="button" onclick="navigator.clipboard.writeText(location.href);this.textContent='<?php echo t('链接已复制'); ?>'">🔗 <?php echo t('复制链接'); ?></button>
+          <a class="action-btn" href="https://service.weibo.com/share/share.php?url=<?php echo urlencode(current_url()); ?>&title=<?php echo urlencode($post['title']); ?>" target="_blank" rel="nofollow noopener"><?php echo t('分享到微博'); ?></a>
+          <a class="action-btn" href="https://connect.qq.com/widget/shareqq/index.html?url=<?php echo urlencode(current_url()); ?>&title=<?php echo urlencode($post['title']); ?>" target="_blank" rel="nofollow noopener">QQ</a>
+          <?php if (opt('site_icp')): ?><span style="margin-left:auto;font-size:11.5px;color:var(--muted)"><?php echo icp_link(); ?></span><?php endif; ?>
+        </div>
+      </footer>
+    </article>
+
+    <div class="post-nav">
+      <?php if ($prev): ?>
+        <a href="<?php echo e(post_url($prev)); ?>"><span>← <?php echo t('上一篇'); ?></span><?php echo e($prev['title']); ?></a>
+      <?php else: ?><span></span><?php endif; ?>
+      <?php if ($next): ?>
+        <a class="next" href="<?php echo e(post_url($next)); ?>"><span><?php echo t('下一篇'); ?> →</span><?php echo e($next['title']); ?></a>
+      <?php endif; ?>
+    </div>
+
+    <?php echo ad_slot('article_bottom'); ?>
+
+    <?php if ($related): ?>
+      <div class="related">
+        <div class="section-head"><h2><?php echo t('相关推荐'); ?></h2></div>
+        <div class="related-grid">
+          <?php foreach ($related as $__rp): ?>
+            <a href="<?php echo e(post_url($__rp)); ?>"><?php echo e($__rp['title']); ?></a>
+          <?php endforeach; ?>
+        </div>
+      </div>
+    <?php endif; ?>
+
+    <?php partial('comments', array('post' => $post, 'comments' => $comments)); ?>
+  </div>
+  <?php partial('sidebar'); ?>
+</div>
+<?php theme_include('footer'); ?>

@@ -1,0 +1,93 @@
+(function () {
+  var menuBtn = document.getElementById('menuBtn');
+  var sidebar = document.getElementById('sidebar');
+  if (menuBtn && sidebar) {
+    menuBtn.addEventListener('click', function () { sidebar.classList.toggle('open'); });
+    document.addEventListener('click', function (e) {
+      if (window.innerWidth <= 960 && sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== menuBtn) {
+        sidebar.classList.remove('open');
+      }
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-confirm]');
+    if (!el) return;
+    if (!window.confirm(el.getAttribute('data-confirm'))) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-clear-cache]');
+    if (!btn) return;
+    e.preventDefault();
+    btn.disabled = true;
+    fetch(window.MY_ADMIN.url + '?ajax=clear-cache', { headers: { 'X-CSRF-TOKEN': window.MY_ADMIN.token } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { alert(d.msg); btn.disabled = false; })
+      .catch(function () { alert('请求失败'); btn.disabled = false; });
+  });
+
+  // 标题 -> 别名自动生成
+  var titleInput = document.getElementById('postTitle');
+  var slugInput = document.getElementById('postSlug');
+  if (titleInput && slugInput) {
+    titleInput.addEventListener('blur', function () {
+      if (slugInput.value.trim() !== '') return;
+      var v = titleInput.value.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-\u4e00-\u9fa5]/g, '');
+      slugInput.value = v.slice(0, 80);
+    });
+  }
+
+  // 字数统计
+  var counter = document.getElementById('charCount');
+  var contentField = document.getElementById('contentArea') || document.getElementById('contentHtml');
+  if (counter && contentField) {
+    var count = function () {
+      var text = (contentField.innerText || contentField.value || '').replace(/\s/g, '');
+      counter.textContent = text.length + ' 字';
+    };
+    contentField.addEventListener('input', count);
+    count();
+  }
+
+  // 上传（封面 / 编辑器）
+  window.uploadFile = function (file, cb) {
+    var fd = new FormData();
+    fd.append('file', file);
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', window.MY_ADMIN.url + '?ajax=upload');
+    xhr.setRequestHeader('X-CSRF-TOKEN', window.MY_ADMIN.token);
+    xhr.onload = function () {
+      try { cb(JSON.parse(xhr.responseText)); } catch (err) { cb({ ok: false, msg: '上传失败' }); }
+    };
+    xhr.onerror = function () { cb({ ok: false, msg: '网络错误' }); };
+    xhr.send(fd);
+  };
+
+  document.querySelectorAll('[data-upload-target]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var target = document.getElementById(input.getAttribute('data-upload-target'));
+      var preview = document.getElementById(input.getAttribute('data-preview') || '');
+      input.disabled = true;
+      window.uploadFile(file, function (res) {
+        input.disabled = false;
+        if (!res.ok) { alert(res.msg || '上传失败'); return; }
+        if (target) target.value = res.path;
+        if (preview) { preview.src = res.url; preview.style.display = 'block'; }
+      });
+      input.value = '';
+    });
+  });
+
+  // 设置页锚点高亮
+  var hash = location.hash;
+  if (hash) {
+    var tab = document.querySelector('.tabs a[href="' + hash + '"]');
+    if (tab) tab.classList.add('active');
+  }
+})();

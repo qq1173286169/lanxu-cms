@@ -1,0 +1,192 @@
+<?php
+/**
+ * 墨羽博客 - 后台入口
+ */
+require dirname(__DIR__) . '/app/bootstrap.php';
+
+$p = get_val('p', 'dashboard');
+$pages = array('dashboard', 'posts', 'post-edit', 'categories', 'comments', 'attachments', 'ads', 'links', 'users', 'logs', 'settings', 'optimize', 'profile');
+if (!in_array($p, $pages, true)) {
+    $p = 'dashboard';
+}
+
+/* ---------------- 退出 ---------------- */
+if ($p === 'profile' && get_val('action') === 'logout') {
+    if (isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
+        Auth::logout();
+    }
+    redirect('/admin/login');
+}
+
+/* ---------------- 登录 ---------------- */
+if (!Auth::isAdmin()) {
+    $error = '';
+    if (is_post()) {
+        if (!Security::csrfCheck()) {
+            $error = t('表单已过期，请刷新后重试');
+        } elseif (Security::throttle('admin_login', 8, 600) === false) {
+            $error = t('尝试过于频繁，请 10 分钟后再试');
+        } else {
+            $res = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : false);
+            if ($res[0]) {
+                if (Auth::isAdmin()) {
+                    redirect('/admin/');
+                }
+                Auth::logout();
+                $error = t('该账号没有后台访问权限');
+            } else {
+                $error = $res[1];
+            }
+        }
+    }
+    $loginView = dirname(__DIR__) . '/admin/login.php';
+    include $loginView;
+    exit;
+}
+
+/* ---------------- 全局 CSRF 校验 ---------------- */
+if (is_post() && !Security::csrfCheck()) {
+    flash('error', t('安全令牌校验失败，请重试'));
+    redirect('/admin/index.php?p=' . $p);
+}
+
+/* ---------------- AJAX：上传 ---------------- */
+if ($p === 'upload' || isset($_GET['ajax'])) {
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'upload') {
+        if (!Auth::isAdmin()) {
+            json_out(array('ok' => false, 'msg' => t('未登录')), 401);
+        }
+        $res = Uploader::save(isset($_FILES['file']) ? $_FILES['file'] : array(), (int)(isset($_POST['post_id']) ? $_POST['post_id'] : 0), (int)Auth::user()['id']);
+        json_out($res);
+    }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'clear-cache') {
+        $ok = Cache::flush();
+        audit('清理缓存', '驱动：' . Cache::status() . '；结果：' . ($ok ? '成功' : '失败'), 'cache');
+        json_out(array('ok' => $ok, 'msg' => $ok ? t('缓存已清理') : t('清理失败')));
+    }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'stats') {
+        $st = Cache::stats();
+        json_out(array('ok' => true, 'driver' => Cache::status(), 'files' => $st['files'], 'size' => Uploader::humanSize($st['size']), 'error' => Cache::lastError));
+    }
+}
+
+$user = Auth::user();
+
+function badge_status($s)
+{
+    $map = array(
+        'publish' => array('已发布', 'green'), 'draft' => array('草稿', 'orange'), 'private' => array('私密', ''),
+        'approved' => array('已通过', 'green'), 'pending' => array('待审核', 'orange'), 'spam' => array('垃圾', 'red'),
+        'admin' => array('超级管理员', 'red'), 'editor' => array('编辑', 'orange'), 'subscriber' => array('订阅者', ''),
+    );
+    $row = isset($map[$s]) ? $map[$s] : array($s, '');
+    return '<span class="pill ' . $row[1] . '">' . e(t($row[0])) . '</span>';
+}
+
+function admin_pager($page, $total, $per, $base)
+{
+    $pages = max(1, (int)ceil($total / max(1, $per)));
+    if ($pages <= 1) {
+        return '';
+    }
+    $sep = strpos($base, '?') === false ? '?' : '&';
+    $html = '<div class="pager">';
+    for ($i = 1; $i <= $pages; $i++) {
+        if ($pages > 12 && $i > 3 && $i < $pages - 2 && abs($i - $page) > 1) {
+            if ($i === 4) {
+                $html .= '<span>…</span>';
+            }
+            continue;
+        }
+        $html .= $i === $page ? '<span class="current">' . $i . '</span>' : '<a href="' . e($base . $sep . 'page=' . $i) . '">' . $i . '</a>';
+    }
+    $html .= '</div>';
+    return $html;
+}
+
+$counts = array(
+    'posts' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'post\''),
+    'products' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'product\''),
+    'comments_pending' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'pending\''),
+    'attachments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments')),
+);
+$titleMap = array(
+    'dashboard' => t('控制台'), 'posts' => t('文章管理'), 'post-edit' => t('编辑内容'),
+    'categories' => t('分类管理'), 'comments' => t('评论审核'), 'attachments' => t('附件管理'),
+    'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
+    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'),
+    'profile' => t('个人资料'),
+);
+$pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
+$pageFile = __DIR__ . '/pages/' . $p . '.php';
+?>
+<!doctype html>
+<html lang="<?php echo locale() === 'en' ? 'en' : 'zh-CN'; ?>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title><?php echo e($pageTitle); ?> - <?php echo e(opt('site_name')); ?></title>
+<link rel="stylesheet" href="<?php echo e(asset('/admin/assets/admin.css')); ?>">
+<link rel="icon" href="<?php echo e(opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/assets/img/favicon.svg')); ?>">
+<script>window.MY_ADMIN={url:'<?php echo e(site_url('/admin/index.php')); ?>',token:'<?php echo e(Security::csrfToken()); ?>'};</script>
+</head>
+<body class="admin-body">
+<aside class="sidebar" id="sidebar">
+  <div class="side-brand">
+    <a href="<?php echo e(site_url('/admin/')); ?>">
+      <span class="brand-logo">墨</span>
+      <span class="brand-text"><?php echo e(opt('site_name')); ?><small>MoYu CMS v<?php echo APP_VERSION; ?></small></span>
+    </a>
+  </div>
+  <nav class="side-nav">
+    <div class="nav-group"><?php echo t('内容'); ?></div>
+    <a class="nav-link <?php echo $p === 'dashboard' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=dashboard')); ?>"><i class="ico">▤</i><?php echo t('控制台'); ?></a>
+    <a class="nav-link <?php echo in_array($p, array('posts', 'post-edit'), true) ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts')); ?>"><i class="ico">✎</i><?php echo t('文章管理'); ?><span class="badge"><?php echo $counts['posts']; ?></span></a>
+    <a class="nav-link <?php echo (get_val('type') === 'product' && $p === 'posts') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><i class="ico">◈</i><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
+    <a class="nav-link <?php echo $p === 'categories' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=categories')); ?>"><i class="ico">☰</i><?php echo t('分类管理'); ?></a>
+    <a class="nav-link <?php echo $p === 'comments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=comments')); ?>"><i class="ico">💬</i><?php echo t('评论审核'); ?><?php if ($counts['comments_pending']): ?><span class="badge warn"><?php echo $counts['comments_pending']; ?></span><?php endif; ?></a>
+    <a class="nav-link <?php echo $p === 'attachments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=attachments')); ?>"><i class="ico">🖼</i><?php echo t('附件管理'); ?><span class="badge"><?php echo $counts['attachments']; ?></span></a>
+    <a class="nav-link <?php echo $p === 'ads' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=ads')); ?>"><i class="ico">▣</i><?php echo t('广告位'); ?></a>
+    <a class="nav-link <?php echo $p === 'links' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=links')); ?>"><i class="ico">🔗</i><?php echo t('友情链接'); ?></a>
+    <div class="nav-group"><?php echo t('系统'); ?></div>
+    <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><i class="ico">⚙</i><?php echo t('系统设置'); ?></a>
+    <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><i class="ico">⚡</i><?php echo t('数据库优化'); ?></a>
+    <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><i class="ico">👤</i><?php echo t('用户管理'); ?></a>
+    <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><i class="ico">📋</i><?php echo t('安全审计'); ?></a>
+    <div class="side-foot">
+      <a href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('访问站点'); ?> ↗</a>
+      <a href="<?php echo e(admin_url('p=profile&action=logout&_token=' . urlencode(Security::csrfToken()))); ?>"><?php echo t('退出登录'); ?></a>
+    </div>
+  </nav>
+</aside>
+<div class="main">
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="menu">☰</button>
+    <div class="crumb"><a href="<?php echo e(admin_url()); ?>"><?php echo t('后台'); ?></a> / <span><?php echo e($pageTitle); ?></span></div>
+    <div class="top-right">
+      <a class="top-link" href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('查看站点'); ?></a>
+      <a class="top-link" href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
+      <div class="user-chip"><img src="<?php echo e(avatar_url($user, 64)); ?>" alt=""><span><?php echo e($user['nickname'] ? $user['nickname'] : $user['username']); ?><small><?php echo e($user['last_login_ip']); ?></small></span></div>
+    </div>
+  </header>
+  <div class="content">
+    <?php foreach (flash_get() as $f): ?>
+      <div class="toast <?php echo e($f['type']); ?>"><?php echo e($f['msg']); ?></div>
+    <?php endforeach; ?>
+    <?php
+    if (is_file($pageFile)) {
+        include $pageFile;
+    } else {
+        echo '<div class="card">' . t('页面不存在') . '</div>';
+    }
+    ?>
+  </div>
+  <footer class="admin-foot">MoYu CMS v<?php echo APP_VERSION; ?> · PHP <?php echo PHP_VERSION; ?> · <?php echo t('当前缓存驱动'); ?>: <?php echo e(Cache::status()); ?> · IP <?php echo e(Security::ip()); ?></footer>
+</div>
+<script src="<?php echo e(asset('/admin/assets/admin.js')); ?>"></script>
+<?php if (is_file(__DIR__ . '/assets/editor.js') && in_array($p, array('post-edit'), true)): ?>
+<script src="<?php echo e(asset('/admin/assets/editor.js')); ?>"></script>
+<?php endif; ?>
+</body>
+</html>

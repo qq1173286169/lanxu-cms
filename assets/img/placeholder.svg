@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="cover placeholder">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e2ecfa"/><stop offset="1" stop-color="#e0f6f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#g)"/>
+  <g fill="none" stroke="#8caacd" stroke-width="6" stroke-linejoin="round">
+    <rect x="300" y="150" width="200" height="150" rx="14"/>
+    <circle cx="352" cy="192" r="18" fill="#8caacd" stroke="none"/>
+    <path d="M312 288l70-72 40 44 30-26 40 54z" fill="#a0bed7" stroke="none"/>
+  </g>
+  <text x="400" y="340" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" fill="#8caacd" text-anchor="middle" letter-spacing="3">MOYU CMS</text>
+</svg>

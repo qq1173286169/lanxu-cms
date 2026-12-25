@@ -1,0 +1,510 @@
+<?php
+/**
+ * 墨羽博客 - 前台入口
+ */
+require __DIR__ . '/app/bootstrap.php';
+
+$uri = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
+$uri = '/' . trim(rawurldecode($uri), '/');
+$base = rtrim(str_replace('\\', '/', dirname(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/index.php')), '/');
+if ($base !== '' && strpos($uri, $base) === 0) {
+    $uri = substr($uri, strlen($base));
+}
+if ($uri === '') {
+    $uri = '/';
+}
+$page = max(1, (int)get_val('page', 1));
+
+/* ---------------- 页面缓存 ---------------- */
+$cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
+    && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
+$pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale());
+if ($cacheable) {
+    $cached = Cache::get($pageKey);
+    if ($cached !== null) {
+        header('X-Cache: HIT');
+        echo $cached;
+        exit;
+    }
+}
+ob_start();
+register_shutdown_function(function () use ($cacheable, $pageKey) {
+    if (ob_get_level() < 1) {
+        return;
+    }
+    $html = ob_get_clean();
+    if ($html === false) {
+        return;
+    }
+    $code = http_response_code();
+    if ($cacheable && ($code === 200 || $code === false)) {
+        Cache::set($pageKey, $html, (int)opt('page_cache_ttl', 600));
+    }
+    echo sanitize_output($html);
+});
+
+$GLOBALS['PAGE'] = array('type' => 'home', 'title' => '', 'data' => array());
+
+/* ---------------- 站点地图 / SEO 文件 ---------------- */
+if ($uri === '/sitemap.xml') {
+    header('Content-Type: application/xml; charset=utf-8');
+    echo Sitemap::xml();
+    exit;
+}
+if ($uri === '/robots.txt') {
+    header('Content-Type: text/plain; charset=utf-8');
+    $txt = trim(opt('robots_text', ''));
+    if ($txt === '') {
+        $txt = "User-agent: *\nDisallow: /admin/\nDisallow: /install/\nAllow: /\n\nSitemap: " . site_url('/sitemap.xml');
+    }
+    echo $txt;
+    exit;
+}
+if ($uri === '/rss.xml' || $uri === '/feed') {
+    header('Content-Type: application/rss+xml; charset=utf-8');
+    $posts = get_posts(array('limit' => 20));
+    echo '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>';
+    echo '<title>' . htmlspecialchars(opt('site_name'), ENT_XML1) . '</title>';
+    echo '<link>' . site_url('/') . '</link><description>' . htmlspecialchars(opt('site_description'), ENT_XML1) . '</description>';
+    echo '<language>' . (locale() === 'en' ? 'en-us' : 'zh-cn') . '</language>';
+    foreach ($posts as $p) {
+        echo '<item><title>' . htmlspecialchars($p['title'], ENT_XML1) . '</title>';
+        echo '<link>' . post_url($p) . '</link><guid>' . post_url($p) . '</guid>';
+        echo '<pubDate>' . date('r', strtotime($p['published_at'] ? $p['published_at'] : $p['created_at'])) . '</pubDate>';
+        echo '<description><![CDATA[' . excerpt($p, 300) . ']]></description></item>';
+    }
+    echo '</channel></rss>';
+    exit;
+}
+if ($uri === '/manifest.webmanifest') {
+    header('Content-Type: application/manifest+json; charset=utf-8');
+    $icon = opt('pwa_icon') ? upload_url(opt('pwa_icon')) : asset('/assets/img/icon-512.png');
+    echo json_encode(array(
+        'name' => opt('pwa_name', opt('site_name')),
+        'short_name' => opt('pwa_short_name', opt('site_name')),
+        'description' => opt('site_description'),
+        'start_url' => site_url('/'),
+        'scope' => site_url('/'),
+        'display' => 'standalone',
+        'background_color' => opt('pwa_bg_color', '#ffffff'),
+        'theme_color' => opt('pwa_theme_color', theme_color()),
+        'lang' => locale(),
+        'icons' => array(
+            array('src' => $icon, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any maskable'),
+            array('src' => $icon, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'),
+        ),
+    ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+if ($uri === '/sw.js') {
+    header('Content-Type: application/javascript; charset=utf-8');
+    header('Service-Worker-Allowed: /');
+    $ver = opt('static_version', '1');
+    $offline = site_url('/offline.html');
+    echo "const CACHE='moyu-v{$ver}';\n";
+    echo "const OFFLINE='" . $offline . "';\n";
+    echo "const PRECACHE=['" . site_url('/') . "','" . asset('/assets/css/app.css') . "','" . asset('/assets/js/app.js') . "','" . $offline . "'];\n";
+    echo <<<'JS'
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PRECACHE).catch(()=>{})))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{
+  const req=e.request; if(req.method!=='GET') return;
+  const url=new URL(req.url);
+  if(url.pathname.startsWith('/admin')||url.pathname.startsWith('/install')) return;
+  if(req.mode==='navigate'){
+    e.respondWith(fetch(req).then(r=>{const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp));return r;}).catch(()=>caches.match(req).then(r=>r||caches.match(OFFLINE))));
+    return;
+  }
+  if(/\.(css|js|png|jpg|jpeg|webp|svg|woff2?|gif|ico)$/.test(url.pathname)){
+    e.respondWith(caches.match(req).then(r=>r||fetch(req).then(res=>{const cp=res.clone();caches.open(CACHE).then(c=>c.put(req,cp));return res;}).catch(()=>r)));
+  }
+});
+JS;
+    exit;
+}
+if ($uri === '/sitemap.html') {
+    Seo::title(t('网站地图'));
+    Seo::$desc = t('站点全部内容索引，便于搜索引擎抓取与访客浏览。');
+    theme_view('sitemap', array('content' => Sitemap::html()));
+    exit;
+}
+if ($uri === '/offline.html') {
+    Seo::title(t('离线模式'));
+    theme_view('offline', array());
+    exit;
+}
+
+/* ---------------- 用户中心 ---------------- */
+if ($uri === '/login') {
+    if (Auth::check()) {
+        redirect('/');
+    }
+    $error = '';
+    if (is_post()) {
+        if (!Security::csrfCheck()) {
+            $error = t('表单已过期，请刷新后重试');
+        } elseif (Security::throttle('login', 10, 600) === false) {
+            $error = t('操作过于频繁，请稍后再试');
+        } else {
+            list($ok, $msg) = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : '', isset($_POST['remember']));
+            if ($ok) {
+                $to = get_val('redirect', '/');
+                redirect(strpos($to, '//') === false ? $to : '/');
+            }
+            $error = $msg;
+        }
+    }
+    Seo::title(t('登录'));
+    Seo::$noindex = true;
+    theme_view('login', array('error' => $error));
+    exit;
+}
+if ($uri === '/register') {
+    if (Auth::check()) {
+        redirect('/');
+    }
+    $error = '';
+    if (is_post()) {
+        if (!Security::csrfCheck()) {
+            $error = t('表单已过期，请刷新后重试');
+        } elseif (Security::throttle('register', 5, 600) === false) {
+            $error = t('注册过于频繁，请稍后再试');
+        } else {
+            $res = Auth::register(post_val('username'), post_val('email'), isset($_POST['password']) ? (string)$_POST['password'] : '');
+            if ($res[0]) {
+                Auth::login(post_val('username'), isset($_POST['password']) ? (string)$_POST['password'] : '');
+                flash('success', t('注册成功，欢迎加入'));
+                redirect('/');
+            }
+            $error = $res[1];
+        }
+    }
+    Seo::title(t('注册'));
+    Seo::$noindex = true;
+    theme_view('register', array('error' => $error));
+    exit;
+}
+if ($uri === '/logout') {
+    Auth::logout();
+    redirect('/');
+}
+if ($uri === '/profile') {
+    Auth::requireLogin();
+    $u = Auth::user();
+    if (is_post() && Security::csrfCheck()) {
+        $data = array(
+            'nickname' => mb_substr(post_val('nickname'), 0, 60),
+            'email' => post_val('email'),
+            'bio' => mb_substr(post_val('bio'), 0, 255),
+        );
+        if (post_val('password') !== '') {
+            if (mb_strlen(post_val('password')) < 6) {
+                flash('error', t('密码至少 6 位'));
+                redirect('/profile');
+            }
+            $data['password'] = Security::hash(post_val('password'));
+        }
+        DB::update('users', $data, 'id=:w_id', array('w_id' => $u['id']));
+        audit('修改个人资料', '昵称：' . $data['nickname'] . '；邮箱：' . $data['email'], 'user#' . $u['id']);
+        flash('success', t('资料已更新'));
+        redirect('/profile');
+    }
+    $comments = DB::all('SELECT c.*, p.title, p.slug FROM ' . DB::table('comments') . ' c LEFT JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id WHERE c.user_id=? ORDER BY c.id DESC LIMIT 50', array($u['id']));
+    $bindings = DB::all('SELECT * FROM ' . DB::table('oauth_users') . ' WHERE user_id=?', array($u['id']));
+    Seo::title(t('个人中心'));
+    Seo::$noindex = true;
+    theme_view('profile', array('user' => $u, 'comments' => $comments, 'bindings' => $bindings));
+    exit;
+}
+
+/* ---------------- 第三方登录 ---------------- */
+if (preg_match('#^/oauth/(qq|wechat|weibo)(/callback)?$#', $uri, $m)) {
+    $p = $m[1];
+    if (!OAuth::enabled($p)) {
+        flash('error', t('%s 登录尚未配置', array(OAuth::label($p))));
+        redirect('/login');
+    }
+    if (empty($m[2])) {
+        header('Location: ' . OAuth::authUrl($p));
+        exit;
+    }
+    if (!OAuth::checkState($p)) {
+        flash('error', t('授权状态校验失败，请重新发起登录'));
+        redirect('/login');
+    }
+    $code = get_val('code');
+    if ($code === '') {
+        flash('error', t('未获取到授权码，可能已取消授权'));
+        redirect('/login');
+    }
+    $info = OAuth::fetchUser($p, $code);
+    if (empty($info['ok'])) {
+        flash('error', $info['msg']);
+        redirect('/login');
+    }
+    $res = OAuth::bindOrLogin($p, $info);
+    if (empty($res['ok'])) {
+        flash('error', $res['msg']);
+        redirect('/login');
+    }
+    flash('success', t('登录成功'));
+    redirect('/');
+}
+
+/* ---------------- 评论提交 ---------------- */
+if ($uri === '/comment' && is_post()) {
+    $back = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : site_url('/');
+    if (!Security::csrfCheck()) {
+        flash('error', t('表单已过期，请刷新后重试'));
+        redirect($back);
+    }
+    if (opt('comment_moderation', 'guest') === 'closed') {
+        flash('error', t('本站已关闭评论'));
+        redirect($back);
+    }
+    $postId = (int)post_val('post_id');
+    $post = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE id=? AND status=\'publish\' LIMIT 1', array($postId));
+    if (!$post) {
+        flash('error', t('文章不存在或已下线'));
+        redirect($back);
+    }
+    if ((int)$post['allow_comment'] !== 1) {
+        flash('error', t('该文章已关闭评论'));
+        redirect($back);
+    }
+    if (post_val('hp') !== '' || post_val('js_token') === '') {
+        flash('error', t('评论被识别为垃圾内容'));
+        redirect($back);
+    }
+    $interval = (int)opt('comment_interval', 30);
+    if ($interval > 0 && Security::throttle('comment', 1, $interval) === false) {
+        flash('error', t('评论太频繁，请 %d 秒后再试', array($interval)));
+        redirect($back);
+    }
+    $content = Security::cleanHtml(post_val('content'), 'comment');
+    $text = Security::plain($content);
+    if (mb_strlen($text) < 2) {
+        flash('error', t('评论内容太短'));
+        redirect($back);
+    }
+    if (mb_strlen($text) > 2000) {
+        flash('error', t('评论内容过长'));
+        redirect($back);
+    }
+    $u = Auth::user();
+    $author = $u ? ($u['nickname'] ? $u['nickname'] : $u['username']) : post_val('author');
+    $email = $u ? $u['email'] : post_val('email');
+    if (!$u && (mb_strlen($author) < 1 || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
+        flash('error', t('请填写昵称和有效邮箱'));
+        redirect($back);
+    }
+    $status = 'approved';
+    $mod = opt('comment_moderation', 'guest');
+    if ($mod === 'all') {
+        $status = 'pending';
+    } elseif ($mod === 'guest' && !$u) {
+        $status = 'pending';
+    }
+    $black = trim(opt('comment_keywords_blacklist', ''));
+    if ($black !== '') {
+        foreach (preg_split('/[\r\n,，]+/', $black) as $kw) {
+            $kw = trim($kw);
+            if ($kw !== '' && mb_stripos($text, $kw) !== false) {
+                $status = 'spam';
+                break;
+            }
+        }
+    }
+    if (mb_substr_count(strtolower($text), 'http') > 2) {
+        $status = 'spam';
+    }
+    $id = DB::insert('comments', array(
+        'post_id' => $postId, 'user_id' => $u ? (int)$u['id'] : 0, 'parent_id' => (int)post_val('parent_id'),
+        'author' => mb_substr($author, 0, 60), 'email' => mb_substr($email, 0, 120),
+        'website' => mb_substr(post_val('website'), 0, 255), 'content' => $content,
+        'ip' => Security::ip(), 'ua' => mb_substr(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', 0, 255),
+        'status' => $status, 'created_at' => date('Y-m-d H:i:s'),
+    ));
+    audit('提交评论', '文章《' . $post['title'] . '》；状态：' . $status . '；内容：' . mb_substr($text, 0, 100), 'comment#' . $id);
+    flash($status === 'approved' ? 'success' : 'info', $status === 'approved' ? t('评论发布成功') : t('评论已提交，审核通过后展示'));
+    redirect(post_url($post) . '#comments');
+}
+
+/* ---------------- 点赞接口 ---------------- */
+if ($uri === '/api/like' && is_post()) {
+    if (!Security::csrfCheck()) {
+        json_out(array('ok' => false, 'msg' => t('校验失败')), 403);
+    }
+    $id = (int)post_val('id');
+    DB::run('UPDATE ' . DB::table('posts') . ' SET likes=likes+1 WHERE id=?', array($id));
+    json_out(array('ok' => true, 'likes' => (int)DB::val('SELECT likes FROM ' . DB::table('posts') . ' WHERE id=?', array($id))));
+}
+
+/* ---------------- 文章详情 ---------------- */
+if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#', $uri, $m) || preg_match('#^/product/([^/]+)$#', $uri, $m)) {
+    $post = find_post($m[1]);
+    if (!$post || $post['status'] !== 'publish') {
+        $post = null;
+    }
+    if ($post) {
+        $seg = explode('/', trim($m[0], '/'));
+        $expect = $seg[0] === 'page' ? 'page' : ($seg[0] === 'product' ? 'product' : 'post');
+        if ($post['type'] !== $expect) {
+            $post = null;
+        }
+    }
+    if (!$post) {
+        http_response_code(404);
+        Seo::title(t('页面不存在'));
+        theme_view('404', array());
+        exit;
+    }
+    if ($post['type'] === 'post') {
+        DB::run('UPDATE ' . DB::table('posts') . ' SET views=views+1 WHERE id=?', array($post['id']));
+    }
+    Seo::title($post['seo_title'] !== '' ? $post['seo_title'] : $post['title']);
+    Seo::$desc = $post['seo_description'] !== '' ? $post['seo_description'] : excerpt($post, 160);
+    $tags = post_tags($post['id']);
+    $kw = array();
+    foreach ($tags as $tg) {
+        $kw[] = $tg['name'];
+    }
+    Seo::$keywords = $post['seo_keywords'] !== '' ? $post['seo_keywords'] : implode(',', $kw);
+    Seo::$canonical = $post['canonical'] !== '' ? $post['canonical'] : post_url($post);
+    Seo::$type = $post['type'] === 'post' ? 'article' : 'website';
+    Seo::$image = $post['cover'];
+    Seo::$published = $post['published_at'];
+    Seo::$updated = $post['updated_at'];
+    if (opt_bool('seo_jsonld')) {
+        Seo::$schema = array(
+            '@context' => 'https://schema.org',
+            '@type' => $post['type'] === 'product' ? 'Product' : 'BlogPosting',
+            'headline' => $post['title'],
+            'description' => Seo::$desc,
+            'image' => $post['cover'] ? upload_url($post['cover']) : '',
+            'datePublished' => $post['published_at'] ? date('c', strtotime($post['published_at'])) : '',
+            'dateModified' => $post['updated_at'] ? date('c', strtotime($post['updated_at'])) : '',
+            'author' => array('@type' => 'Person', 'name' => $post['nickname'] ? $post['nickname'] : $post['username']),
+            'publisher' => array('@type' => 'Organization', 'name' => opt('site_name')),
+            'mainEntityOfPage' => array('@type' => 'WebPage', '@id' => Seo::$canonical),
+        );
+    }
+    if ($post['type'] === 'page') {
+        theme_view('page', array('post' => $post));
+        exit;
+    }
+    if ($post['type'] === 'product') {
+        theme_view('product-single', array('post' => $post));
+        exit;
+    }
+    $prev = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' AND published_at<? ORDER BY published_at DESC LIMIT 1', array($post['published_at']));
+    $next = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' AND published_at>? ORDER BY published_at ASC LIMIT 1', array($post['published_at']));
+    $comments = DB::all('SELECT * FROM ' . DB::table('comments') . ' WHERE post_id=? AND status=\'approved\' ORDER BY id ASC LIMIT 500', array($post['id']));
+    theme_view('single', array(
+        'post' => $post, 'tags' => $tags, 'prev' => $prev, 'next' => $next,
+        'comments' => $comments, 'related' => related_posts($post, 4),
+    ));
+    exit;
+}
+
+/* ---------------- 归档 / 分类 / 标签 / 搜索 / 产品 ---------------- */
+if ($uri === '/products') {
+    $total = count_posts(array('type' => 'product'));
+    $per = (int)opt('posts_per_page', 10);
+    $list = get_posts(array('type' => 'product', 'limit' => $per, 'offset' => ($page - 1) * $per, 'orderby' => 'p.is_top DESC, p.id DESC'));
+    Seo::title(t('产品中心'));
+    Seo::$desc = opt('site_name') . ' ' . t('产品展示与解决方案');
+    theme_view('product-list', array('posts' => $list, 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/products')));
+    exit;
+}
+if (preg_match('#^/category/([^/]+)$#', $uri, $m)) {
+    $cat = DB::one('SELECT * FROM ' . DB::table('categories') . ' WHERE slug=? LIMIT 1', array($m[1]));
+    if (!$cat) {
+        http_response_code(404);
+        Seo::title(t('分类不存在'));
+        theme_view('404', array());
+        exit;
+    }
+    $per = (int)opt('posts_per_page', 10);
+    $total = count_posts(array('category' => $cat['id']));
+    $list = get_posts(array('category' => $cat['id'], 'limit' => $per, 'offset' => ($page - 1) * $per));
+    Seo::title($cat['seo_title'] !== '' ? $cat['seo_title'] : $cat['name']);
+    Seo::$desc = $cat['seo_description'] !== '' ? $cat['seo_description'] : ($cat['description'] ? $cat['description'] : opt('site_description'));
+    Seo::$keywords = $cat['seo_keywords'];
+    Seo::$canonical = category_url($cat);
+    if ($page > 1) {
+        Seo::$canonical = '';
+        Seo::$noindex = false;
+    }
+    theme_view('archive', array('posts' => $list, 'title' => $cat['name'], 'desc' => $cat['description'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => category_url($cat), 'kind' => 'category'));
+    exit;
+}
+if (preg_match('#^/tag/([^/]+)$#', $uri, $m)) {
+    $tag = DB::one('SELECT * FROM ' . DB::table('tags') . ' WHERE slug=? LIMIT 1', array($m[1]));
+    if (!$tag) {
+        http_response_code(404);
+        Seo::title(t('标签不存在'));
+        theme_view('404', array());
+        exit;
+    }
+    $per = (int)opt('posts_per_page', 10);
+    $total = count_posts(array('tag' => $tag['slug']));
+    $list = get_posts(array('tag' => $tag['slug'], 'limit' => $per, 'offset' => ($page - 1) * $per));
+    Seo::title(t('标签：%s', array($tag['name'])));
+    Seo::$desc = t('关于 %s 的全部文章', array($tag['name']));
+    theme_view('archive', array('posts' => $list, 'title' => '#' . $tag['name'], 'desc' => '', 'total' => $total, 'page' => $page, 'per' => $per, 'base' => tag_url($tag), 'kind' => 'tag'));
+    exit;
+}
+if ($uri === '/search') {
+    $kw = get_val('q');
+    $per = (int)opt('posts_per_page', 10);
+    $total = $kw === '' ? 0 : count_posts(array('keyword' => $kw));
+    $list = $kw === '' ? array() : get_posts(array('keyword' => $kw, 'limit' => $per, 'offset' => ($page - 1) * $per));
+    Seo::title(t('搜索：%s', array($kw)));
+    Seo::$noindex = true;
+    theme_view('search', array('posts' => $list, 'keyword' => $kw, 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/search?q=' . urlencode($kw))));
+    exit;
+}
+if (preg_match('#^/author/(\d+)$#', $uri, $m)) {
+    $author = DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE id=? LIMIT 1', array((int)$m[1]));
+    if (!$author) {
+        http_response_code(404);
+        theme_view('404', array());
+        exit;
+    }
+    $per = (int)opt('posts_per_page', 10);
+    $total = count_posts(array('author' => $author['id']));
+    $list = get_posts(array('author' => $author['id'], 'limit' => $per, 'offset' => ($page - 1) * $per));
+    Seo::title(t('%s 的文章', array($author['nickname'] ? $author['nickname'] : $author['username'])));
+    theme_view('archive', array('posts' => $list, 'title' => $author['nickname'] ? $author['nickname'] : $author['username'], 'desc' => $author['bio'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/author/' . $author['id']), 'kind' => 'author'));
+    exit;
+}
+
+/* ---------------- 首页 ---------------- */
+if ($uri === '/' || $uri === '/index.php') {
+    $per = (int)opt('posts_per_page', 10);
+    $total = count_posts();
+    $list = get_posts(array('limit' => $per, 'offset' => ($page - 1) * $per));
+    $top = get_posts(array('limit' => 3, 'orderby' => 'p.is_top DESC, p.views DESC'));
+    Seo::title(opt('seo_home_title', '') !== '' ? opt('seo_home_title') : '');
+    Seo::$desc = opt('seo_home_desc', '') !== '' ? opt('seo_home_desc') : opt('site_description');
+    Seo::$keywords = opt('seo_home_keywords', '');
+    Seo::$canonical = $page > 1 ? site_url('/?page=' . $page) : site_url('/');
+    if (opt_bool('seo_jsonld')) {
+        Seo::$schema = array(
+            '@context' => 'https://schema.org', '@type' => 'WebSite',
+            'name' => opt('site_name'), 'url' => site_url('/'),
+            'potentialAction' => array(
+                '@type' => 'SearchAction',
+                'target' => site_url('/search?q={q}'),
+                'query-input' => 'required name=q',
+            ),
+        );
+    }
+    theme_view('index', array('posts' => $list, 'top' => $top, 'total' => $total, 'page' => $page, 'per' => $per));
+    exit;
+}
+
+http_response_code(404);
+Seo::title(t('页面不存在'));
+theme_view('404', array());

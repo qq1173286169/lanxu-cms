@@ -1,0 +1,738 @@
+<?php
+/**
+ * 墨羽博客 - 公共函数库
+ */
+function config($key = null, $default = null)
+{
+    global $CONFIG;
+    if ($key === null) {
+        return $CONFIG;
+    }
+    $parts = explode('.', $key);
+    $v = $CONFIG;
+    foreach ($parts as $p) {
+        if (!is_array($v) || !array_key_exists($p, $v)) {
+            return $default;
+        }
+        $v = $v[$p];
+    }
+    return $v;
+}
+
+function e($str)
+{
+    return htmlspecialchars((string)$str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function opt($key, $default = '')
+{
+    global $OPTIONS;
+    if (!isset($OPTIONS)) {
+        $OPTIONS = array();
+        if (DB::pdo()) {
+            try {
+                foreach (DB::all('SELECT k,v FROM ' . DB::table('options')) as $r) {
+                    $OPTIONS[$r['k']] = $r['v'];
+                }
+            } catch (Exception $e) {
+                $OPTIONS = array();
+            }
+        }
+    }
+    return array_key_exists($key, $OPTIONS) && $OPTIONS[$key] !== null ? $OPTIONS[$key] : $default;
+}
+
+function opt_set($key, $value)
+{
+    global $OPTIONS;
+    $OPTIONS[$key] = $value;
+    DB::run('REPLACE INTO ' . DB::table('options') . ' (`k`,`v`) VALUES (?,?)', array($key, $value));
+}
+
+function opt_bool($key, $default = false)
+{
+    $v = opt($key, $default ? '1' : '0');
+    return $v === '1' || $v === 1 || $v === true;
+}
+
+function t($str, $args = array())
+{
+    static $dict = null;
+    if ($dict === null) {
+        $dict = array();
+        $file = ROOT . '/lang/' . locale() . '.php';
+        if (locale() !== 'zh-cn' && is_file($file)) {
+            $dict = include $file;
+            if (!is_array($dict)) {
+                $dict = array();
+            }
+        }
+    }
+    $out = isset($dict[$str]) ? $dict[$str] : $str;
+    if (!empty($args)) {
+        $out = vsprintf($out, $args);
+    }
+    return $out;
+}
+
+function locale()
+{
+    static $locale = null;
+    if ($locale !== null) {
+        return $locale;
+    }
+    $allow = array('zh-cn', 'en');
+    if (isset($_GET['lang']) && in_array($_GET['lang'], $allow, true)) {
+        $locale = $_GET['lang'];
+        setcookie('my_lang', $locale, time() + 86400 * 180, '/');
+    } elseif (isset($_COOKIE['my_lang']) && in_array($_COOKIE['my_lang'], $allow, true)) {
+        $locale = $_COOKIE['my_lang'];
+    } else {
+        $locale = opt('default_locale', 'zh-cn') === 'en' ? 'en' : 'zh-cn';
+    }
+    return $locale;
+}
+
+function site_url($path = '')
+{
+    $base = rtrim(opt('site_url', ''), '/');
+    if ($base === '') {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $base = $scheme . '://' . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost');
+    }
+    if ($path === '' || $path === '/') {
+        return $base . '/';
+    }
+    return $base . '/' . ltrim($path, '/');
+}
+
+function url($path = '')
+{
+    return site_url($path);
+}
+
+function asset($path)
+{
+    $path = '/' . ltrim($path, '/');
+    $ver = opt('static_version', '1');
+    $url = $path . (strpos($path, '?') === false ? '?' : '&') . 'v=' . rawurlencode($ver);
+    if (opt_bool('cdn_enable') && trim(opt('cdn_domain')) !== '') {
+        $cdn = rtrim(trim(opt('cdn_domain')), '/');
+        return $cdn . $url;
+    }
+    return site_url($path);
+}
+
+function upload_url($path)
+{
+    if (!$path) {
+        return '';
+    }
+    if (preg_match('#^https?://#i', $path)) {
+        return $path;
+    }
+    $path = '/' . ltrim($path, '/');
+    if (opt_bool('cdn_enable') && opt_bool('cdn_uploads') && trim(opt('cdn_domain')) !== '') {
+        return rtrim(trim(opt('cdn_domain')), '/') . $path;
+    }
+    return site_url($path);
+}
+
+function admin_url($p = '')
+{
+    return site_url('/admin/index.php' . ($p ? (strpos($p, '?') === false ? '?' . $p : $p) : ''));
+}
+
+function current_path()
+{
+    $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
+    return $uri;
+}
+
+function current_url()
+{
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    return $scheme . '://' . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '') . current_path();
+}
+
+function redirect($to, $code = 302)
+{
+    if (!preg_match('#^https?://#i', $to)) {
+        $to = site_url($to);
+    }
+    header('Location: ' . $to, true, $code);
+    exit;
+}
+
+function json_out($data, $code = 200)
+{
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function flash($type, $msg)
+{
+    $_SESSION['flash'][] = array('type' => $type, 'msg' => $msg);
+}
+
+function flash_get()
+{
+    $list = isset($_SESSION['flash']) ? $_SESSION['flash'] : array();
+    unset($_SESSION['flash']);
+    return $list;
+}
+
+function is_post()
+{
+    return isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST';
+}
+
+function post_val($key, $default = '')
+{
+    $v = isset($_POST[$key]) ? $_POST[$key] : $default;
+    if (is_array($v)) {
+        return $v;
+    }
+    return trim((string)$v);
+}
+
+function get_val($key, $default = '')
+{
+    $v = isset($_GET[$key]) ? $_GET[$key] : $default;
+    return is_array($v) ? $v : trim((string)$v);
+}
+
+function int_val($v, $default = 0)
+{
+    return (int)$v > 0 ? (int)$v : $default;
+}
+
+/**
+ * 审计日志：记录“谁、在什么 IP、做了什么、细节”
+ */
+function audit($action, $detail = '', $target = '')
+{
+    if (!DB::pdo()) {
+        return;
+    }
+    try {
+        $u = Auth::user();
+        DB::insert('audit_logs', array(
+            'user_id' => $u ? (int)$u['id'] : 0,
+            'username' => $u ? $u['username'] : '(游客)',
+            'action' => mb_substr($action, 0, 60),
+            'target' => mb_substr($target, 0, 100),
+            'detail' => mb_substr($detail, 0, 4000),
+            'ip' => Security::ip(),
+            'location' => '',
+            'ua' => mb_substr(Security::ua(), 0, 255),
+            'created_at' => date('Y-m-d H:i:s'),
+        ));
+    } catch (Exception $e) {
+        // 日志失败不能影响主流程
+    }
+}
+
+function date_fmt($date, $format = null)
+{
+    if (!$date) {
+        return '';
+    }
+    $ts = is_numeric($date) ? (int)$date : strtotime($date);
+    $format = $format ? $format : (locale() === 'en' ? 'M j, Y' : 'Y-m-d');
+    return date($format, $ts);
+}
+
+function human_time($date)
+{
+    $ts = is_numeric($date) ? (int)$date : strtotime($date);
+    $diff = time() - $ts;
+    if ($diff < 60) {
+        return t('刚刚');
+    }
+    if ($diff < 3600) {
+        return t('%d 分钟前', array(floor($diff / 60)));
+    }
+    if ($diff < 86400) {
+        return t('%d 小时前', array(floor($diff / 3600)));
+    }
+    if ($diff < 86400 * 30) {
+        return t('%d 天前', array(floor($diff / 86400)));
+    }
+    return date_fmt($date);
+}
+
+function excerpt($post, $len = null)
+{
+    $len = $len === null ? (int)opt('excerpt_length', 120) : (int)$len;
+    $s = isset($post['summary']) && $post['summary'] !== '' ? $post['summary'] : Security::plain($post['content']);
+    if (mb_strlen($s, 'UTF-8') > $len) {
+        $s = mb_substr($s, 0, $len, 'UTF-8') . '…';
+    }
+    return $s;
+}
+
+function reading_time($content)
+{
+    $len = mb_strlen(Security::plain($content), 'UTF-8');
+    $min = max(1, (int)ceil($len / 400));
+    return t('%d 分钟阅读', array($min));
+}
+
+function slugify($title, $fallback = '')
+{
+    $s = trim(strip_tags((string)$title));
+    $s = preg_replace('/[\s_]+/u', '-', $s);
+    $s = preg_replace('/[^\p{L}\p{N}\-]+/u', '', $s);
+    $s = trim($s, '-');
+    if ($s === '' || preg_match('/^\-+$/', $s)) {
+        $s = $fallback !== '' ? $fallback : 'p' . date('ymdHis');
+    }
+    return mb_substr($s, 0, 120, 'UTF-8');
+}
+
+function unique_slug($slug, $table = 'posts', $id = 0)
+{
+    $base = $slug;
+    $i = 1;
+    while (true) {
+        $exists = DB::val('SELECT id FROM ' . DB::table($table) . ' WHERE slug=? AND id<>? LIMIT 1', array($slug, $id));
+        if (!$exists) {
+            return $slug;
+        }
+        $slug = $base . '-' . (++$i);
+    }
+}
+
+function post_url($post)
+{
+    $slug = is_array($post) ? $post['slug'] : $post;
+    $type = is_array($post) ? $post['type'] : 'post';
+    if ($type === 'page') {
+        return site_url('/page/' . $slug);
+    }
+    if ($type === 'product') {
+        return site_url('/product/' . $slug);
+    }
+    return site_url('/post/' . $slug);
+}
+
+function category_url($cat)
+{
+    $slug = is_array($cat) ? $cat['slug'] : $cat;
+    return site_url('/category/' . $slug);
+}
+
+function tag_url($tag)
+{
+    $slug = is_array($tag) ? $tag['slug'] : $tag;
+    return site_url('/tag/' . $slug);
+}
+
+function avatar_url($user, $size = 80)
+{
+    if (is_array($user) && !empty($user['avatar'])) {
+        return upload_url($user['avatar']);
+    }
+    $email = is_array($user) && !empty($user['email']) ? $user['email'] : 'guest@example.com';
+    return 'https://cravatar.cn/avatar/' . md5(strtolower(trim($email))) . '?d=mp&s=' . (int)$size;
+}
+
+function paginate($page, $total, $per, $baseUrl)
+{
+    $pages = max(1, (int)ceil($total / max(1, $per)));
+    if ($pages <= 1) {
+        return '';
+    }
+    $page = max(1, min($page, $pages));
+    $html = '<nav class="pagination" aria-label="' . e(t('分页导航')) . '">';
+    $sep = strpos($baseUrl, '?') === false ? '?' : '&';
+    if ($page > 1) {
+        $html .= '<a class="page-btn" rel="prev" href="' . e($baseUrl . $sep . 'page=' . ($page - 1)) . '">' . t('上一页') . '</a>';
+    }
+    $start = max(1, $page - 2);
+    $end = min($pages, $page + 2);
+    if ($start > 1) {
+        $html .= '<a class="page-btn" href="' . e($baseUrl . $sep . 'page=1') . '">1</a>';
+        if ($start > 2) {
+            $html .= '<span class="page-dots">…</span>';
+        }
+    }
+    for ($i = $start; $i <= $end; $i++) {
+        $html .= $i === $page
+            ? '<span class="page-btn current">' . $i . '</span>'
+            : '<a class="page-btn" href="' . e($baseUrl . $sep . 'page=' . $i) . '">' . $i . '</a>';
+    }
+    if ($end < $pages) {
+        if ($end < $pages - 1) {
+            $html .= '<span class="page-dots">…</span>';
+        }
+        $html .= '<a class="page-btn" href="' . e($baseUrl . $sep . 'page=' . $pages) . '">' . $pages . '</a>';
+    }
+    if ($page < $pages) {
+        $html .= '<a class="page-btn" rel="next" href="' . e($baseUrl . $sep . 'page=' . ($page + 1)) . '">' . t('下一页') . '</a>';
+    }
+    $html .= '</nav>';
+    return $html;
+}
+
+/* ---------------- 内容查询 ---------------- */
+
+function find_post($slug, $type = null)
+{
+    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar
+            FROM ' . DB::table('posts') . ' p
+            LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+            LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
+            WHERE p.slug=?';
+    $params = array($slug);
+    if ($type) {
+        $sql .= ' AND p.type=?';
+        $params[] = $type;
+    }
+    $sql .= ' LIMIT 1';
+    return DB::one($sql, $params);
+}
+
+function get_posts($args = array())
+{
+    $a = array_merge(array(
+        'type' => 'post', 'status' => 'publish', 'category' => '', 'tag' => '', 'keyword' => '',
+        'limit' => 10, 'offset' => 0, 'orderby' => 'p.published_at DESC', 'include' => '', 'author' => '',
+    ), $args);
+    $where = array('p.type=?');
+    $params = array($a['type']);
+    if ($a['status'] !== 'any') {
+        $where[] = 'p.status=?';
+        $params[] = $a['status'];
+    }
+    if ($a['category'] !== '') {
+        $where[] = 'p.category_id=?';
+        $params[] = (int)$a['category'];
+    }
+    if ($a['tag'] !== '') {
+        $where[] = 'p.id IN (SELECT pt.post_id FROM ' . DB::table('post_tags') . ' pt LEFT JOIN ' . DB::table('tags') . ' t ON t.id=pt.tag_id WHERE t.slug=?)';
+        $params[] = $a['tag'];
+    }
+    if ($a['author'] !== '') {
+        $where[] = 'p.user_id=?';
+        $params[] = (int)$a['author'];
+    }
+    if ($a['keyword'] !== '') {
+        $where[] = '(p.title LIKE ? OR p.summary LIKE ? OR p.content LIKE ?)';
+        $kw = '%' . $a['keyword'] . '%';
+        $params[] = $kw;
+        $params[] = $kw;
+        $params[] = $kw;
+    }
+    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.nickname, u.username
+            FROM ' . DB::table('posts') . ' p
+            LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+            LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
+            WHERE ' . implode(' AND ', $where) . '
+            ORDER BY ' . $a['orderby'] . '
+            LIMIT ' . (int)$a['limit'] . ' OFFSET ' . (int)$a['offset'];
+    return DB::all($sql, $params);
+}
+
+function count_posts($args = array())
+{
+    $a = array_merge(array('type' => 'post', 'status' => 'publish', 'category' => '', 'tag' => '', 'keyword' => ''), $args);
+    $where = array('p.type=?');
+    $params = array($a['type']);
+    if ($a['status'] !== 'any') {
+        $where[] = 'p.status=?';
+        $params[] = $a['status'];
+    }
+    if ($a['category'] !== '') {
+        $where[] = 'p.category_id=?';
+        $params[] = (int)$a['category'];
+    }
+    if ($a['tag'] !== '') {
+        $where[] = 'p.id IN (SELECT pt.post_id FROM ' . DB::table('post_tags') . ' pt LEFT JOIN ' . DB::table('tags') . ' t ON t.id=pt.tag_id WHERE t.slug=?)';
+        $params[] = $a['tag'];
+    }
+    if ($a['keyword'] !== '') {
+        $where[] = '(p.title LIKE ? OR p.summary LIKE ? OR p.content LIKE ?)';
+        $kw = '%' . $a['keyword'] . '%';
+        $params[] = $kw;
+        $params[] = $kw;
+        $params[] = $kw;
+    }
+    return (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE ' . implode(' AND ', $where), $params);
+}
+
+function get_categories($withCount = false)
+{
+    if ($withCount) {
+        return DB::all('SELECT c.*, (SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE p.category_id=c.id AND p.status=\'publish\' AND p.type=\'post\') AS post_count FROM ' . DB::table('categories') . ' c ORDER BY c.sort ASC, c.id ASC');
+    }
+    return DB::all('SELECT * FROM ' . DB::table('categories') . ' ORDER BY sort ASC, id ASC');
+}
+
+function get_tags($limit = 30)
+{
+    return DB::all('SELECT t.*, (SELECT COUNT(*) FROM ' . DB::table('post_tags') . ' pt WHERE pt.tag_id=t.id) AS post_count FROM ' . DB::table('tags') . ' t ORDER BY post_count DESC, t.id DESC LIMIT ' . (int)$limit);
+}
+
+function post_tags($postId)
+{
+    return DB::all('SELECT t.* FROM ' . DB::table('tags') . ' t INNER JOIN ' . DB::table('post_tags') . ' pt ON pt.tag_id=t.id WHERE pt.post_id=? ORDER BY t.id ASC', array($postId));
+}
+
+function save_post_tags($postId, $tags)
+{
+    DB::delete('post_tags', 'post_id=?', array($postId));
+    if (is_string($tags)) {
+        $tags = preg_split('/[,，\s]+/u', $tags, -1, PREG_SPLIT_NO_EMPTY);
+    }
+    foreach ((array)$tags as $name) {
+        $name = trim($name);
+        if ($name === '') {
+            continue;
+        }
+        $slug = slugify($name);
+        $row = DB::one('SELECT id FROM ' . DB::table('tags') . ' WHERE name=? OR slug=? LIMIT 1', array($name, $slug));
+        if ($row) {
+            $tid = (int)$row['id'];
+        } else {
+            $tid = DB::insert('tags', array('name' => mb_substr($name, 0, 60), 'slug' => unique_slug($slug, 'tags')));
+        }
+        DB::run('INSERT IGNORE INTO ' . DB::table('post_tags') . ' (post_id,tag_id) VALUES (?,?)', array($postId, $tid));
+    }
+    DB::run('UPDATE ' . DB::table('tags') . ' t SET t.count=(SELECT COUNT(*) FROM ' . DB::table('post_tags') . ' pt WHERE pt.tag_id=t.id)');
+}
+
+function related_posts($post, $limit = 4)
+{
+    $rows = DB::all('SELECT p.*, c.name AS category_name FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+        WHERE p.status=\'publish\' AND p.type=\'post\' AND p.id<>? AND (p.category_id=? OR p.id IN (SELECT pt.post_id FROM ' . DB::table('post_tags') . ' pt WHERE pt.tag_id IN (SELECT tag_id FROM ' . DB::table('post_tags') . ' WHERE post_id=?)))
+        ORDER BY p.published_at DESC LIMIT ' . (int)$limit, array($post['id'], $post['category_id'], $post['id']));
+    if (count($rows) < $limit) {
+        $rows = get_posts(array('limit' => $limit, 'orderby' => 'p.views DESC'));
+    }
+    return $rows;
+}
+
+function ad_slot($position, $class = '')
+{
+    $key = 'ads_' . $position . '_' . locale();
+    $ads = Cache::get($key);
+    if ($ads === null) {
+        $now = date('Y-m-d H:i:s');
+        $ads = DB::all('SELECT * FROM ' . DB::table('ads') . ' WHERE position=? AND status=1 AND (start_at IS NULL OR start_at=\'0000-00-00 00:00:00\' OR start_at<=?) AND (end_at IS NULL OR end_at=\'0000-00-00 00:00:00\' OR end_at>=?) ORDER BY sort ASC, id DESC', array($position, $now, $now));
+        Cache::set($key, $ads, 300);
+    }
+    if (!$ads) {
+        return '';
+    }
+    $html = '<div class="ad-slot ad-' . e($position) . ' ' . e($class) . '">';
+    foreach ($ads as $ad) {
+        if ($ad['type'] === 'image') {
+            $html .= '<a href="' . e($ad['link'] ? $ad['link'] : '#') . '" target="_blank" rel="noopener nofollow sponsored" aria-label="' . e($ad['name']) . '"><img src="' . e(upload_url($ad['image'])) . '" alt="' . e($ad['name']) . '" loading="lazy"></a>';
+        } elseif ($ad['type'] === 'html') {
+            $html .= $ad['content'];
+        } else {
+            $html .= '<a class="ad-text" href="' . e($ad['link'] ? $ad['link'] : '#') . '" target="_blank" rel="noopener nofollow sponsored">' . e($ad['content'] ? $ad['content'] : $ad['name']) . '</a>';
+        }
+    }
+    $html .= '</div>';
+    return $html;
+}
+
+function nav_categories()
+{
+    return get_categories();
+}
+
+/**
+ * 渲染主题模板
+ */
+function theme_name()
+{
+    $t = opt('theme', 'dux');
+    return in_array($t, array('dux', 'justnews'), true) ? $t : 'dux';
+}
+
+function theme_include($file)
+{
+    $p = ROOT . '/themes/' . theme_name() . '/' . $file . '.php';
+    if (!is_file($p)) {
+        $p = ROOT . '/themes/_shared/' . $file . '.php';
+    }
+    if (is_file($p)) {
+        include $p;
+    }
+}
+
+function theme_view($tpl, $data = array())
+{
+    $theme = opt('theme', 'dux');
+    if (!in_array($theme, array('dux', 'justnews'), true)) {
+        $theme = 'dux';
+    }
+    $file = ROOT . '/themes/' . $theme . '/' . $tpl . '.php';
+    if (!is_file($file)) {
+        $file = ROOT . '/themes/_shared/' . $tpl . '.php';
+    }
+    if (!is_file($file)) {
+        $file = ROOT . '/themes/dux/' . $tpl . '.php';
+    }
+    global $VIEW;
+    $VIEW = $data;
+    extract($data, EXTR_SKIP);
+    include $file;
+}
+
+function partial($name, $data = array())
+{
+    $theme = opt('theme', 'dux');
+    if (!in_array($theme, array('dux', 'justnews'), true)) {
+        $theme = 'dux';
+    }
+    $file = ROOT . '/themes/' . $theme . '/partial-' . $name . '.php';
+    if (!is_file($file)) {
+        $file = ROOT . '/themes/_shared/partial-' . $name . '.php';
+    }
+    if (!is_file($file)) {
+        return;
+    }
+    extract($data, EXTR_SKIP);
+    include $file;
+}
+
+function theme_asset($path)
+{
+    $theme = opt('theme', 'dux');
+    if (!in_array($theme, array('dux', 'justnews'), true)) {
+        $theme = 'dux';
+    }
+    $file = ROOT . '/themes/' . $theme . '/' . $path;
+    if (!is_file($file)) {
+        $file = ROOT . '/themes/_shared/' . $path;
+    }
+    if (!is_file($file)) {
+        return asset('/assets/img/placeholder.svg');
+    }
+    return asset('/themes/' . (is_file(ROOT . '/themes/' . $theme . '/' . $path) ? $theme : '_shared') . '/' . $path);
+}
+
+function theme_color()
+{
+    $c = trim(opt('theme_color', '#3b7ddd'));
+    return preg_match('/^#[0-9a-fA-F]{3,8}$/', $c) ? $c : '#3b7ddd';
+}
+
+function body_class($extra = '')
+{
+    $style = opt('theme', 'dux');
+    $dark = opt('dark_mode', 'auto');
+    return trim('theme-' . $style . ' dark-' . $dark . ' locale-' . locale() . ' ' . $extra);
+}
+
+function lang_switch_url()
+{
+    $to = locale() === 'en' ? 'zh-cn' : 'en';
+    $q = $_GET;
+    $q['lang'] = $to;
+    $path = strtok(current_path(), '?');
+    return $path . '?' . http_build_query($q);
+}
+
+function csrf_field()
+{
+    return Security::csrfField();
+}
+
+function int_compact($n)
+{
+    $n = (int)$n;
+    if ($n >= 10000) {
+        return round($n / 10000, 1) . 'w';
+    }
+    if ($n >= 1000) {
+        return round($n / 1000, 1) . 'k';
+    }
+    return (string)$n;
+}
+
+function icp_link()
+{
+    $no = trim(opt('site_icp', ''));
+    if ($no === '') {
+        return '';
+    }
+    $link = trim(opt('site_icp_link', ''));
+    if ($link === '') {
+        $link = 'https://beian.miit.gov.cn/';
+    }
+    return '<a href="' . e($link) . '" target="_blank" rel="noopener nofollow">' . e($no) . '</a>';
+}
+
+function police_link()
+{
+    $no = trim(opt('site_police', ''));
+    if ($no === '') {
+        return '';
+    }
+    $link = trim(opt('site_police_link', ''));
+    if ($link === '') {
+        $link = 'https://beian.mps.gov.cn/#/query/webSearch?code=' . rawurlencode(preg_replace('/[^0-9]/', '', $no));
+    }
+    return '<a href="' . e($link) . '" target="_blank" rel="noopener nofollow"><img src="' . asset('/assets/img/police.png') . '" alt="' . e(t('公安备案')) . '" class="police-icon" width="16" height="16">' . e($no) . '</a>';
+}
+
+function render_menu()
+{
+    $items = array();
+    $items[] = array('name' => t('首页'), 'url' => site_url('/'));
+    foreach (nav_categories() as $c) {
+        if ((int)$c['parent_id'] === 0) {
+            $items[] = array('name' => $c['name'], 'url' => category_url($c));
+        }
+    }
+    $items[] = array('name' => t('产品中心'), 'url' => site_url('/products'));
+    $page = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE type=\'page\' AND status=\'publish\' ORDER BY id ASC LIMIT 1');
+    if ($page) {
+        $items[] = array('name' => $page['title'], 'url' => post_url($page));
+    }
+    $html = '';
+    $path = current_path();
+    foreach ($items as $it) {
+        $p = parse_url($it['url'], PHP_URL_PATH);
+        $active = ($p && strpos($path, $p) === 0) ? ' active' : '';
+        $html .= '<li class="nav-item' . $active . '"><a href="' . e($it['url']) . '">' . e($it['name']) . '</a></li>';
+    }
+    return $html;
+}
+
+function sanitize_output($buffer)
+{
+    if (!opt_bool('html_minify') || $buffer === '') {
+        return $buffer;
+    }
+    // 1) 先把 pre / textarea / script / style 挖出来，避免破坏代码块与脚本内容
+    $blocks = array();
+    $buffer = preg_replace_callback('#<(pre|textarea|script|style)\b[^>]*>.*?</\1>#is', function ($m) use (&$blocks) {
+        $key = "\x01BLOCK" . count($blocks) . "\x01";
+        $blocks[$key] = $m[0];
+        return $key;
+    }, $buffer);
+
+    // 2) 去 HTML 注释（保留条件注释）
+    $buffer = preg_replace('/<!--(?!\[if)[\s\S]*?-->/', '', $buffer);
+    // 3) 折叠空白
+    $buffer = preg_replace('/[ \t\r\n]+/', ' ', $buffer);
+    // 4) 仅在块级标签两侧去掉空白，行内元素之间的空格保留，避免文字粘连
+    $blockTags = 'div|section|article|header|footer|nav|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|h[1-6]|p|form|main|aside|figure|figcaption|blockquote|hr|br';
+    $buffer = preg_replace('#\s+(</?(?:' . $blockTags . ')\b)#i', '$1', $buffer);
+    $buffer = preg_replace('#(</?(?:' . $blockTags . ')\b[^>]*>)\s+#i', '$1', $buffer);
+
+    // 5) 还原受保护区块
+    if ($blocks) {
+        $buffer = strtr($buffer, $blocks);
+    }
+    return trim($buffer);
+}

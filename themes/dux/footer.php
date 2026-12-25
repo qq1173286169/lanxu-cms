@@ -1,0 +1,57 @@
+<?php /** 公共底部 - Dux 风格 */ ?>
+  </div><!-- /.container -->
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <h4><?php echo e(opt('site_name')); ?></h4>
+        <p><?php echo e(opt('site_description')); ?></p>
+        <p style="font-size:12px;color:#7f90a8"><?php echo t('文章 %d 篇 · 评论 %d 条 · 访问 %s', array(
+            (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\''),
+            (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'approved\''),
+            int_compact((int)DB::val('SELECT SUM(views) FROM ' . DB::table('posts')))
+        )); ?></p>
+      </div>
+      <div>
+        <h4><?php echo t('快速导航'); ?></h4>
+        <ul class="footer-links">
+          <li><a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a></li>
+          <li><a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a></li>
+          <li><a href="<?php echo e(site_url('/sitemap.html')); ?>"><?php echo t('网站地图'); ?></a></li>
+          <li><a href="<?php echo e(site_url('/rss.xml')); ?>">RSS <?php echo t('订阅'); ?></a></li>
+          <li><a href="<?php echo e(site_url('/login')); ?>"><?php echo t('登录 / 注册'); ?></a></li>
+        </ul>
+      </div>
+      <div>
+        <h4><?php echo t('分类'); ?></h4>
+        <ul class="footer-links">
+          <?php foreach (array_slice(get_categories(), 0, 5) as $__fc): ?>
+            <li><a href="<?php echo e(category_url($__fc)); ?>"><?php echo e($__fc['name']); ?></a></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>© <?php echo date('Y'); ?> <?php echo e(opt('site_name')); ?>. <?php echo e(opt('footer_text') !== '' ? opt('footer_text') : t('保留所有权利')); ?></div>
+      <div class="beian">
+        <?php echo icp_link(); ?>
+        <?php echo police_link(); ?>
+        <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank">sitemap</a>
+        <a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
+      </div>
+    </div>
+  </div>
+</footer>
+<button class="back-top" id="backTop" type="button" aria-label="<?php echo t('返回顶部'); ?>">↑</button>
+<div class="pwa-bar" id="pwaBar">
+  <div class="txt"><strong><?php echo t('安装到桌面'); ?></strong><?php echo t('离线也能阅读，启动更快'); ?></div>
+  <button type="button" data-install><?php echo t('安装'); ?></button>
+  <button type="button" class="close" aria-label="close">✕</button>
+</div>
+<script src="<?php echo e(asset('/assets/js/app.js')); ?>" defer></script>
+<?php if (opt_bool('pwa_enable')): ?>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('<?php echo e(site_url('/sw.js')); ?>').catch(function(){})})}</script>
+<?php endif; ?>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<?php
+/** 系统设置（分标签） */
+$tabs = array(
+    'general' => t('基础与外观'), 'seo' => t('SEO 设置'), 'cache' => t('缓存与 Redis'), 'cdn' => t('静态资源 / CDN'),
+    'pwa' => t('PWA 离线'), 'security' => t('安全与上传'), 'comment' => t('评论设置'), 'oauth' => t('第三方登录'), 'mail' => t('邮件通知'),
+);
+$tab = get_val('tab', 'general');
+if (!isset($tabs[$tab])) {
+    $tab = 'general';
+}
+
+$fieldsMap = array(
+    'general' => array('site_name', 'site_subtitle', 'site_url', 'site_description', 'site_keywords', 'site_logo', 'site_logo_dark', 'site_favicon',
+        'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
+        'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register'),
+    'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_jsonld', 'robots_text'),
+    'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
+    'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'static_version'),
+    'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
+    'security' => array('login_max_attempts', 'login_lock_minutes', 'admin_ip_whitelist', 'force_https', 'csrf_enable', 'csp_enable',
+        'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp'),
+    'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist'),
+    'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
+        'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret', 'oauth_auto_register'),
+    'mail' => array('mail_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
+);
+$boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
+    'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp',
+    'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment');
+
+if (get_val('test') === 'redis') {
+    if (!class_exists('Redis')) {
+        flash('error', t('PHP 未安装 redis 扩展，无法使用 Redis 缓存'));
+    } else {
+        try {
+            $r = new Redis();
+            $ok = $r->connect(opt('redis_host', '127.0.0.1'), (int)opt('redis_port', 6379), 2);
+            if ($ok && opt('redis_pass') !== '') {
+                $r->auth(opt('redis_pass'));
+            }
+            if ($ok) {
+                $r->set('moyu_test', 'ok', 5);
+                $val = $r->get('moyu_test');
+                flash($val === 'ok' ? 'success' : 'error', $val === 'ok' ? t('Redis 连接成功，读写正常') : t('Redis 连接成功但读写异常'));
+            } else {
+                flash('error', t('Redis 连接失败，请检查地址与端口'));
+            }
+        } catch (Exception $e) {
+            flash('error', t('Redis 连接异常：') . $e->getMessage());
+        }
+    }
+    redirect('/admin/index.php?p=settings&tab=cache');
+}
+
+if (is_post() && post_val('act') === 'save') {
+    $postTab = post_val('tab');
+    if (!isset($fieldsMap[$postTab])) {
+        $postTab = 'general';
+    }
+    $changed = array();
+    foreach ($fieldsMap[$postTab] as $k) {
+        $old = opt($k, '');
+        if (in_array($k, $boolFields, true)) {
+            $new = isset($_POST[$k]) ? '1' : '0';
+        } else {
+            $new = isset($_POST[$k]) ? trim((string)$_POST[$k]) : '';
+            if ($k === 'site_url' || $k === 'cdn_domain') {
+                $new = rtrim($new, '/');
+            }
+            if ($k === 'theme' && !in_array($new, array('dux', 'justnews'), true)) {
+                $new = 'dux';
+            }
+        }
+        if ((string)$old !== (string)$new) {
+            $changed[] = $k . '：' . mb_substr((string)$old, 0, 30) . ' → ' . mb_substr((string)$new, 0, 30);
+            opt_set($k, $new);
+        }
+    }
+    Cache::flush();
+    audit('修改系统设置', '标签：' . $postTab . '；变更 ' . count($changed) . ' 项' . ($changed ? '：' . implode('；', array_slice($changed, 0, 12)) : ''), 'settings');
+    flash('success', t('设置已保存，缓存已刷新'));
+    redirect('/admin/index.php?p=settings&tab=' . $postTab);
+}
+
+function sf_text($key, $label, $hint = '', $type = 'text', $ph = '')
+{
+    echo '<div class="field"><label class="f">' . e($label) . '</label><input type="' . e($type) . '" name="' . e($key) . '" value="' . e(opt($key)) . '" placeholder="' . e($ph) . '">';
+    if ($hint !== '') {
+        echo '<div class="hint">' . $hint . '</div>';
+    }
+    echo '</div>';
+}
+function sf_area($key, $label, $hint = '', $rows = 3)
+{
+    echo '<div class="field"><label class="f">' . e($label) . '</label><textarea name="' . e($key) . '" style="min-height:' . ((int)$rows * 22) . 'px">' . e(opt($key)) . '</textarea>';
+    if ($hint !== '') {
+        echo '<div class="hint">' . $hint . '</div>';
+    }
+    echo '</div>';
+}
+function sf_check($key, $label, $hint = '')
+{
+    echo '<label class="check"><input type="checkbox" name="' . e($key) . '" value="1" ' . (opt_bool($key) ? 'checked' : '') . '><span><strong>' . e($label) . '</strong>';
+    if ($hint !== '') {
+        echo '<div class="hint">' . $hint . '</div>';
+    }
+    echo '</span></label>';
+}
+function sf_select($key, $label, $options, $hint = '')
+{
+    echo '<div class="field"><label class="f">' . e($label) . '</label><select name="' . e($key) . '">';
+    foreach ($options as $v => $n) {
+        echo '<option value="' . e($v) . '" ' . (opt($key) === (string)$v ? 'selected' : '') . '>' . e($n) . '</option>';
+    }
+    echo '</select>';
+    if ($hint !== '') {
+        echo '<div class="hint">' . $hint . '</div>';
+    }
+    echo '</div>';
+}
+function sf_upload($key, $label, $hint = '')
+{
+    $v = opt($key);
+    echo '<div class="field"><label class="f">' . e($label) . '</label>';
+    echo '<div style="display:flex;gap:10px;align-items:center">';
+    echo '<img src="' . e($v ? upload_url($v) : asset('/assets/img/placeholder.svg')) . '" id="pv_' . e($key) . '" alt="" style="width:52px;height:52px;object-fit:contain;border:1px solid #e8ecf2;border-radius:9px;background:#fff">';
+    echo '<input type="text" name="' . e($key) . '" id="in_' . e($key) . '" value="' . e($v) . '" style="flex:1">';
+    echo '<label class="btn small" style="cursor:pointer">' . t('上传') . '<input type="file" accept="image/*" data-upload-target="in_' . e($key) . '" data-preview="pv_' . e($key) . '" style="display:none"></label>';
+    echo '</div>';
+    if ($hint !== '') {
+        echo '<div class="hint">' . $hint . '</div>';
+    }
+    echo '</div>';
+}
+?>
+<div class="card">
+  <div class="card-head"><h2><?php echo t('系统设置'); ?></h2><span class="hint"><?php echo t('修改后立即生效，并记录到审计日志'); ?></span></div>
+  <div class="tabs">
+    <?php foreach ($tabs as $k => $v): ?>
+      <a class="<?php echo $tab === $k ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings&tab=' . $k)); ?>"><?php echo e($v); ?></a>
+    <?php endforeach; ?>
+  </div>
+
+  <form method="post">
+    <?php echo Security::csrfField(); ?>
+    <input type="hidden" name="act" value="save">
+    <input type="hidden" name="tab" value="<?php echo e($tab); ?>">
+    <div class="two-col" style="align-items:start">
+      <div>
+
+      <?php if ($tab === 'general'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('站点信息'); ?></h2></div>
+          <div class="form-row">
+            <?php sf_text('site_name', t('站点名称'), '', 'text', '墨羽博客'); ?>
+            <?php sf_text('site_subtitle', t('副标题 / Slogan'), '', 'text', '记录、思考与分享'); ?>
+          </div>
+          <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改。'), 'url'); ?>
+          <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍')); ?>
+          <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
+          <div class="form-row">
+            <?php sf_text('contact_email', t('联系邮箱'), '', 'email'); ?>
+            <?php sf_select('default_locale', t('默认语言'), array('zh-cn' => '简体中文', 'en' => 'English')); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('posts_per_page', t('每页文章数'), '', 'number'); ?>
+            <?php sf_text('excerpt_length', t('摘要长度（字）'), '', 'number'); ?>
+          </div>
+          <?php sf_text('footer_text', t('页脚自定义文字'), t('留空使用默认版权信息，支持纯文本')); ?>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('备案信息'); ?></h2><span class="hint"><?php echo t('填写后前台页脚自动展示并可跳转查询'); ?></span></div>
+          <div class="form-row">
+            <?php sf_text('site_icp', t('ICP 备案号'), t('例如 京ICP备12345678号-1'), 'text', '京ICP备12345678号-1'); ?>
+            <?php sf_text('site_icp_link', t('工信部查询链接'), t('默认 https://beian.miit.gov.cn/，可保留默认'), 'url'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('site_police', t('公安备案号'), t('例如 京公网安备 11010502030123号'), 'text', '京公网安备 11010502030123号'); ?>
+            <?php sf_text('site_police_link', t('公安备案查询链接'), t('留空则自动拼接 beian.mps.gov.cn 查询地址'), 'url'); ?>
+          </div>
+          <div class="hint"><?php echo t('提示：备案号必须与工信部 / 公安备案系统登记信息完全一致，否则可能被抽查整改。'); ?></div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('LOGO 与图标'); ?></h2></div>
+          <?php sf_upload('site_logo', t('站点 LOGO（浅色）'), t('建议 PNG 透明底，高度 40-60px')); ?>
+          <?php sf_upload('site_logo_dark', t('站点 LOGO（深色 / 暗色模式）'), t('留空则暗色模式复用浅色 LOGO')); ?>
+          <?php sf_upload('site_favicon', t('浏览器图标 favicon'), t('建议 32×32 或 64×64 PNG / ICO')); ?>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('主题与配色'); ?></h2></div>
+          <div class="form-row">
+            <?php sf_select('theme', t('前端风格'), array('dux' => 'Dux 风格（卡片 · 沉浸阅读）', 'justnews' => 'JustNews 风格（资讯 · 门户）'), t('保存后前台立即切换，两套风格均自适应 PC / 移动端')); ?>
+            <div class="field"><label class="f"><?php echo t('主题色调'); ?></label><input type="color" name="theme_color" value="<?php echo e(theme_color()); ?>" style="height:38px;padding:3px"><div class="hint"><?php echo t('用于按钮、链接、导航高亮；同时写入 PWA 主题色。'); ?></div></div>
+          </div>
+          <?php sf_select('dark_mode', t('暗色模式'), array('auto' => '跟随系统', 'on' => '默认开启', 'off' => '关闭'), t('跟随系统时访客可手动切换')); ?>
+          <?php sf_check('html_minify', t('前端 HTML 压缩'), t('去除 HTML 注释与多余空白，减少传输体积（不影响后台与 XML）')); ?>
+          <?php sf_check('maintenance', t('维护模式'), t('开启后前台显示维护页，管理员不受影响')); ?>
+          <?php sf_check('allow_register', t('开放前台注册'), t('关闭后仅保留第三方登录与后台创建账号')); ?>
+        </div>
+
+      <?php elseif ($tab === 'seo'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('标题与首页 TDK'); ?></h2></div>
+          <?php sf_text('seo_title_tpl', t('标题模板'), t('可用变量：{title} 内容标题，{site} 站点名称'), 'text', '{title} - {site}'); ?>
+          <?php sf_text('seo_home_title', t('首页 SEO 标题'), t('留空则使用「站点名称 + 副标题」')); ?>
+          <?php sf_area('seo_home_desc', t('首页描述 Description'), t('建议 80-160 字，包含核心业务关键词'), 3); ?>
+          <?php sf_text('seo_home_keywords', t('首页关键词')); ?>
+          <div class="hint"><?php echo t('每篇文章可在编辑页单独设置 TDK；分类也支持独立 TDK。'); ?></div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('结构化与索引'); ?></h2></div>
+          <?php sf_check('seo_og', t('输出 Open Graph / Twitter 卡片'), t('分享到社交平台时展示标题、描述与封面图')); ?>
+          <?php sf_check('seo_jsonld', t('输出 JSON-LD 结构化数据'), t('文章 BlogPosting、产品 Product、首页 WebSite + 搜索框，符合现代搜索引擎标准')); ?>
+          <?php sf_area('robots_text', t('robots.txt 内容'), t('留空自动生成：允许抓取、屏蔽 /admin 与 /install、声明 sitemap 地址'), 6); ?>
+          <div class="hint">
+            <?php echo t('站点地图：'); ?><a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank">sitemap.xml</a> ·
+            <a href="<?php echo e(site_url('/sitemap.html')); ?>" target="_blank">sitemap.html</a> ·
+            <a href="<?php echo e(site_url('/rss.xml')); ?>" target="_blank">RSS</a>
+          </div>
+        </div>
+
+      <?php elseif ($tab === 'cache'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('缓存开关'); ?></h2><span class="pill"><?php echo e(Cache::status()); ?></span></div>
+          <?php sf_check('cache_enable', t('开启数据缓存'), t('缓存数据库查询结果、导航、广告等片段')); ?>
+          <?php sf_select('cache_driver', t('缓存驱动'), array('file' => '文件缓存（默认，无需扩展）', 'redis' => 'Redis（推荐高并发站点）'), t('切换 Redis 前请先在下方测试连接')); ?>
+          <div class="form-row">
+            <?php sf_text('cache_ttl', t('缓存有效期（秒）'), '', 'number'); ?>
+            <?php sf_text('page_cache_ttl', t('页面缓存有效期（秒）'), '', 'number'); ?>
+          </div>
+          <?php sf_check('page_cache_enable', t('开启整页 HTML 缓存'), t('游客访问直接输出静态 HTML，QPS 提升显著；登录用户与 POST 请求不缓存')); ?>
+          <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
+            <button class="btn" type="button" data-clear-cache><?php echo t('立即清理缓存'); ?></button>
+            <a class="btn" href="<?php echo e(admin_url('p=settings&tab=cache&test=redis')); ?>"><?php echo t('测试 Redis 连接'); ?></a>
+            <span class="hint" style="margin-top:8px"><?php echo t('当前文件缓存：'); ?><?php $cs = Cache::stats(); ?><?php echo $cs['files']; ?> <?php echo t('个文件'); ?> / <?php echo Uploader::humanSize($cs['size']); ?></span>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('Redis 连接参数'); ?></h2><span class="hint"><?php echo t('服务器需安装 redis 扩展（php-redis）'); ?></span></div>
+          <div class="form-row">
+            <?php sf_text('redis_host', t('Redis 主机'), '', 'text', '127.0.0.1'); ?>
+            <?php sf_text('redis_port', t('端口'), '', 'number', '6379'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('redis_pass', t('密码'), t('无密码留空'), 'password'); ?>
+            <?php sf_text('redis_db', t('数据库序号'), t('0-15，建议独立库避免与其他应用冲突'), 'number'); ?>
+          </div>
+          <?php sf_text('redis_prefix', t('键前缀'), t('多站点共用同一 Redis 时必须不同'), 'text', 'myc_'); ?>
+          <div class="hint"><?php echo t('推荐配置：maxmemory 256mb，maxmemory-policy allkeys-lru，并设置 requirepass。'); ?></div>
+        </div>
+
+      <?php elseif ($tab === 'cdn'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('静态资源域名'); ?></h2></div>
+          <?php sf_check('cdn_enable', t('启用静态资源独立域名'), t('将 CSS / JS / 图片指向 CDN 或对象存储域名，减轻源站带宽')); ?>
+          <?php sf_text('cdn_domain', t('资源域名'), t('例如 https://cdn.example.com（不带末尾斜杠）；需配置 CORS 允许主站跨域'), 'url'); ?>
+          <?php sf_check('cdn_uploads', t('附件 / 上传图片同时走资源域名'), t('需将 uploads 目录同步到 CDN 源站或回源到本站')); ?>
+          <?php sf_text('static_version', t('静态资源版本号'), t('修改 CSS/JS 后递增，强制浏览器刷新缓存'), 'text', '1'); ?>
+          <div class="hint"><?php echo t('Nginx 回源示例：location /assets/ { proxy_pass https://cdn.example.com; } 或在 CDN 控制台把 /assets/ 与 /uploads/ 作为回源路径。'); ?></div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('图片加速建议'); ?></h2></div>
+          <ul class="hint" style="line-height:1.9;padding-left:18px">
+            <li><?php echo t('在「安全与上传」中开启 WebP 自动转换，平均减少 30% 体积'); ?></li>
+            <li><?php echo t('为 CDN 开启 Brotli / Gzip 压缩与 HTTP/2、HTTP/3'); ?></li>
+            <li><?php echo t('设置图片缓存 30 天，HTML 缓存 5-10 分钟'); ?></li>
+            <li><?php echo t('文章图片使用 loading="lazy" 延迟加载（主题已内置）'); ?></li>
+          </ul>
+        </div>
+
+      <?php elseif ($tab === 'pwa'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('PWA 设置'); ?></h2></div>
+          <?php sf_check('pwa_enable', t('启用 PWA（可安装 + 离线访问）'), t('安卓 Chrome / 桌面 Chrome / Edge 可添加到桌面，iOS Safari 可添加到主屏幕')); ?>
+          <div class="form-row">
+            <?php sf_text('pwa_name', t('应用名称'), '', 'text', opt('site_name')); ?>
+            <?php sf_text('pwa_short_name', t('短名称'), t('桌面图标下显示，建议 12 字以内')); ?>
+          </div>
+          <div class="form-row">
+            <div class="field"><label class="f"><?php echo t('主题色'); ?></label><input type="color" name="pwa_theme_color" value="<?php echo e(opt('pwa_theme_color', '#3b7ddd')); ?>" style="height:38px;padding:3px"></div>
+            <div class="field"><label class="f"><?php echo t('背景色'); ?></label><input type="color" name="pwa_bg_color" value="<?php echo e(opt('pwa_bg_color', '#ffffff')); ?>" style="height:38px;padding:3px"></div>
+          </div>
+          <?php sf_upload('pwa_icon', t('应用图标'), t('建议 512×512 PNG，留白 10% 以适应圆形遮罩')); ?>
+          <?php sf_text('pwa_offline_page', t('离线兜底页面'), t('默认 /offline.html，可自定义为独立页面'), 'text', '/offline.html'); ?>
+          <div class="hint">
+            <?php echo t('生成文件：'); ?><a href="<?php echo e(site_url('/manifest.webmanifest')); ?>" target="_blank">manifest.webmanifest</a> ·
+            <a href="<?php echo e(site_url('/sw.js')); ?>" target="_blank">sw.js</a> ·
+            <a href="<?php echo e(site_url('/offline.html')); ?>" target="_blank">offline.html</a>
+          </div>
+        </div>
+
+      <?php elseif ($tab === 'security'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('登录与访问防护'); ?></h2></div>
+          <div class="form-row">
+            <?php sf_text('login_max_attempts', t('登录失败上限（次）'), t('超过后按 IP 锁定，0 表示不限制（不建议）'), 'number'); ?>
+            <?php sf_text('login_lock_minutes', t('锁定时长（分钟）'), '', 'number'); ?>
+          </div>
+          <?php sf_area('admin_ip_whitelist', t('后台 IP 白名单'), t('每行一个 IP，留空表示不限制；启用前请确认自己出口 IP 固定，否则会被锁在后台外'), 3); ?>
+          <?php sf_check('force_https', t('强制 HTTPS'), t('所有 HTTP 请求 301 跳转到 HTTPS，请先配置好 SSL 证书')); ?>
+          <?php sf_check('csrf_enable', t('CSRF 令牌校验'), t('所有 POST 表单校验，强烈建议保持开启')); ?>
+          <?php sf_check('csp_enable', t('启用内容安全策略 CSP'), t('限制脚本来源，可显著降低 XSS 风险；如使用了外部统计/广告脚本可能需要放行域名')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('上传与图片'); ?></h2></div>
+          <div class="form-row">
+            <?php sf_text('upload_max_size', t('单文件大小上限（MB）'), '', 'number'); ?>
+            <?php sf_text('image_max_width', t('图片最大宽度（px）'), t('超过自动等比缩放'), 'number'); ?>
+          </div>
+          <?php sf_text('upload_exts', t('允许的扩展名'), t('英文逗号分隔；php、phtml 等危险类型始终被拦截'), 'text'); ?>
+          <div class="form-row">
+            <?php sf_text('image_quality', t('图片压缩质量'), t('40-100，建议 80-85'), 'number'); ?>
+            <div class="field"><label class="f"><?php echo t('WebP 转换'); ?></label><label class="check" style="margin-top:8px"><input type="checkbox" name="image_webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><?php echo t('上传时自动转 WebP'); ?></span></label></div>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('MySQL 防护建议'); ?></h2></div>
+          <div class="hint" style="line-height:1.9">
+            <div>1. <?php echo t('为站点创建独立数据库账号，只授予该库 SELECT/INSERT/UPDATE/DELETE 权限，禁止 DROP / FILE / GRANT：'); ?></div>
+            <pre style="background:#0f172a;color:#cbd5e1;padding:12px;border-radius:8px;overflow:auto;font-size:12px">CREATE USER 'moyu'@'127.0.0.1' IDENTIFIED BY '强密码';
+GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,INDEX,ALTER ON `moyu_db`.* TO 'moyu'@'127.0.0.1';
+FLUSH PRIVILEGES;</pre>
+            <div>2. <?php echo t('MySQL 仅监听 127.0.0.1 或内网，禁止 3306 暴露公网；云服务器安全组只放行 80/443。'); ?></div>
+            <div>3. <?php echo t('程序全程使用 PDO 预处理，禁止拼接 SQL；新增功能请沿用 DB::run/all/one 方法。'); ?></div>
+            <div>4. <?php echo t('定期备份（mysqldump + 异地存储），并开启 binlog 便于恢复。'); ?></div>
+            <div>5. <?php echo t('建议随机密码示例：'); ?><code><?php echo e(Security::rand(20)); ?></code></div>
+          </div>
+        </div>
+
+      <?php elseif ($tab === 'comment'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('评论审核策略'); ?></h2></div>
+          <?php sf_select('comment_moderation', t('审核模式'), array('guest' => '游客首条需审核，登录用户直接通过（推荐）', 'all' => '所有评论都需审核', 'none' => '全部直接通过'), t('审核中的评论仅管理员可见')); ?>
+          <?php sf_text('comment_interval', t('评论间隔（秒）'), t('同一 IP 两次评论的最小间隔，防止刷屏'), 'number'); ?>
+          <?php sf_area('comment_keywords_blacklist', t('敏感词 / 垃圾词库'), t('每行一个词，命中后自动标记为垃圾评论，不进审核队列'), 5); ?>
+          <div class="hint"><?php echo t('系统内置防护：JS 令牌校验、蜜罐字段、链接数量检测、IP 频率限制、HTML 标签白名单过滤。'); ?></div>
+        </div>
+
+      <?php elseif ($tab === 'oauth'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>QQ 登录</h2><span class="pill <?php echo OAuth::enabled('qq') ? 'green' : ''; ?>"><?php echo OAuth::enabled('qq') ? t('已启用') : t('未启用'); ?></span></div>
+          <?php sf_check('oauth_qq_enable', t('启用 QQ 登录')); ?>
+          <div class="form-row">
+            <?php sf_text('oauth_qq_appid', 'APP ID'); ?>
+            <?php sf_text('oauth_qq_appkey', 'APP Key', '', 'password'); ?>
+          </div>
+          <div class="hint"><?php echo t('回调地址（必须一字不差填入 QQ 互联后台）：'); ?><br><code><?php echo e(OAuth::callbackUrl('qq')); ?></code></div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>微信登录</h2><span class="pill <?php echo OAuth::enabled('wechat') ? 'green' : ''; ?>"><?php echo OAuth::enabled('wechat') ? t('已启用') : t('未启用'); ?></span></div>
+          <?php sf_check('oauth_wechat_enable', t('启用微信扫码登录')); ?>
+          <div class="form-row">
+            <?php sf_text('oauth_wechat_appid', 'AppID'); ?>
+            <?php sf_text('oauth_wechat_appsecret', 'AppSecret', '', 'password'); ?>
+          </div>
+          <div class="hint"><?php echo t('授权回调域（微信开放平台只填域名，不带协议与路径）：'); ?><br><code><?php echo e(parse_url(site_url('/'), PHP_URL_HOST)); ?></code></div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>微博登录</h2><span class="pill <?php echo OAuth::enabled('weibo') ? 'green' : ''; ?>"><?php echo OAuth::enabled('weibo') ? t('已启用') : t('未启用'); ?></span></div>
+          <?php sf_check('oauth_weibo_enable', t('启用微博登录')); ?>
+          <div class="form-row">
+            <?php sf_text('oauth_weibo_appkey', 'App Key'); ?>
+            <?php sf_text('oauth_weibo_appsecret', 'App Secret', '', 'password'); ?>
+          </div>
+          <div class="hint"><?php echo t('授权回调页：'); ?><br><code><?php echo e(OAuth::callbackUrl('weibo')); ?></code></div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('通用'); ?></h2></div>
+          <?php sf_check('oauth_auto_register', t('第三方首次登录自动注册账号'), t('关闭后需用户先登录本站再绑定第三方账号')); ?>
+          <div class="hint"><?php echo t('详细申请步骤与每个字段的填写方法见项目文档 docs/oauth-setup.md。'); ?></div>
+        </div>
+
+      <?php elseif ($tab === 'mail'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('SMTP 邮件'); ?></h2></div>
+          <?php sf_check('mail_enable', t('启用 SMTP 发信'), t('用于评论通知、密码重置等')); ?>
+          <div class="form-row">
+            <?php sf_text('smtp_host', t('SMTP 服务器'), '', 'text', 'smtp.qq.com'); ?>
+            <?php sf_text('smtp_port', t('端口'), '', 'number', '465'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_text('smtp_user', t('账号'), '', 'text', 'you@qq.com'); ?>
+            <?php sf_text('smtp_pass', t('授权码 / 密码'), t('QQ 邮箱需使用「授权码」而非登录密码'), 'password'); ?>
+          </div>
+          <div class="form-row">
+            <?php sf_select('smtp_secure', t('加密方式'), array('ssl' => 'SSL（465）', 'tls' => 'STARTTLS（587）', 'none' => '不加密')); ?>
+            <?php sf_text('mail_from', t('发件人邮箱'), '', 'email'); ?>
+          </div>
+          <?php sf_check('notify_comment', t('新评论邮件提醒管理员'), t('需服务器允许外发 25/465/587 端口')); ?>
+          <div class="hint"><?php echo t('本版本内置 SMTP 配置项，若需完整发信队列可在后续版本扩展；当前建议搭配云厂商邮件推送服务。'); ?></div>
+        </div>
+      <?php endif; ?>
+
+      </div>
+      <div>
+        <div class="card" style="box-shadow:none;position:sticky;top:76px">
+          <div class="card-head"><h2><?php echo t('保存设置'); ?></h2></div>
+          <p class="hint" style="margin-top:0"><?php echo t('当前标签：'); ?><?php echo e($tabs[$tab]); ?></p>
+          <button class="btn primary block" type="submit"><?php echo t('保存设置'); ?></button>
+          <div class="hint" style="margin-top:10px"><?php echo t('所有修改都会记录操作人、IP 与变更内容，可在「安全审计」中回溯。'); ?></div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>

@@ -1,0 +1,35 @@
+<?php
+/** 注册（通用） */
+theme_include('header');
+?>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1><?php echo t('创建账号'); ?></h1>
+    <p class="sub"><?php echo t('注册后可以评论、收藏与接收回复通知'); ?></p>
+    <?php if (!empty($error)): ?><div class="notice error"><?php echo e($error); ?></div><?php endif; ?>
+    <?php if (!opt_bool('allow_register')): ?>
+      <div class="notice"><?php echo t('本站暂未开放注册，欢迎使用第三方账号登录。'); ?></div>
+    <?php else: ?>
+      <form method="post" action="<?php echo e(site_url('/register')); ?>">
+        <?php echo Security::csrfField(); ?>
+        <label><?php echo t('用户名'); ?></label>
+        <input type="text" name="username" required maxlength="20" value="<?php echo e(post_val('username')); ?>">
+        <label><?php echo t('邮箱'); ?></label>
+        <input type="email" name="email" required maxlength="120" value="<?php echo e(post_val('email')); ?>">
+        <label><?php echo t('密码'); ?></label>
+        <input type="password" name="password" required minlength="6">
+        <div class="hint" style="font-size:11.5px;color:var(--muted);margin-top:8px"><?php echo t('注册即表示同意本站用户协议与隐私政策，请勿发布违规内容。'); ?></div>
+        <button class="btn-primary" type="submit"><?php echo t('注册'); ?></button>
+      </form>
+    <?php endif; ?>
+    <?php if (OAuth::enabled('qq') || OAuth::enabled('wechat') || OAuth::enabled('weibo')): ?>
+      <div class="oauth-row">
+        <?php foreach (array('qq', 'wechat', 'weibo') as $__p): if (!OAuth::enabled($__p)) continue; ?>
+          <a class="<?php echo e($__p); ?>" href="<?php echo e(site_url('/oauth/' . $__p)); ?>"><?php echo e(OAuth::label($__p)); ?><?php echo t('一键注册'); ?></a>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+    <p class="auth-alt"><?php echo t('已有账号？'); ?><a href="<?php echo e(site_url('/login')); ?>" style="color:var(--brand)"><?php echo t('去登录'); ?></a></p>
+  </div>
+</div>
+<?php theme_include('footer'); ?>

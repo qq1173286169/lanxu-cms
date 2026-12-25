@@ -1,0 +1,23 @@
+# 运行期配置与数据
+/config/config.php
+/install/install.lock
+/uploads/*
+!/uploads/.htaccess
+!/uploads/.gitignore
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/.htaccess
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+.idea/
+.vscode/
+node_modules/
+
+# 发布包
+/moyu-cms-*.zip

@@ -1,0 +1,76 @@
+<?php
+/** 公共头部 - Dux 风格 */
+$__logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
+$__darkLogo = opt('site_logo_dark') ? upload_url(opt('site_logo_dark')) : $__logo;
+$__favicon = opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/assets/img/favicon.svg');
+?>
+<!doctype html>
+<html lang="<?php echo locale() === 'en' ? 'en' : 'zh-CN'; ?>" data-darkmode="<?php echo e(opt('dark_mode', 'auto')); ?>" class="no-theme">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<?php echo Seo::render(); ?>
+<meta name="theme-color" content="<?php echo e(theme_color()); ?>">
+<meta name="format-detection" content="telephone=no">
+<meta name="pwa-enabled" content="<?php echo opt_bool('pwa_enable') ? '1' : '0'; ?>">
+<link rel="icon" href="<?php echo e($__favicon); ?>">
+<link rel="apple-touch-icon" href="<?php echo e(opt('pwa_icon') ? upload_url(opt('pwa_icon')) : asset('/assets/img/icon-192.png')); ?>">
+<?php if (opt_bool('pwa_enable')): ?>
+<link rel="manifest" href="<?php echo e(site_url('/manifest.webmanifest')); ?>">
+<?php endif; ?>
+<link rel="alternate" type="application/rss+xml" title="<?php echo e(opt('site_name')); ?>" href="<?php echo e(site_url('/rss.xml')); ?>">
+<link rel="stylesheet" href="<?php echo e(asset('/assets/css/app.css')); ?>">
+<style>:root{--brand:<?php echo e(theme_color()); ?>;--brand-2:<?php echo e(theme_color()); ?>}</style>
+<?php if (opt_bool('csp_enable')): ?>
+<?php endif; ?>
+</head>
+<body class="<?php echo e(body_class()); ?>">
+<a class="sr-only" href="#main"><?php echo t('跳到主要内容'); ?></a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="logo" href="<?php echo e(site_url('/')); ?>">
+      <?php if ($__logo): ?>
+        <img src="<?php echo e($__logo); ?>" alt="<?php echo e(opt('site_name')); ?>" class="logo-light">
+        <?php if ($__darkLogo !== $__logo): ?><img src="<?php echo e($__darkLogo); ?>" alt="<?php echo e(opt('site_name')); ?>" class="logo-dark"><?php endif; ?>
+      <?php else: ?>
+        <span class="logo-mark">墨</span>
+      <?php endif; ?>
+      <span><?php echo e(opt('site_name')); ?></span>
+    </a>
+    <nav class="main-nav" aria-label="<?php echo t('主导航'); ?>">
+      <ul><?php echo render_menu(); ?></ul>
+    </nav>
+    <div class="header-tools">
+      <form class="header-search" action="<?php echo e(site_url('/search')); ?>" method="get" role="search">
+        <input type="search" name="q" value="<?php echo e(get_val('q')); ?>" placeholder="<?php echo t('搜索…'); ?>" aria-label="<?php echo t('搜索'); ?>">
+        <button type="submit" aria-label="<?php echo t('搜索'); ?>">⌕</button>
+      </form>
+      <?php if (Auth::check()): ?>
+        <a class="icon-btn" href="<?php echo e(site_url('/profile')); ?>" title="<?php echo t('个人中心'); ?>"><img src="<?php echo e(avatar_url(Auth::user(), 40)); ?>" alt="" style="width:22px;height:22px;border-radius:50%"></a>
+      <?php else: ?>
+        <a class="icon-btn" href="<?php echo e(site_url('/login')); ?>" title="<?php echo t('登录'); ?>">👤</a>
+      <?php endif; ?>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="<?php echo t('切换暗色模式'); ?>">☾</button>
+      <button class="icon-btn mobile-toggle" id="mobileToggle" type="button" aria-label="<?php echo t('菜单'); ?>">☰</button>
+    </div>
+  </div>
+  <div class="mobile-nav" id="mobileNav">
+    <ul style="list-style:none;margin:0;padding:0">
+      <li><a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a></li>
+      <?php foreach (get_categories() as $__c): ?>
+        <li><a href="<?php echo e(category_url($__c)); ?>"><?php echo e($__c['name']); ?></a></li>
+      <?php endforeach; ?>
+      <li><a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a></li>
+      <li><a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a></li>
+    </ul>
+    <form action="<?php echo e(site_url('/search')); ?>" method="get" style="padding:12px 20px 16px;display:flex;gap:8px">
+      <input type="search" name="q" placeholder="<?php echo t('搜索…'); ?>" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text)">
+      <button class="btn-primary" type="submit"><?php echo t('搜索'); ?></button>
+    </form>
+  </div>
+</header>
+<main id="main" class="page-main">
+  <div class="container">
+    <?php foreach (flash_get() as $__f): ?>
+      <div class="notice <?php echo e($__f['type']); ?>"><?php echo e($__f['msg']); ?></div>
+    <?php endforeach; ?>
