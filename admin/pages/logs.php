@@ -1,5 +1,20 @@
 <?php
 /** 安全审计日志 */
+/* 一键清空：只允许站长，POST + CSRF，避免误点或外链 GET 删除 */
+if (is_post() && Auth::isSuper()) {
+    $act = post_val('clear_act');
+    if ($act === 'all_logs') {
+        DB::run('DELETE FROM ' . DB::table('audit_logs'));
+        audit('清空审计日志', '手动清空全部审计日志', 'logs');
+        flash('success', t('审计日志已全部清空'));
+    } elseif ($act === 'attempts') {
+        DB::run('DELETE FROM ' . DB::table('login_attempts'));
+        audit('清空登录尝试', '手动清空登录失败/成功尝试记录', 'logs');
+        flash('success', t('登录尝试记录已清空'));
+    }
+    redirect('/admin/index.php?p=logs');
+}
+
 if (get_val('action') === 'clear' && Auth::isSuper()) {
     if (isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
         $before = get_val('before');
@@ -104,6 +119,14 @@ $base = admin_url('p=logs' . ($uid ? '&user=' . $uid : '') . ($action ? '&action
     </form>
   </div>
 
+  <?php if (Auth::isSuper()): ?>
+  <form method="post" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:0 0 12px" >
+    <?php echo Security::csrfField(); ?>
+    <button class="btn small" type="submit" name="clear_act" value="attempts" onclick="return confirm('清空全部登录成功/失败尝试记录？审计日志不受影响')"><?php echo t('清空登录尝试'); ?></button>
+    <button class="btn small danger" type="submit" name="clear_act" value="all_logs" onclick="return confirm('清空全部审计日志？包括所有登录与操作记录，删除后不可恢复')"><?php echo t('清空全部日志'); ?></button>
+  </form>
+  <?php endif; ?>
+
   <div class="table-wrap">
     <table class="data">
       <thead><tr><th style="width:130px"><?php echo t('时间'); ?></th><th style="width:130px"><?php echo t('操作人 / IP'); ?></th><th style="width:160px"><?php echo t('操作'); ?></th><th><?php echo t('详细内容'); ?></th></tr></thead>
@@ -119,6 +142,7 @@ $base = admin_url('p=logs' . ($uid ? '&user=' . $uid : '') . ($action ? '&action
                 <a href="<?php echo e(admin_url('p=logs&ip=' . urlencode($l['ip']))); ?>" style="font-size:11px;margin-left:4px"><?php echo t('筛选'); ?></a>
               <?php endif; ?>
             </div>
+            <?php if (!empty($l['location'])): ?><div class="muted" style="font-size:11.5px">📍 <?php echo e($l['location']); ?></div><?php endif; ?>
           </td>
           <td><span class="pill"><?php echo e($l['action']); ?></span><?php if ($l['target']): ?><div class="muted"><?php echo e($l['target']); ?></div><?php endif; ?></td>
           <td>

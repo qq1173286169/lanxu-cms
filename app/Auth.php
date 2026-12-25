@@ -85,6 +85,8 @@ class Auth
         if (!$u || (int)$u['status'] !== 1) {
             return array(false, t('账号不存在或被禁用'));
         }
+        $oldIp = isset($u['last_login_ip']) ? (string)$u['last_login_ip'] : '';
+        $oldAt = isset($u['last_login_at']) ? (string)$u['last_login_at'] : '';
         session_regenerate_id(true);
         $_SESSION['uid'] = (int)$u['id'];
         self::$user = $u;
@@ -138,7 +140,9 @@ class Auth
         if ($remember) {
             setcookie('my_remember', base64_encode($u['id'] . '|' . substr(hash_hmac('sha256', $u['username'] . $u['password'], config('app_key')), 0, 32)), time() + 86400 * 30, '/', '', false, true);
         }
-        audit('登录成功', '角色：' . $u['role'] . '；IP：' . Security::ip() . '；UA：' . Security::ua(), 'login');
+        $logId = audit('登录成功', '角色：' . $u['role'] . '；IP：' . Security::ip() . '；UA：' . Security::ua(), 'login');
+        // 换 IP / 当天登录次数超限时给站长发邮件；内部有超时与兜底，不影响登录
+        LoginAlert::handle($u, $oldIp, $oldAt, $logId);
         return array(true, t('登录成功'));
     }
 

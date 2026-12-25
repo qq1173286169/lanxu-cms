@@ -270,7 +270,7 @@ function audit($action, $detail = '', $target = '')
     }
     try {
         $u = Auth::user();
-        DB::insert('audit_logs', array(
+        $__logId = DB::insert('audit_logs', array(
             'user_id' => $u ? (int)$u['id'] : 0,
             'username' => $u ? $u['username'] : '(游客)',
             'action' => mb_substr($action, 0, 60),
@@ -281,9 +281,11 @@ function audit($action, $detail = '', $target = '')
             'ua' => mb_substr(Security::ua(), 0, 255),
             'created_at' => date('Y-m-d H:i:s'),
         ));
+        return (int)$__logId;
     } catch (Exception $e) {
         // 日志失败不能影响主流程
     }
+    return 0;
 }
 
 function date_fmt($date, $format = null)

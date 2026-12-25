@@ -187,7 +187,7 @@ $titleMap = array(
     'dashboard' => t('控制台'), 'posts' => t('文章管理'), 'post-edit' => t('编辑内容'),
     'categories' => t('分类管理'), 'comments' => t('评论审核'), 'attachments' => t('附件管理'),
     'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
-    'logs' => t('安全审计日志'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'), 'chat-settings' => t('客服设置'), 'nav' => t('导航菜单'),
+    'logs' => t('安全审计日志'), 'login-alert' => t('登录提醒'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'), 'chat-settings' => t('客服设置'), 'nav' => t('导航菜单'),
     'profile' => t('个人资料'), 'chat' => t('在线客服'),
 );
 $pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
@@ -200,7 +200,7 @@ if ($p === 'posts' || $p === 'post-edit') {
     $pageTitle = $__navType === 'product' ? t('产品展示') : ($__navType === 'page' ? t('独立页面') : t('文章管理'));
 }
 // 站长专属页面：即使手输地址，编辑账号也进不去
-if (in_array($p, array('settings', 'optimize', 'users', 'logs', 'chat-settings'), true) && !Auth::isSuper()) {
+if (in_array($p, array('settings', 'optimize', 'users', 'logs', 'login-alert', 'chat-settings'), true) && !Auth::isSuper()) {
     $p = 'dashboard';
 }
 
@@ -247,6 +247,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
       <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><i class="ico">⚙</i><?php echo t('系统设置'); ?></a>
       <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><i class="ico">⚡</i><?php echo t('数据库优化'); ?></a>
       <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><i class="ico">👤</i><?php echo t('用户管理'); ?></a>
+      <a class="nav-link <?php echo $p === 'login-alert' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=login-alert')); ?>"><i class="ico">🔔</i><?php echo t('登录提醒'); ?></a>
       <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><i class="ico">📋</i><?php echo t('安全审计'); ?></a>
     <?php endif; ?>
     <a class="nav-link <?php echo $p === 'seo-check' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=seo-check')); ?>"><i class="ico">◎</i><?php echo t('SEO 体检'); ?></a>

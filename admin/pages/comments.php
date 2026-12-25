@@ -1,5 +1,18 @@
 <?php
 /** 评论审核 */
+/* 一键清空某类评论：只允许站长，只清「待审核」或「垃圾评论」，需二次确认 */
+if (is_post() && Auth::isSuper() && post_val('clear_status') !== '') {
+    $cs = post_val('clear_status');
+    if (in_array($cs, array('pending', 'spam'), true)) {
+        $n = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=?', array($cs));
+        if ($n > 0) {
+            DB::run('DELETE FROM ' . DB::table('comments') . ' WHERE status=?', array($cs));
+            audit('清空评论', '清空「' . ($cs === 'pending' ? '待审核' : '垃圾评论') . '」共 ' . $n . ' 条', 'comment');
+            flash('success', t('已清空 %d 条评论', array($n)));
+        }
+    }
+    redirect('/admin/index.php?p=comments' . ($cs !== '' ? '&status=' . urlencode($cs) : ''));
+}
 if (is_post()) {
     $ids = array();
     foreach ((array)(isset($_POST['ids']) ? $_POST['ids'] : array()) as $i) {
@@ -79,6 +92,14 @@ $counts = array(
     </form>
     <div class="hint"><?php echo t('审核策略：'); ?><?php echo e(opt('comment_moderation', 'guest') === 'all' ? t('全部评论需审核') : (opt('comment_moderation') === 'none' ? t('无需审核') : t('游客评论需审核'))); ?> · <a href="<?php echo e(admin_url('p=settings&tab=comment')); ?>"><?php echo t('修改'); ?></a></div>
   </div>
+
+  <?php if (Auth::isSuper() && in_array($status, array('pending', 'spam'), true) && $counts[$status] > 0): ?>
+  <form method="post" style="display:flex;justify-content:flex-end;margin:0 0 12px" onsubmit="return confirm('确定清空当前列表的 <?php echo (int)$counts[$status]; ?> 条评论？删除后不可恢复')">
+    <?php echo Security::csrfField(); ?>
+    <input type="hidden" name="clear_status" value="<?php echo e($status); ?>">
+    <button class="btn small danger" type="submit"><?php echo t('一键清空'); ?><?php echo $status === 'pending' ? t('待审核') : t('垃圾评论'); ?>（<?php echo (int)$counts[$status]; ?>）</button>
+  </form>
+  <?php endif; ?>
 
   <form method="post" id="bulkForm">
     <?php echo Security::csrfField(); ?>

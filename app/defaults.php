@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '26',
+    'static_version' => '27',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -290,6 +290,13 @@ return array(
     'smtp_user' => '',
     'smtp_pass' => '',
     'smtp_secure' => 'ssl',
+    // 登录提醒（v1.4.5）
+    'login_alert_enable' => '1',
+    'login_alert_email' => '',
+    'login_alert_ip_change' => '1',
+    'login_alert_daily' => '1',
+    'login_alert_daily_limit' => '20',
+    'login_geo_enable' => '1',
     'mail_from' => '',
     'notify_comment' => '0',
 );

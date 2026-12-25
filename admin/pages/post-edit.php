@@ -132,8 +132,9 @@ foreach ($__mediaRows as $__m) {
   <div class="two-col">
     <div>
       <div class="card">
-        <div class="toolbar" style="margin-bottom:12px">
-          <input type="text" name="title" id="postTitle" value="<?php echo e($post['title']); ?>" placeholder="<?php echo t('请输入标题，好的标题是成功的一半'); ?>" style="font-size:17px;font-weight:600;max-width:640px" required>
+        <!-- 古登堡式大标题：不像表单输入框，而是文章本身的标题 -->
+        <div class="ed-title-row">
+          <textarea class="ed-title-input" name="title" id="postTitle" rows="1" placeholder="<?php echo t('添加标题'); ?>" maxlength="200" required><?php echo e($post['title']); ?></textarea>
           <span class="pill"><?php echo $post['type'] === 'product' ? t('产品') : ($post['type'] === 'page' ? t('页面') : t('文章')); ?></span>
         </div>
         <div class="editor" id="editorBox">

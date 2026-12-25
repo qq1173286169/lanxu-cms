@@ -634,3 +634,22 @@
   var form = area.closest('form');
   if (form) form.addEventListener('submit', function () { try { localStorage.removeItem(key); } catch (e) {} });
 })();
+
+/* 古登堡式标题：自动长高换行；回车直接进入正文，不提前提交表单 */
+(function () {
+  var t = document.getElementById('postTitle');
+  if (!t) return;
+  function fit() {
+    t.style.height = 'auto';
+    t.style.height = Math.max(42, t.scrollHeight) + 'px';
+  }
+  fit();
+  t.addEventListener('input', fit);
+  t.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      var body = document.getElementById('contentArea');
+      if (body) { body.focus(); }
+    }
+  });
+})();

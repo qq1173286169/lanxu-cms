@@ -359,3 +359,15 @@ body.editor-lock{overflow:hidden}
 @media (max-width:820px){
   .ed-primary .ed-select{max-width:none}
 }
+
+/* ===== v1.4.5 古登堡式大标题 ===== */
+.ed-title-row{display:flex;align-items:flex-start;gap:12px;padding:22px 26px 4px}
+textarea.ed-title-input{flex:1 1 0%;width:auto;min-width:0;border:0;background:transparent;padding:0;font-size:30px;font-weight:700;line-height:1.35;color:#111827;letter-spacing:.2px;outline:none;box-shadow:none;resize:none;overflow:hidden;display:block;min-height:42px;font-family:inherit}
+textarea.ed-title-input::placeholder{color:#c3cad6;font-weight:700}
+textarea.ed-title-input:focus{outline:none;box-shadow:none}
+.ed-title-row .pill{margin-top:9px;flex:0 0 auto}
+@media (max-width:780px){
+  .ed-title-row{padding:16px 14px 4px;gap:8px}
+  textarea.ed-title-input{font-size:23px;line-height:1.4;min-height:34px}
+  .ed-title-row .pill{margin-top:4px;font-size:11px}
+}

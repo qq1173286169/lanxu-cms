@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.4.4');
+define('APP_VERSION', '1.4.5');
 define('APP_NAME', 'MoYu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -27,6 +27,7 @@ require ROOT . '/app/OAuth.php';
 require ROOT . '/app/Pusher.php';
 require ROOT . '/app/Image.php';
 require ROOT . '/app/Mailer.php';
+require ROOT . '/app/LoginAlert.php';
 require ROOT . '/app/EmailCode.php';
 require ROOT . '/app/Storage.php';
 require ROOT . '/app/Sms.php';
