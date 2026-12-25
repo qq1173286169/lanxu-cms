@@ -31,6 +31,7 @@ $fieldsMap = array(
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
+        'footer_show_sitemap', 'footer_show_rss',
         'avatar_show', 'avatar_local_cache', 'avatar_source', 'gravatar_mirror'),
     'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
@@ -82,7 +83,8 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
     'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
-    'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on');
+    'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on',
+    'footer_show_sitemap', 'footer_show_rss');
 
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
@@ -310,6 +312,15 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('excerpt_length', t('摘要长度（字）'), '', 'number'); ?>
           </div>
           <?php sf_text('footer_text', t('页脚自定义文字'), t('留空使用默认版权信息，支持纯文本')); ?>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('页脚显示项'); ?><span class="hint"><?php echo t('不想露出这些入口就关掉'); ?></span></div>
+          <?php
+          sf_check('footer_show_sitemap', t('显示网站地图入口'), t('页脚与侧栏的 sitemap.xml / sitemap.html 链接；关掉只是不显示入口，地图本身仍可访问（方便搜索引擎）'));
+          sf_check('footer_show_rss', t('显示 RSS 订阅入口'), t('页脚与侧栏的 rss.xml 链接；关掉不影响订阅源本身'));
+          ?>
+          <div class="hint"><?php echo t('两个开关互相独立；保存后前台立即生效，不需要清缓存。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">

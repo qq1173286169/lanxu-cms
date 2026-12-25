@@ -15,8 +15,8 @@
         <ul class="footer-links">
           <li><a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a></li>
           <li><a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品中心'); ?></a></li>
-          <li><a href="<?php echo e(site_url('/sitemap.html')); ?>"><?php echo t('网站地图'); ?></a></li>
-          <li><a href="<?php echo e(site_url('/rss.xml')); ?>">RSS</a></li>
+          <?php if (opt_bool('footer_show_sitemap', true)): ?><li><a href="<?php echo e(site_url('/sitemap.html')); ?>"><?php echo t('网站地图'); ?></a></li><?php endif; ?>
+          <?php if (opt_bool('footer_show_rss', true)): ?><li><a href="<?php echo e(site_url('/rss.xml')); ?>">RSS</a></li><?php endif; ?>
         </ul>
       </div>
       <div>
