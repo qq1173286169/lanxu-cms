@@ -109,6 +109,20 @@ $previewTitle = $post['seo_title'] !== '' ? $post['seo_title'] : ($post['title']
 $previewDesc = $post['seo_description'] !== '' ? $post['seo_description'] : ($post['summary'] !== '' ? $post['summary'] : t('这里会展示文章摘要或 TDK 描述，建议 80-160 字。'));
 $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
 ?>
+<?php
+// 媒体库最近 60 张图片，供编辑器「媒体库」直接插入
+$__mediaRows = array();
+try {
+    $__mediaRows = DB::all("SELECT name, url FROM " . DB::table('attachments') . " WHERE (mime LIKE 'image/%' OR ext IN ('jpg','jpeg','png','gif','webp','svg')) ORDER BY id DESC LIMIT 60");
+} catch (Exception $e) {
+    $__mediaRows = array();
+}
+$__mediaJson = array();
+foreach ($__mediaRows as $__m) {
+    $__mediaJson[] = array('name' => (string)$__m['name'], 'url' => upload_url($__m['url']));
+}
+?>
+<script>window.__mediaList = <?php echo json_encode($__mediaJson, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
 <form method="post" id="postForm">
   <?php echo Security::csrfField(); ?>
   <input type="hidden" name="type" value="<?php echo e($post['type']); ?>">
@@ -121,46 +135,101 @@ $previewSlug = $post['slug'] !== '' ? $post['slug'] : 'your-post-slug';
           <span class="pill"><?php echo $post['type'] === 'product' ? t('产品') : ($post['type'] === 'page' ? t('页面') : t('文章')); ?></span>
         </div>
         <div class="editor" id="editorBox">
-          <div class="editor-toolbar" id="editorToolbar">
-            <button type="button" data-cmd="h2">H2</button>
-            <button type="button" data-cmd="h3">H3</button>
-            <button type="button" data-cmd="h4" title="<?php echo t('四级标题，适合细分小节；保存后自动生成锚点'); ?>">H4</button>
-            <button type="button" data-cmd="p">正文</button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="bold" style="font-weight:700">B</button>
-            <button type="button" data-cmd="italic" style="font-style:italic">I</button>
-            <button type="button" data-cmd="underline" style="text-decoration:underline">U</button>
-            <button type="button" data-cmd="strike" style="text-decoration:line-through">S</button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="align-left" title="<?php echo t('左对齐'); ?>">⇤</button>
-            <button type="button" data-cmd="align-center" title="<?php echo t('居中'); ?>">↔</button>
-            <button type="button" data-cmd="align-right" title="<?php echo t('右对齐'); ?>">⇥</button>
-            <button type="button" data-cmd="highlight" title="<?php echo t('文字高亮'); ?>">🖍</button>
-            <button type="button" data-cmd="color" title="<?php echo t('文字颜色'); ?>">A</button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="ul">• <?php echo t('列表'); ?></button>
-            <button type="button" data-cmd="ol">1. <?php echo t('列表'); ?></button>
-            <button type="button" data-cmd="quote">“ ”</button>
-            <button type="button" data-cmd="pre">&lt;/&gt;</button>
-            <button type="button" data-cmd="link">🔗</button>
-            <button type="button" data-cmd="anchor" title="<?php echo t('插入页内锚点链接：可跳到本文任意 H2/H3 标题'); ?>">#↗</button>
-            <button type="button" data-cmd="image"><?php echo t('图片'); ?></button>
-            <button type="button" data-cmd="media" title="<?php echo t('从媒体库插入已有图片，不用重复上传'); ?>"><?php echo t('媒体库'); ?></button>
-            <button type="button" data-cmd="table"><?php echo t('表格'); ?></button>
-            <button type="button" data-cmd="hr">—</button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="clear"><?php echo t('清除格式'); ?></button>
-            <button type="button" data-cmd="source">HTML</button>
-            <button type="button" data-cmd="full">⛶</button>
-            <span style="margin-left:auto;font-size:12px;color:#9aa6b6;padding:6px" id="draftState"><?php echo t('支持粘贴图片、拖拽上传'); ?><?php echo t('；草稿自动保存'); ?></span>
+          <div class="editor-head">
+            <div class="ed-tabs">
+              <button type="button" class="ed-tab active" data-mode="visual">可视化编辑</button>
+              <button type="button" class="ed-tab" data-mode="source">HTML 源码</button>
+            </div>
+            <div class="ed-head-right">
+              <span id="charCount">0 字</span>
+              <span id="readTime">约 0 分钟阅读</span>
+              <button type="button" class="ed-ghost" data-cmd="full" title="<?php echo t('全屏编辑（Esc 退出）'); ?>"><?php echo t('全屏'); ?></button>
+            </div>
           </div>
-          <div class="editor-area" id="contentArea" contenteditable="true" data-placeholder="<?php echo t('开始写作… 支持标题、列表、引用、代码、图片与表格'); ?>"><?php echo $editorContent; ?></div>
-          <textarea class="code" id="sourceArea" style="display:none;border:0;border-radius:0;width:100%;padding:18px" spellcheck="false"></textarea>
+
+          <div class="editor-toolbar" id="editorToolbar">
+            <div class="ed-group">
+              <span class="ed-label"><?php echo t('段落'); ?></span>
+              <select id="blockType" class="ed-select" title="<?php echo t('把当前这一段变成标题/引用/代码'); ?>">
+                <option value="p"><?php echo t('正文'); ?></option>
+                <option value="h2"><?php echo t('大标题'); ?></option>
+                <option value="h3"><?php echo t('中标题'); ?></option>
+                <option value="h4"><?php echo t('小标题'); ?></option>
+                <option value="blockquote"><?php echo t('引用'); ?></option>
+                <option value="pre"><?php echo t('代码块'); ?></option>
+              </select>
+            </div>
+            <div class="ed-group">
+              <span class="ed-label"><?php echo t('文字'); ?></span>
+              <button type="button" data-cmd="bold" title="Ctrl+B"><b>B</b><?php echo t('加粗'); ?></button>
+              <button type="button" data-cmd="italic" title="Ctrl+I"><i>I</i><?php echo t('斜体'); ?></button>
+              <button type="button" data-cmd="underline" title="Ctrl+U"><u>U</u><?php echo t('下划线'); ?></button>
+              <button type="button" data-cmd="strike"><s>S</s><?php echo t('删除线'); ?></button>
+              <button type="button" data-cmd="highlight"><?php echo t('高亮'); ?></button>
+              <button type="button" data-cmd="color" class="ed-color"><span class="ed-swatch"></span><?php echo t('颜色'); ?></button>
+            </div>
+            <div class="ed-group">
+              <span class="ed-label"><?php echo t('对齐'); ?></span>
+              <button type="button" data-cmd="align-left" title="<?php echo t('左对齐'); ?>"><?php echo t('左'); ?></button>
+              <button type="button" data-cmd="align-center" title="<?php echo t('居中'); ?>"><?php echo t('中'); ?></button>
+              <button type="button" data-cmd="align-right" title="<?php echo t('右对齐'); ?>"><?php echo t('右'); ?></button>
+            </div>
+            <div class="ed-group">
+              <span class="ed-label"><?php echo t('列表'); ?></span>
+              <button type="button" data-cmd="ul" title="<?php echo t('无序列表'); ?>">• <?php echo t('无序'); ?></button>
+              <button type="button" data-cmd="ol" title="<?php echo t('有序列表'); ?>">1. <?php echo t('有序'); ?></button>
+              <button type="button" data-cmd="outdent" title="<?php echo t('减少缩进'); ?>"><?php echo t('减缩进'); ?></button>
+              <button type="button" data-cmd="indent" title="<?php echo t('增加缩进'); ?>"><?php echo t('加缩进'); ?></button>
+            </div>
+            <div class="ed-group">
+              <span class="ed-label"><?php echo t('插入'); ?></span>
+              <button type="button" data-cmd="link" title="Ctrl+K"><?php echo t('链接'); ?></button>
+              <button type="button" data-cmd="image"><?php echo t('图片'); ?></button>
+              <button type="button" data-cmd="media"><?php echo t('媒体库'); ?></button>
+              <button type="button" data-cmd="file"><?php echo t('附件'); ?></button>
+              <button type="button" data-cmd="video"><?php echo t('视频'); ?></button>
+              <button type="button" data-cmd="table"><?php echo t('表格'); ?></button>
+              <button type="button" data-cmd="callout"><?php echo t('提示框'); ?></button>
+              <button type="button" data-cmd="anchor" title="<?php echo t('跳到本文某个标题'); ?>"><?php echo t('锚点'); ?></button>
+              <button type="button" data-cmd="hr"><?php echo t('分隔线'); ?></button>
+            </div>
+            <div class="ed-group">
+              <button type="button" data-cmd="clear"><?php echo t('清除格式'); ?></button>
+            </div>
+            <div class="ed-palette" id="colorPalette" hidden>
+              <span data-color="#111827" style="background:#111827"></span>
+              <span data-color="#dc2626" style="background:#dc2626"></span>
+              <span data-color="#ea580c" style="background:#ea580c"></span>
+              <span data-color="#ca8a04" style="background:#ca8a04"></span>
+              <span data-color="#16a34a" style="background:#16a34a"></span>
+              <span data-color="#0891b2" style="background:#0891b2"></span>
+              <span data-color="#2563eb" style="background:#2563eb"></span>
+              <span data-color="#7c3aed" style="background:#7c3aed"></span>
+              <span data-color="#db2777" style="background:#db2777"></span>
+              <span data-color="#6b7280" style="background:#6b7280"></span>
+            </div>
+          </div>
+
+          <div class="editor-body">
+            <div class="editor-area" id="contentArea" contenteditable="true" data-placeholder="<?php echo t('直接输入正文即可。选中文字可加粗或改成标题；在空行输入 / 可插入图片、表格、提示框等区块；也可以把图片直接拖进来。'); ?>"><?php echo $editorContent; ?></div>
+            <textarea class="code" id="sourceArea" spellcheck="false" style="display:none"></textarea>
+            <div class="ed-slash" id="slashMenu" hidden></div>
+            <div class="ed-bubble" id="bubbleBar" hidden>
+              <button type="button" data-cmd="bold"><?php echo t('加粗'); ?></button>
+              <button type="button" data-cmd="italic"><?php echo t('斜体'); ?></button>
+              <button type="button" data-cmd="highlight"><?php echo t('高亮'); ?></button>
+              <button type="button" data-cmd="link"><?php echo t('链接'); ?></button>
+            </div>
+            <div class="ed-drop" id="dropHint"><?php echo t('松开即可上传图片或附件'); ?></div>
+          </div>
+
           <textarea name="content" id="contentHtml" hidden><?php echo e($editorContent); ?></textarea>
           <input type="file" id="editorImageInput" accept="image/*" style="display:none">
+          <input type="file" id="editorMediaInput" style="display:none">
+
           <div class="editor-foot">
-            <span id="charCount">0 字</span>
-            <span><?php echo t('图片将自动压缩并生成 WebP（如已开启）'); ?></span>
+            <span id="draftState"><?php echo t('草稿每 15 秒自动保存，误关闭也能恢复'); ?></span>
+            <span class="ed-keys">Ctrl+B <?php echo t('加粗'); ?> · Ctrl+K <?php echo t('链接'); ?> · Ctrl+S <?php echo t('保存'); ?></span>
           </div>
         </div>
       </div>
