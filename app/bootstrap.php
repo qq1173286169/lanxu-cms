@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.6.7');
+define('APP_VERSION', '1.7.0');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -93,9 +93,10 @@ foreach (DB::all('SELECT k,v FROM ' . DB::table('options')) as $r) {
  * 用 INSERT IGNORE 保证并发安全、老数据不被覆盖；迁移完成后写入 db_schema，后续请求不再重复检查。
  */
 $__schema = isset($OPTIONS['db_schema']) ? $OPTIONS['db_schema'] : '';
-if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_table('sms_codes')
+if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_table('addresses') || !has_table('sms_codes')
     || !has_col('posts', 'stock') || !has_col('posts', 'sku') || !has_col('posts', 'password')
     || !has_col('users', 'phone') || !has_col('orders', 'post_id') || !has_col('orders', 'pay_method')
+    || !has_col('orders', 'email') || !has_col('orders', 'shipping_company') || !has_col('orders', 'tracking_no') || !has_col('orders', 'shipped_at')
     || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup') || !has_col('attachments', 'backup_url')
     || !has_col('links', 'backlink'))) {
     try {
@@ -212,6 +213,22 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             KEY `idx_created` (`created_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
 
+        // 新增表：用户收货地址簿（v1.7.0，仅本人与站长可见）
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('addresses') . ' (
+            `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+            `user_id` int(11) unsigned NOT NULL DEFAULT 0,
+            `contact` varchar(50) NOT NULL DEFAULT \'\',
+            `phone` varchar(20) NOT NULL DEFAULT \'\',
+            `region` varchar(100) NOT NULL DEFAULT \'\',
+            `detail` varchar(255) NOT NULL DEFAULT \'\',
+            `is_default` tinyint(1) NOT NULL DEFAULT 0,
+            `created_at` datetime DEFAULT NULL,
+            `updated_at` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_user_default` (`user_id`,`is_default`),
+            KEY `idx_user_id` (`user_id`,`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+
         // 新增表：订单（v1.1.0 轻量商城）
         // v1.6.0 好友 / 拉黑 / 私信
         DB::pdo()->exec('CREATE TABLE IF NOT EXISTS ' . DB::raw('friendships') . ' (
@@ -259,6 +276,7 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             `amount` decimal(10,2) NOT NULL DEFAULT 0,
             `contact` varchar(50) DEFAULT \'\',
             `phone` varchar(20) DEFAULT \'\',
+            `email` varchar(120) DEFAULT \'\',
             `address` varchar(255) DEFAULT \'\',
             `remark` varchar(255) DEFAULT \'\',
             `status` varchar(20) NOT NULL DEFAULT \'pending\',
@@ -287,9 +305,13 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
                 'amount' => "decimal(10,2) NOT NULL DEFAULT 0",
                 'contact' => "varchar(50) DEFAULT ''",
                 'phone' => "varchar(20) DEFAULT ''",
+                'email' => "varchar(120) DEFAULT ''",
                 'address' => "varchar(255) DEFAULT ''",
                 'remark' => "varchar(255) DEFAULT ''",
                 'status' => "varchar(20) NOT NULL DEFAULT 'pending'",
+                'shipping_company' => "varchar(50) NOT NULL DEFAULT ''",
+                'tracking_no' => "varchar(64) NOT NULL DEFAULT ''",
+                'shipped_at' => "datetime DEFAULT NULL",
                 'created_at' => "datetime DEFAULT NULL",
             );
             foreach ($__orderCols as $__oc => $__odef) {

@@ -1,11 +1,13 @@
 <?php
-/** 个人中心（通用模板）：概览 / 我的文章 / 我的评论 / 安全设置 / 第三方账号 */
+/** 个人中心（通用模板）：概览 / 我的文章 / 我的评论 / 收货地址 / 安全设置 / 第三方账号 */
 theme_include('header');
 $tab = isset($tab) ? $tab : 'overview';
 $stats = isset($stats) ? $stats : array('published' => 0, 'draft' => 0, 'views' => 0, 'likes' => 0, 'comments' => 0);
 $myPosts = isset($myPosts) ? $myPosts : array();
 $comments = isset($comments) ? $comments : array();
 $bindings = isset($bindings) ? $bindings : array();
+$addresses = isset($addresses) ? $addresses : array();
+$editAddress = isset($editAddress) ? $editAddress : null;
 $writeEnable = isset($writeEnable) ? $writeEnable : false;
 $displayName = $user['nickname'] !== '' ? $user['nickname'] : $user['username'];
 $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草稿', ''), 'pending' => array('待审核', 'orange'), 'private' => array('私密', ''));
@@ -65,7 +67,7 @@ foreach ($protectPresets as $__pk => $__pv) {
   <div>
     <nav class="ptabs">
       <?php
-      $tabs = array('overview' => t('概览'), 'posts' => t('我的文章'), 'comments' => t('我的评论'), 'security' => t('安全设置'), 'accounts' => t('第三方账号'));
+      $tabs = array('overview' => t('概览'), 'posts' => t('我的文章'), 'comments' => t('我的评论'), 'addresses' => t('收货地址'), 'security' => t('安全设置'), 'accounts' => t('第三方账号'));
       foreach ($tabs as $k => $label):
           ?>
         <a class="<?php echo $tab === $k ? 'on' : ''; ?>" href="<?php echo e(site_url('/profile?tab=' . $k)); ?>"><?php echo e($label); ?></a>
@@ -193,6 +195,71 @@ foreach ($protectPresets as $__pk => $__pv) {
             <div><?php echo e(mb_substr($c['content'], 0, 160)); ?></div>
           </div>
         <?php endforeach; ?>
+      </div>
+
+    <?php elseif ($tab === 'addresses'): ?>
+      <div class="card pad">
+        <div class="section-head">
+          <h2><?php echo t('收货地址'); ?></h2>
+          <span class="hint"><?php echo t('最多保存 %d 个，下单时默认带出；只有你自己和站长/订单管理员可见', array(Shop::addressLimit())); ?></span>
+        </div>
+        <p class="pmuted" style="margin-bottom:14px"><?php echo t('保存常用地址后，产品下单页会默认勾选默认地址，不用每次重新填写。'); ?></p>
+        <?php if (!$addresses): ?>
+          <div class="empty-state" style="padding:22px 0"><div class="big">📍</div><p><?php echo t('还没有保存地址，在下面添加第一个。'); ?></p></div>
+        <?php else: ?>
+          <div class="addr-list">
+            <?php foreach ($addresses as $a): ?>
+              <div class="addr-card<?php echo (int)$a['is_default'] === 1 ? ' is-default' : ''; ?>">
+                <div class="addr-top">
+                  <div class="addr-person">
+                    <strong><?php echo e($a['contact']); ?></strong>
+                    <span><?php echo e($a['phone']); ?></span>
+                    <?php if ((int)$a['is_default'] === 1): ?><em class="addr-default"><?php echo t('默认'); ?></em><?php endif; ?>
+                  </div>
+                  <div class="addr-actions">
+                    <?php if ((int)$a['is_default'] !== 1): ?>
+                      <form method="post" action="<?php echo e(site_url('/profile?tab=addresses')); ?>">
+                        <?php echo Security::csrfField(); ?>
+                        <input type="hidden" name="act" value="address_default">
+                        <input type="hidden" name="id" value="<?php echo (int)$a['id']; ?>">
+                        <button class="btn small" type="submit"><?php echo t('设为默认'); ?></button>
+                      </form>
+                    <?php endif; ?>
+                    <a class="btn small" href="<?php echo e(site_url('/profile?tab=addresses&edit=' . (int)$a['id'])); ?>"><?php echo t('编辑'); ?></a>
+                    <form method="post" action="<?php echo e(site_url('/profile?tab=addresses')); ?>">
+                      <?php echo Security::csrfField(); ?>
+                      <input type="hidden" name="act" value="address_delete">
+                      <input type="hidden" name="id" value="<?php echo (int)$a['id']; ?>">
+                      <button class="btn small danger" type="submit" data-confirm="<?php echo t('删除这个收货地址？'); ?>"><?php echo t('删除'); ?></button>
+                    </form>
+                  </div>
+                </div>
+                <div class="addr-line"><?php echo e(Shop::addressLine($a)); ?></div>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+
+        <div class="addr-editor">
+          <div class="section-head" style="margin-top:18px">
+            <h2><?php echo $editAddress ? t('编辑地址') : t('添加新地址'); ?></h2>
+            <?php if ($editAddress): ?><a class="more" href="<?php echo e(site_url('/profile?tab=addresses')); ?>"><?php echo t('取消编辑'); ?></a><?php endif; ?>
+          </div>
+          <form method="post" action="<?php echo e(site_url('/profile?tab=addresses')); ?>">
+            <?php echo Security::csrfField(); ?>
+            <input type="hidden" name="act" value="address_save">
+            <?php if ($editAddress): ?><input type="hidden" name="id" value="<?php echo (int)$editAddress['id']; ?>"><?php endif; ?>
+            <div class="form-row">
+              <label><?php echo t('收货人'); ?><input type="text" name="contact" maxlength="30" required value="<?php echo e($editAddress ? $editAddress['contact'] : ''); ?>"></label>
+              <label><?php echo t('手机号'); ?><input type="tel" name="phone" inputmode="numeric" maxlength="11" required value="<?php echo e($editAddress ? $editAddress['phone'] : ''); ?>"></label>
+            </div>
+            <label><?php echo t('所在地区（省 / 市 / 区）'); ?><input type="text" name="region" maxlength="100" placeholder="<?php echo e(t('例如：浙江省 杭州市 西湖区')); ?>" value="<?php echo e($editAddress ? $editAddress['region'] : ''); ?>"></label>
+            <label><?php echo t('详细地址'); ?><input type="text" name="detail" maxlength="255" required placeholder="<?php echo e(t('街道、门牌号、小区楼栋等')); ?>" value="<?php echo e($editAddress ? $editAddress['detail'] : ''); ?>"></label>
+            <label class="checkline"><input type="checkbox" name="is_default" value="1" <?php echo (!$editAddress || (int)$editAddress['is_default'] === 1) ? 'checked' : ''; ?>> <?php echo t('设为默认收货地址'); ?></label>
+            <div class="hint"><?php echo t('默认地址会在下单页自动选中；地址只用于发货，不会公开展示。'); ?></div>
+            <div class="foot"><span class="hint"><?php echo t('当前已保存 %d / %d 个', array(count($addresses), Shop::addressLimit())); ?></span><button class="btn-primary" type="submit"><?php echo $editAddress ? t('保存修改') : t('添加地址'); ?></button></div>
+          </form>
+        </div>
       </div>
 
     <?php elseif ($tab === 'security'): ?>

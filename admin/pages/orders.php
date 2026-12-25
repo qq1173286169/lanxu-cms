@@ -14,6 +14,23 @@ if (is_post() && post_val('act') === 'orderstatus') {
     }
     redirect('/admin/index.php?p=orders&status=' . $status);
 }
+if (is_post() && post_val('act') === 'ordershipping') {
+    if (!Security::csrfCheck()) {
+        flash('error', t('表单已过期，请刷新重试'));
+    } else {
+        $company = post_val('shipping_company');
+        if ($company === 'other') {
+            $company = post_val('shipping_company_other');
+        }
+        $r = Shop::setShipping((int)post_val('id'), $company, post_val('tracking_no'), post_val('send_mail') === '1');
+        $msg = isset($r[1]) ? $r[1] : t('保存失败');
+        if (!empty($r[2])) {
+            $msg .= ' · ' . $r[2];
+        }
+        flash(!empty($r[0]) ? 'success' : 'error', $msg);
+    }
+    redirect('/admin/index.php?p=orders&status=' . $status);
+}
 $per = 20;
 $page = max(1, (int)get_val('page', 1));
 $stats = Shop::stats();
@@ -63,6 +80,7 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
             <th><?php echo t('金额'); ?></th>
             <th><?php echo t('买家'); ?></th>
             <th><?php echo t('收货信息'); ?></th>
+            <th><?php echo t('物流'); ?></th>
             <th><?php echo t('状态'); ?></th>
             <th><?php echo t('下单时间'); ?></th>
             <th><?php echo t('操作'); ?></th>
@@ -82,10 +100,20 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
               <td>
                 <?php echo e($o['contact']); ?>
                 <div class="hint"><?php echo e($o['phone']); ?></div>
+                <?php if (!empty($o['email'])): ?><div class="hint" style="word-break:break-all"><?php echo e($o['email']); ?></div><?php endif; ?>
               </td>
               <td style="max-width:240px">
                 <?php echo e($o['address']); ?>
                 <?php if ($o['remark'] !== ''): ?><div class="hint"><?php echo t('备注：'); ?><?php echo e($o['remark']); ?></div><?php endif; ?>
+              </td>
+              <td style="min-width:150px">
+                <?php if (!empty($o['tracking_no'])): $__sm = Shop::carrierMeta($o['shipping_company']); ?>
+                  <span class="ship-line"><i class="ship-badge" style="background:<?php echo e($__sm['color']); ?>"><?php echo e($__sm['short']); ?></i><strong><?php echo e($__sm['label']); ?></strong></span>
+                  <div class="hint" style="margin-top:3px"><code><?php echo e($o['tracking_no']); ?></code></div>
+                  <?php if (!empty($o['shipped_at'])): ?><div class="hint"><?php echo e(date('m-d H:i', strtotime($o['shipped_at']))); ?></div><?php endif; ?>
+                <?php else: ?>
+                  <span class="hint"><?php echo t('未填写'); ?></span>
+                <?php endif; ?>
               </td>
               <td>
                 <span class="pill <?php echo $o['status'] === 'pending' ? 'orange' : ($o['status'] === 'cancelled' ? '' : 'green'); ?>"><?php echo e(Shop::statusLabel($o['status'])); ?></span>
@@ -94,7 +122,7 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
                 <?php endif; ?>
               </td>
               <td class="hint"><?php echo e($o['created_at']); ?></td>
-              <td>
+              <td style="min-width:220px">
                 <form method="post" action="<?php echo e(admin_url('p=orders&status=' . $status)); ?>" style="display:flex;gap:6px">
                   <?php echo Security::csrfField(); ?>
                   <input type="hidden" name="act" value="orderstatus">
@@ -106,6 +134,31 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
                   </select>
                   <button class="btn small primary" type="submit"><?php echo t('保存'); ?></button>
                 </form>
+                <?php
+                $__carriers = Shop::carriers();
+                $__known = isset($__carriers[$o['shipping_company']]);
+                $__other = (!$__known && $o['shipping_company'] !== '') ? $o['shipping_company'] : '';
+                ?>
+                <details class="ship-editor">
+                  <summary>🚚 <?php echo !empty($o['tracking_no']) ? t('修改物流') : t('填写发货信息'); ?></summary>
+                  <form method="post" action="<?php echo e(admin_url('p=orders&status=' . $status)); ?>" class="ship-form">
+                    <?php echo Security::csrfField(); ?>
+                    <input type="hidden" name="act" value="ordershipping">
+                    <input type="hidden" name="id" value="<?php echo (int)$o['id']; ?>">
+                    <select name="shipping_company" required>
+                      <option value=""><?php echo t('物流公司'); ?></option>
+                      <?php foreach ($__carriers as $__ck => $__cv): ?>
+                        <option value="<?php echo e($__ck); ?>" <?php echo $o['shipping_company'] === $__ck ? 'selected' : ''; ?>><?php echo e($__cv['label']); ?></option>
+                      <?php endforeach; ?>
+                      <option value="other" <?php echo (!$__known && $o['shipping_company'] !== '') ? 'selected' : ''; ?>><?php echo t('其他物流（手填）'); ?></option>
+                    </select>
+                    <input type="text" name="shipping_company_other" maxlength="50" placeholder="<?php echo t('物流公司名称'); ?>" value="<?php echo e($__other); ?>">
+                    <input type="text" name="tracking_no" maxlength="40" placeholder="<?php echo t('运单号'); ?>" value="<?php echo e($o['tracking_no']); ?>" required>
+                    <label class="ship-mail"><input type="checkbox" name="send_mail" value="1" checked> <?php echo t('邮件通知买家'); ?></label>
+                    <button class="btn small primary" type="submit"><?php echo t('保存并发货'); ?></button>
+                    <div class="hint"><?php echo t('保存后订单自动变为「已发货」；如果买家留了邮箱，会收到物流公司和运单号。'); ?></div>
+                  </form>
+                </details>
               </td>
             </tr>
           <?php endforeach; ?>
@@ -118,7 +171,7 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
 <div class="card" style="box-shadow:none">
   <div class="card-head"><h2><?php echo t('发货与售后提示'); ?></h2></div>
   <div class="hint" style="line-height:2">
-    <div>1. <?php echo t('收到买家付款后，把状态改为「已付款」，再填快递单号线下发给买家，然后改为「已发货」。'); ?></div>
+    <div>1. <?php echo t('收到买家付款后，把状态改为「已付款」，点「填写发货信息」选择物流公司、填运单号，保存后会自动变成「已发货」并给买家发邮件。'); ?></div>
     <div>2. <?php echo t('取消订单会自动把库存加回去，所以请用状态里的「已取消」，不要直接删数据。'); ?></div>
     <div>3. <?php echo t('订单里的手机号和地址属于个人信息，仅用于发货，请勿导出外传。'); ?></div>
   </div>

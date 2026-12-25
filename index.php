@@ -931,7 +931,7 @@ if ($uri === '/messages') {
 if ($uri === '/profile') {
     Auth::requireLogin();
     $u = Auth::user();
-    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'security', 'accounts'), true) ? get_val('tab') : 'overview';
+    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'addresses', 'security', 'accounts'), true) ? get_val('tab') : 'overview';
 
     if (is_post()) {
         if (!Security::csrfCheck()) {
@@ -973,6 +973,31 @@ if ($uri === '/profile') {
             Uploader::deleteAvatar($oldAvatar);
             audit('移除头像', '用户 ' . $u['username'] . ' 移除了头像', 'user#' . $u['id']);
             $okMsg = t('已恢复默认头像');
+        } elseif ($act === 'address_save') {
+            // 地址簿只允许操作当前登录账号自己的记录；id 会被再校验归属
+            $r = Shop::saveAddress((int)$u['id'], $_POST, (int)post_val('id'));
+            if (!empty($r[0])) {
+                audit('保存收货地址', '地址簿 #' . (int)$r[1], 'user#' . $u['id']);
+                $okMsg = t('收货地址已保存');
+            } else {
+                $err = isset($r[1]) ? $r[1] : t('保存失败');
+            }
+        } elseif ($act === 'address_delete') {
+            $aid = (int)post_val('id');
+            if (Shop::deleteAddress((int)$u['id'], $aid)) {
+                audit('删除收货地址', '地址簿 #' . $aid, 'user#' . $u['id']);
+                $okMsg = t('收货地址已删除');
+            } else {
+                $err = t('地址不存在，或不属于当前账号');
+            }
+        } elseif ($act === 'address_default') {
+            $aid = (int)post_val('id');
+            if (Shop::setDefaultAddress((int)$u['id'], $aid)) {
+                audit('设置默认收货地址', '地址簿 #' . $aid, 'user#' . $u['id']);
+                $okMsg = t('默认收货地址已更新');
+            } else {
+                $err = t('地址不存在，或不属于当前账号');
+            }
         } elseif ($act === 'profile') {
             $website = trim((string)post_val('website'));
             if ($website !== '' && (!preg_match('#^https?://#i', $website) || !filter_var($website, FILTER_VALIDATE_URL))) {
@@ -1084,11 +1109,16 @@ if ($uri === '/profile') {
                         WHERE p.user_id=? AND p.type=? ORDER BY p.id DESC LIMIT 100', array($u['id'], 'post'));
     $comments = DB::all('SELECT c.*, p.title, p.slug FROM ' . DB::table('comments') . ' c LEFT JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id WHERE c.user_id=? ORDER BY c.id DESC LIMIT 50', array($u['id']));
     $bindings = DB::all('SELECT * FROM ' . DB::table('oauth_users') . ' WHERE user_id=?', array($u['id']));
+    $addresses = Shop::addresses((int)$u['id']);
+    $editAddress = null;
+    if ($tab === 'addresses' && (int)get_val('edit') > 0) {
+        $editAddress = Shop::address((int)get_val('edit'), (int)$u['id']);
+    }
     Seo::title(t('个人中心'));
     Seo::$noindex = true;
     theme_view('profile', array(
         'user' => $u, 'tab' => $tab, 'stats' => $stats, 'myPosts' => $myPosts,
-        'comments' => $comments, 'bindings' => $bindings,
+        'comments' => $comments, 'bindings' => $bindings, 'addresses' => $addresses, 'editAddress' => $editAddress,
         'writeEnable' => Auth::can('write') && (opt_bool('user_write_enable', true) || Auth::isAdmin()),
     ));
     exit;
@@ -1317,7 +1347,7 @@ if ($uri === '/api/like' && is_post()) {
 /* ---------------- 支付：发起、回调、返回 ---------------- */
 if ($uri === '/pay/alipay') {
     $order = Shop::byNo((string)get_val('no'));
-    if (!$order || !Pay::alipayReady()) {
+    if (!$order || !Pay::alipayReady() || !Shop::canView($order)) {
         http_response_code(404);
         exit(t('订单不存在或支付宝未启用'));
     }
@@ -1335,7 +1365,7 @@ if ($uri === '/pay/alipay') {
 
 if ($uri === '/pay/wechat') {
     $order = Shop::byNo((string)get_val('no'));
-    if (!$order || !Pay::wechatReady()) {
+    if (!$order || !Pay::wechatReady() || !Shop::canView($order)) {
         json_out(array('ok' => false, 'msg' => t('订单不存在或微信支付未启用')));
     }
     if ($order['status'] !== 'pending') {
@@ -1405,13 +1435,26 @@ if ($uri === '/order' && is_post()) {
         flash('error', $res[1]);
         redirect(post_url($post) . '#buy');
     }
+    // 登录用户勾选「保存到地址簿」且这次填的是新地址时，顺手存一份；保存失败不影响订单
+    $__buyer = Auth::user();
+    if ($__buyer && post_val('save_address') === '1' && (int)post_val('address_id') === 0) {
+        // 下单表单只有一个完整地址字段，地址簿按「详细地址」保存
+        $__addrInput = $_POST;
+        $__addrInput['detail'] = isset($_POST['address']) ? (string)$_POST['address'] : '';
+        $__addrInput['region'] = '';
+        $__saved = Shop::saveAddress((int)$__buyer['id'], $__addrInput);
+        if (empty($__saved[0])) {
+            flash('info', t('订单已提交；地址未保存：%s', array(isset($__saved[1]) ? $__saved[1] : t('未知原因'))));
+        }
+    }
     $_SESSION['_order'] = $res[1];
     redirect('/order/' . $res[1]);
 }
 
 if (preg_match('#^/order/([A-Za-z0-9]+)$#', $uri, $m)) {
     $order = Shop::byNo($m[1]);
-    if (!$order) {
+    // 订单含收货地址与手机号：不是本人 / 订单管理员 / 刚下单的会话，一律 404，不泄露存在性
+    if (!$order || !Shop::canView($order)) {
         http_response_code(404);
         Seo::title(t('订单不存在'));
         theme_view('404', array());
@@ -1419,6 +1462,9 @@ if (preg_match('#^/order/([A-Za-z0-9]+)$#', $uri, $m)) {
     }
     Seo::title(t('订单详情'));
     Seo::$noindex = true;
+    // 订单含手机号与收货地址：禁止浏览器 / CDN 缓存，避免后退或共享设备泄露
+    header('Cache-Control: no-store, private, max-age=0');
+    header('X-Robots-Tag: noindex, nofollow', true);
     theme_view('order', array('order' => $order));
     exit;
 }
@@ -1563,6 +1609,10 @@ if ($__permMatched) {
         exit;
     }
     if ($post['type'] === 'product') {
+        // 登录用户的下单表单会带出自己的地址簿，不能进公共缓存 / 浏览器缓存
+        if (Auth::check()) {
+            header('Cache-Control: no-store, private, max-age=0');
+        }
         theme_view('product-single', array('post' => $post, 'preview' => $__previewOk && $post['status'] !== 'publish'));
         exit;
     }

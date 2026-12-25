@@ -258,6 +258,22 @@ CREATE TABLE IF NOT EXISTS `{{p}}sms_codes` (
   KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 用户收货地址簿（v1.7.0）
+CREATE TABLE IF NOT EXISTS `{{p}}addresses` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) unsigned NOT NULL DEFAULT '0',
+  `contact` varchar(50) NOT NULL DEFAULT '',
+  `phone` varchar(20) NOT NULL DEFAULT '',
+  `region` varchar(100) NOT NULL DEFAULT '',
+  `detail` varchar(255) NOT NULL DEFAULT '',
+  `is_default` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_user_default` (`user_id`,`is_default`),
+  KEY `idx_user_id` (`user_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 订单（v1.1.0 轻量商城）
 CREATE TABLE IF NOT EXISTS `{{p}}orders` (
   `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
@@ -270,12 +286,16 @@ CREATE TABLE IF NOT EXISTS `{{p}}orders` (
   `amount` decimal(10,2) NOT NULL DEFAULT '0.00',
   `contact` varchar(50) DEFAULT '',
   `phone` varchar(20) DEFAULT '',
+  `email` varchar(120) DEFAULT '',
   `address` varchar(255) DEFAULT '',
   `remark` varchar(255) DEFAULT '',
   `status` varchar(20) NOT NULL DEFAULT 'pending',
   `pay_method` varchar(20) NOT NULL DEFAULT '',
   `paid_at` datetime DEFAULT NULL,
   `transaction_id` varchar(64) NOT NULL DEFAULT '',
+  `shipping_company` varchar(50) NOT NULL DEFAULT '',
+  `tracking_no` varchar(64) NOT NULL DEFAULT '',
+  `shipped_at` datetime DEFAULT NULL,
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_order_no` (`order_no`),

@@ -19,6 +19,12 @@ $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decod
 $__content = image_fallback_html($__content);
 $__content = add_heading_anchors($__content);
 $__content = highlight_code_blocks($__content);
+$__buyer = Auth::user();
+$__addresses = ($__buyer && Shop::enabled()) ? Shop::addresses((int)$__buyer['id']) : array();
+$__defaultAddr = $__addresses ? $__addresses[0] : null;
+$__defaultContact = $__defaultAddr ? (string)$__defaultAddr['contact'] : '';
+$__defaultPhone = $__defaultAddr ? (string)$__defaultAddr['phone'] : '';
+$__defaultAddress = $__defaultAddr ? Shop::addressLine($__defaultAddr) : '';
 ?>
 <?php if (!empty($preview)): ?>
 <div class="preview-banner" role="status"><b><?php echo t('草稿预览'); ?></b><span><?php echo t('仅自己可见；发布前不会出现在前台、搜索结果或 RSS 中。'); ?></span></div>
@@ -74,16 +80,36 @@ $__content = highlight_code_blocks($__content);
           <form method="post" action="<?php echo e(site_url('/order')); ?>" class="buy-form">
             <?php echo Security::csrfField(); ?>
             <input type="hidden" name="post_id" value="<?php echo (int)$post['id']; ?>">
+            <?php if ($__addresses): ?>
+              <label><?php echo t('选择收货地址'); ?></label>
+              <select name="address_id" id="buyAddressSelect" style="width:100%;padding:10px 12px;border:1px solid #dfe5ee;border-radius:9px">
+                <option value="0"><?php echo t('使用新地址（在下面填写）'); ?></option>
+                <?php foreach ($__addresses as $__ai => $__a): ?>
+                  <option value="<?php echo (int)$__a['id']; ?>" <?php echo $__ai === 0 ? 'selected' : ''; ?>><?php echo e($__a['contact'] . ' · ' . $__a['phone'] . ' · ' . Shop::addressLine($__a)); ?><?php echo (int)$__a['is_default'] === 1 ? ' ' . t('（默认）') : ''; ?></option>
+                <?php endforeach; ?>
+              </select>
+              <div class="hint"><?php echo t('已默认选中你的默认地址；要换新地址就选「使用新地址」，再填下面的字段。'); ?></div>
+            <?php endif; ?>
             <div class="form-row">
               <div><label><?php echo t('购买数量'); ?></label><input type="number" name="qty" value="1" min="1" max="99"></div>
-              <div><label><?php echo t('收货人'); ?></label><input type="text" name="contact" maxlength="30" required></div>
+              <div><label><?php echo t('收货人'); ?></label><input type="text" name="contact" maxlength="30" value="<?php echo e($__defaultContact); ?>" <?php echo $__addresses ? '' : 'required'; ?>></div>
             </div>
             <div class="form-row">
-              <div><label><?php echo t('手机号'); ?></label><input type="tel" name="phone" inputmode="numeric" maxlength="11" required></div>
+              <div><label><?php echo t('手机号'); ?></label><input type="tel" name="phone" inputmode="numeric" maxlength="11" value="<?php echo e($__defaultPhone); ?>" <?php echo $__addresses ? '' : 'required'; ?>></div>
               <div><label><?php echo t('合计'); ?></label><div class="buy-total" data-price="<?php echo (float)$post['price']; ?>"><?php echo e(opt('shop_currency', '¥')); ?><?php echo number_format((float)$post['price'], 2); ?></div></div>
             </div>
             <label><?php echo t('收货地址'); ?></label>
-            <input type="text" name="address" maxlength="200" placeholder="<?php echo e(t('省市区 + 详细地址')); ?>" required>
+            <input type="text" name="address" maxlength="200" placeholder="<?php echo e(t('省市区 + 详细地址')); ?>" value="<?php echo e($__defaultAddress); ?>" <?php echo $__addresses ? '' : 'required'; ?>>
+            <?php if (!$__buyer || empty($__buyer['email'])): ?>
+              <label><?php echo t('邮箱（可选，接收发货通知）'); ?></label>
+              <input type="email" name="email" maxlength="120" placeholder="you@example.com" value="<?php echo e($__buyer && !empty($__buyer['email']) ? $__buyer['email'] : ''); ?>">
+              <div class="hint"><?php echo t('填写后，站长发货时会把物流公司和运单号发到这个邮箱。'); ?></div>
+            <?php else: ?>
+              <div class="hint"><?php echo t('发货通知会发送到你的账号邮箱：%s', array($__buyer['email'])); ?></div>
+            <?php endif; ?>
+            <?php if ($__buyer): ?>
+              <label class="checkline"><input type="checkbox" name="save_address" value="1" <?php echo $__addresses ? '' : 'checked'; ?>> <?php echo t('保存到我的地址簿（下次可直接选）'); ?></label>
+            <?php endif; ?>
             <label><?php echo t('备注（可选）'); ?></label>
             <input type="text" name="remark" maxlength="200">
             <?php $__pay = Pay::channels(); if (count($__pay) > 1): ?>

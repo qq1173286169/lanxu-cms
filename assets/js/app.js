@@ -292,6 +292,27 @@
     }
   });
 
+  // 5.2) 通用文本复制（订单运单号等）
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-copy-text]') : null;
+    if (!btn) return;
+    var text = btn.getAttribute('data-copy-text') || '';
+    if (!text) return;
+    var old = btn.textContent;
+    var done = function () {
+      btn.textContent = '已复制';
+      btn.classList.add('done');
+      setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1600);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done);
+    else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (err) {}
+      document.body.removeChild(ta); done();
+    }
+  });
+
   // 6) 头像加载失败兜底（外链头像被墙/失效时）
   var fallbackAvatar = document.body.getAttribute('data-avatar-fallback');
   if (fallbackAvatar) {

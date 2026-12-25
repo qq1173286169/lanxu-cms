@@ -2,6 +2,7 @@
 /** 订单详情（下单成功后展示） */
 theme_include('header');
 $cur = opt('shop_currency', '¥');
+$__viewToken = isset($_GET['token']) ? (string)$_GET['token'] : '';
 ?>
 <div class="auth-wrap" style="max-width:720px">
   <div class="auth-card" style="text-align:left">
@@ -13,6 +14,15 @@ $cur = opt('shop_currency', '¥');
       <div class="order-row"><span><?php echo t('金额'); ?></span><strong style="color:var(--brand)"><?php echo e($cur); ?><?php echo number_format((float)$order['amount'], 2); ?></strong></div>
       <div class="order-row"><span><?php echo t('收货人'); ?></span><span><?php echo e($order['contact']); ?> · <?php echo e($order['phone']); ?></span></div>
       <div class="order-row"><span><?php echo t('地址'); ?></span><span><?php echo e($order['address']); ?></span></div>
+      <?php if (!empty($order['tracking_no'])): $__ship = Shop::carrierMeta($order['shipping_company']); ?>
+        <div class="order-row"><span><?php echo t('物流'); ?></span><span>
+          <span class="ship-line"><i class="ship-badge" style="background:<?php echo e($__ship['color']); ?>"><?php echo e($__ship['short']); ?></i><?php echo e($__ship['label']); ?> · <strong><?php echo e($order['tracking_no']); ?></strong></span>
+          <button type="button" class="btn small ship-copy" data-copy-text="<?php echo e($order['tracking_no']); ?>"><?php echo t('复制单号'); ?></button>
+          <?php if (!empty($order['shipped_at'])): ?><div class="hint" style="margin-top:5px"><?php echo t('发货时间：%s', array(e($order['shipped_at']))); ?></div><?php endif; ?>
+        </span></div>
+      <?php elseif (in_array($order['status'], array('paid', 'shipped'), true)): ?>
+        <div class="order-row"><span><?php echo t('物流'); ?></span><span class="hint"><?php echo t('站长正在安排发货，发货后这里会显示物流公司和运单号。'); ?></span></div>
+      <?php endif; ?>
       <div class="order-row"><span><?php echo t('状态'); ?></span><span class="pill orange"><?php echo e(Shop::statusLabel($order['status'])); ?></span></div>
       <div class="order-row"><span><?php echo t('下单时间'); ?></span><span><?php echo e($order['created_at']); ?></span></div>
     </div>
@@ -22,10 +32,10 @@ $cur = opt('shop_currency', '¥');
         <div class="order-row"><span><?php echo t('支付方式'); ?></span><strong><?php echo e(Shop::payLabel($order['pay_method'] !== '' ? $order['pay_method'] : 'manual')); ?></strong></div>
         <div style="padding:14px">
           <?php if (!empty($__ch['alipay'])): ?>
-            <a class="btn-primary" style="display:block;text-align:center;margin-bottom:10px" href="<?php echo e(site_url('/pay/alipay?no=' . urlencode($order['order_no']))); ?>"><?php echo t('用支付宝支付'); ?> <?php echo e($cur); ?><?php echo number_format((float)$order['amount'], 2); ?></a>
+            <a class="btn-primary" style="display:block;text-align:center;margin-bottom:10px" href="<?php echo e(site_url('/pay/alipay?no=' . urlencode($order['order_no']) . ($__viewToken !== '' ? '&token=' . urlencode($__viewToken) : ''))); ?>"><?php echo t('用支付宝支付'); ?> <?php echo e($cur); ?><?php echo number_format((float)$order['amount'], 2); ?></a>
           <?php endif; ?>
           <?php if (!empty($__ch['wechat'])): ?>
-            <button class="btn-ghost" type="button" id="wxPayBtn" style="width:100%;margin-bottom:10px" data-no="<?php echo e($order['order_no']); ?>"><?php echo t('用微信扫码支付'); ?></button>
+            <button class="btn-ghost" type="button" id="wxPayBtn" style="width:100%;margin-bottom:10px" data-no="<?php echo e($order['order_no']); ?>" data-token="<?php echo e($__viewToken); ?>"><?php echo t('用微信扫码支付'); ?></button>
             <div id="wxPayBox" style="display:none;text-align:center;padding:10px 0">
               <div id="wxQr" style="display:inline-block;padding:10px;background:#fff;border:1px solid #e8ecf2;border-radius:12px"></div>
               <p class="field-tip"><?php echo t('打开微信「扫一扫」，付款后本页刷新即可看到状态。'); ?></p>
@@ -48,7 +58,7 @@ $cur = opt('shop_currency', '¥');
         btn.addEventListener('click', function () {
           btn.disabled = true;
           btn.textContent = '<?php echo t('正在生成二维码…'); ?>';
-          fetch('<?php echo e(site_url('/pay/wechat')); ?>?no=' + encodeURIComponent(btn.getAttribute('data-no')), {headers: {'Accept': 'application/json'}})
+          fetch('<?php echo e(site_url('/pay/wechat')); ?>?no=' + encodeURIComponent(btn.getAttribute('data-no')) + '&token=' + encodeURIComponent(btn.getAttribute('data-token') || ''), {headers: {'Accept': 'application/json'}})
             .then(function (r) { return r.json(); })
             .then(function (j) {
               if (!j.ok) { alert(j.msg || '生成失败'); btn.disabled = false; btn.textContent = '<?php echo t('用微信扫码支付'); ?>'; return; }
