@@ -18,7 +18,9 @@ $page = max(1, (int)get_val('page', 1));
 /* ---------------- 页面缓存 ---------------- */
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
-$pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale());
+// 缓存键包含灰度状态与主题：悼念日切换、换主题后立即生效，不会命中旧 HTML
+$pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale()
+    . '|g' . (grayscale_active() ? '1' : '0') . '|t' . opt('theme', 'dux'));
 if ($cacheable) {
     $cached = Cache::get($pageKey);
     if ($cached !== null) {
