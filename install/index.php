@@ -4,7 +4,12 @@
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
-session_start();
+// 先开缓冲：PHP 8.4+ 的弃用提示、BOM、空白都不会再破坏 header() 跳转
+ob_start();
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+$sessionBroken = (session_status() !== PHP_SESSION_ACTIVE || session_id() === '');
 
 $root = dirname(__DIR__);
 $cfgFile = $root . '/config/config.php';
@@ -63,6 +68,8 @@ if ($step < 1 || $step > 5) {
     $step = 1;
 }
 $errors = array();
+$oldDb = isset($data['db']) ? $data['db'] : array();
+$oldAdmin = isset($data['admin']) ? $data['admin'] : array();
 
 $requirements = array(
     array('PHP >= 7.4', PHP_VERSION, version_compare(PHP_VERSION, '7.4.0', '>='), true),
@@ -72,6 +79,7 @@ $requirements = array(
     array('GD 图像库（图片压缩）', extension_loaded('gd') ? 'OK' : '未安装', extension_loaded('gd'), false),
     array('Redis 扩展（可选缓存）', extension_loaded('redis') ? 'OK' : '未安装', extension_loaded('redis'), false),
     array('cURL 扩展（第三方登录）', extension_loaded('curl') ? 'OK' : '未安装', extension_loaded('curl'), false),
+    array('PHP 会话 session', $sessionBroken ? '不可用' : 'OK', !$sessionBroken, true),
     array('config/ 可写', is_dir($root . '/config') ? (is_writable($root . '/config') ? 'OK' : '不可写') : '目录不存在', dir_writable($root . '/config'), true),
     array('uploads/ 可写', dir_writable($root . '/uploads') ? 'OK' : '不可写', dir_writable($root . '/uploads'), true),
     array('storage/ 可写', dir_writable($root . '/storage') ? 'OK' : '不可写', dir_writable($root . '/storage'), true),
@@ -120,11 +128,23 @@ if ($step === 2 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = L('数据库连接失败：', 'Database connection failed: ') . $e->getMessage();
             }
         }
-        $data['db'] = $db;
+        // 连接失败时只回填表单，不写入会话，避免带着坏配置进入下一步
+        $oldDb = $db;
     }
 }
 
+if ($step === 2 && $_SERVER['REQUEST_METHOD'] === 'GET' && !empty($data['db'])) {
+    $oldDb = $data['db'];
+}
+
 if ($step === 3 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (empty($data['db'])) {
+        header('Location: ' . step_url(2));
+        exit;
+    }
+    if (!check_token()) {
+        $errors[] = L('会话校验失败，请刷新页面重试。', 'Session token mismatch, please refresh.');
+    }
     $admin = array(
         'username' => trim(isset($_POST['admin_user']) ? $_POST['admin_user'] : ''),
         'email' => trim(isset($_POST['admin_email']) ? $_POST['admin_email'] : ''),
@@ -149,13 +169,25 @@ if ($step === 3 && $_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . step_url(4));
         exit;
     }
-    $data['admin'] = $admin;
+    // 校验失败只回填，不能写进会话（否则密码错误也能往下走）
+    $oldAdmin = $admin;
+}
+
+if ($step === 3 && $_SERVER['REQUEST_METHOD'] === 'GET' && !empty($data['admin'])) {
+    $oldAdmin = $data['admin'];
 }
 
 if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (empty($data['db']) || empty($data['admin'])) {
+    if (empty($data['db'])) {
         header('Location: ' . step_url(1));
         exit;
+    }
+    if (empty($data['admin'])) {
+        header('Location: ' . step_url(3));
+        exit;
+    }
+    if (!check_token()) {
+        $errors[] = L('会话校验失败，请刷新页面重试。', 'Session token mismatch, please refresh.');
     }
     $site = array(
         'name' => trim(isset($_POST['site_name']) ? $_POST['site_name'] : '陈雄博客'),
@@ -272,12 +304,13 @@ if ($step === 5 && empty($_SESSION['install_done'])) {
     header('Location: ' . step_url(1));
     exit;
 }
-if ($step > 1 && empty($data['db']) && !($step === 5 && !empty($_SESSION['install_done']))) {
-    header('Location: ' . step_url(1));
+// 注意：第 2 步（填数据库）之前还没有任何数据，不能被拦回去 —— 这里是旧版"点下一步原地打转"的根因
+if ($step >= 3 && $step !== 5 && empty($data['db'])) {
+    header('Location: ' . step_url(2));
     exit;
 }
-if ($step > 2 && empty($data['admin']) && $step !== 5) {
-    header('Location: ' . step_url(2));
+if ($step >= 4 && $step !== 5 && empty($data['admin'])) {
+    header('Location: ' . step_url(3));
     exit;
 }
 $done = isset($_SESSION['install_done']) ? $_SESSION['install_done'] : array();
@@ -357,6 +390,13 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
       ?>
     </div>
 
+    <?php if (!empty($sessionBroken)): ?>
+      <div class="alert">
+        <div><?php echo L('检测到 PHP 会话（session）不可用，安装过程无法保存步骤数据。', 'PHP session is not available, the installer cannot keep step data.'); ?></div>
+        <div style="margin-top:6px;font-size:13px"><?php echo L('常见原因：session.save_path 目录不存在或不可写、session 被 php.ini 禁用、或用 curl/接口方式访问。请把 session.save_path 指向可写目录（如 /tmp）后重试。', 'Common causes: session.save_path missing/unwritable, sessions disabled in php.ini. Point session.save_path to a writable dir (e.g. /tmp) and retry.'); ?></div>
+      </div>
+    <?php endif; ?>
+
     <?php if ($errors): ?>
       <div class="alert"><?php foreach ($errors as $er) { echo '<div>' . h($er) . '</div>'; } ?></div>
     <?php endif; ?>
@@ -377,6 +417,16 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
         </tbody>
       </table>
       <div class="alert info" style="margin-top:18px"><?php echo L('提示：Redis、GD、cURL 为可选扩展。图片压缩需要 GD，第三方登录需要 cURL，Redis 缓存需要 redis 扩展。', 'Note: Redis, GD and cURL are optional. GD for image compression, cURL for social login, redis extension for Redis cache.'); ?></div>
+      <?php if (is_file(__DIR__ . '/install.lock') && !$installed): ?>
+        <div class="alert" style="margin-top:12px"><?php echo L('检测到 install/install.lock 残留（上次安装可能未完成）。确认要重装的话，先删掉该文件再继续。', 'Found leftover install/install.lock. Delete it before reinstalling.'); ?></div>
+      <?php endif; ?>
+      <div class="hint" style="margin-top:12px;font-size:12.5px;color:#6b7280;line-height:1.9">
+        PHP <?php echo h(PHP_VERSION); ?>（<?php echo h(PHP_SAPI); ?>） ·
+        session.save_path: <code><?php echo h((string)ini_get('session.save_path') !== '' ? ini_get('session.save_path') : '系统默认'); ?></code> ·
+        upload_max_filesize: <code><?php echo h(ini_get('upload_max_filesize')); ?></code> ·
+        post_max_size: <code><?php echo h(ini_get('post_max_size')); ?></code> ·
+        memory_limit: <code><?php echo h(ini_get('memory_limit')); ?></code>
+      </div>
       <div class="actions">
         <span></span>
         <?php if ($requirementOk): ?>
@@ -392,14 +442,14 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
       <form method="post" action="<?php echo step_url(2); ?>">
         <input type="hidden" name="_token" value="<?php echo h(token()); ?>">
         <div class="grid">
-          <div><label><?php echo L('数据库主机', 'DB Host'); ?></label><input type="text" name="db_host" value="<?php echo h(isset($data['db']['host']) ? $data['db']['host'] : '127.0.0.1'); ?>" required></div>
-          <div><label><?php echo L('端口', 'Port'); ?></label><input type="text" name="db_port" value="<?php echo h(isset($data['db']['port']) ? $data['db']['port'] : '3306'); ?>" required></div>
-          <div><label><?php echo L('数据库名', 'Database Name'); ?></label><input type="text" name="db_name" value="<?php echo h(isset($data['db']['name']) ? $data['db']['name'] : ''); ?>" required></div>
-          <div><label><?php echo L('表前缀', 'Table Prefix'); ?></label><input type="text" name="db_prefix" value="<?php echo h(isset($data['db']['prefix']) ? $data['db']['prefix'] : 'my_'); ?>" required><div class="hint"><?php echo L('同一数据库安装多个站点时请使用不同前缀。', 'Use a different prefix for multiple sites.'); ?></div></div>
-          <div><label><?php echo L('数据库用户名', 'DB User'); ?></label><input type="text" name="db_user" value="<?php echo h(isset($data['db']['user']) ? $data['db']['user'] : ''); ?>" required></div>
-          <div><label><?php echo L('数据库密码', 'DB Password'); ?></label><input type="password" name="db_pass" value="<?php echo h(isset($data['db']['pass']) ? $data['db']['pass'] : ''); ?>"></div>
+          <div><label><?php echo L('数据库主机', 'DB Host'); ?></label><input type="text" name="db_host" value="<?php echo h(isset($oldDb['host']) ? $oldDb['host'] : '127.0.0.1'); ?>" required></div>
+          <div><label><?php echo L('端口', 'Port'); ?></label><input type="text" name="db_port" value="<?php echo h(isset($oldDb['port']) ? $oldDb['port'] : '3306'); ?>" required></div>
+          <div><label><?php echo L('数据库名', 'Database Name'); ?></label><input type="text" name="db_name" value="<?php echo h(isset($oldDb['name']) ? $oldDb['name'] : ''); ?>" required></div>
+          <div><label><?php echo L('表前缀', 'Table Prefix'); ?></label><input type="text" name="db_prefix" value="<?php echo h(isset($oldDb['prefix']) ? $oldDb['prefix'] : 'my_'); ?>" required><div class="hint"><?php echo L('同一数据库安装多个站点时请使用不同前缀。', 'Use a different prefix for multiple sites.'); ?></div></div>
+          <div><label><?php echo L('数据库用户名', 'DB User'); ?></label><input type="text" name="db_user" value="<?php echo h(isset($oldDb['user']) ? $oldDb['user'] : ''); ?>" required></div>
+          <div><label><?php echo L('数据库密码', 'DB Password'); ?></label><input type="password" name="db_pass" value="<?php echo h(isset($oldDb['pass']) ? $oldDb['pass'] : ''); ?>"></div>
         </div>
-        <label class="check"><input type="checkbox" name="db_create" value="1" <?php echo !empty($data['db']['create']) ? 'checked' : ''; ?>><span><?php echo L('若数据库不存在则自动创建（需要账号具备 CREATE 权限）', 'Create database if not exists (requires CREATE privilege)'); ?></span></label>
+        <label class="check"><input type="checkbox" name="db_create" value="1" <?php echo !empty($oldDb['create']) ? 'checked' : ''; ?>><span><?php echo L('若数据库不存在则自动创建（需要账号具备 CREATE 权限）', 'Create database if not exists (requires CREATE privilege)'); ?></span></label>
         <div class="actions"><a class="btn ghost" href="<?php echo step_url(1); ?>">← <?php echo L('上一步', 'Back'); ?></a><button class="btn" type="submit"><?php echo L('测试连接并继续', 'Test & Continue'); ?> →</button></div>
       </form>
 
@@ -409,8 +459,8 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
       <form method="post" action="<?php echo step_url(3); ?>">
         <input type="hidden" name="_token" value="<?php echo h(token()); ?>">
         <div class="grid">
-          <div><label><?php echo L('管理员账号', 'Username'); ?></label><input type="text" name="admin_user" value="<?php echo h(isset($data['admin']['username']) ? $data['admin']['username'] : 'admin'); ?>" required></div>
-          <div><label><?php echo L('管理员邮箱', 'Email'); ?></label><input type="email" name="admin_email" value="<?php echo h(isset($data['admin']['email']) ? $data['admin']['email'] : ''); ?>" required></div>
+          <div><label><?php echo L('管理员账号', 'Username'); ?></label><input type="text" name="admin_user" value="<?php echo h(isset($oldAdmin['username']) ? $oldAdmin['username'] : 'admin'); ?>" required></div>
+          <div><label><?php echo L('管理员邮箱', 'Email'); ?></label><input type="email" name="admin_email" value="<?php echo h(isset($oldAdmin['email']) ? $oldAdmin['email'] : ''); ?>" required></div>
           <div><label><?php echo L('登录密码', 'Password'); ?></label><input type="password" name="admin_pass" required><div class="hint"><?php echo L('至少 8 位，建议 12 位以上并包含大小写与数字。', 'At least 8 characters, 12+ recommended.'); ?></div></div>
           <div><label><?php echo L('确认密码', 'Confirm Password'); ?></label><input type="password" name="admin_pass2" required></div>
         </div>
@@ -458,7 +508,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>MoYu CMS v1.0.7</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>MoYu CMS v1.0.8</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>
