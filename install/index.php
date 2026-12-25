@@ -219,6 +219,9 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            // 建表是 DDL，会隐式提交，所以事务从这里开始：数据写入要么全成、要么全回滚
+            $pdo->beginTransaction();
+
             $defaults = include $root . '/app/defaults.php';
             $defaults['site_name'] = $site['name'];
             $defaults['site_url'] = rtrim($site['url'], '/');
@@ -248,28 +251,32 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // 4. 示例数据
             if ($site['demo']) {
                 $now = date('Y-m-d H:i:s');
-                $st = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'posts` (`type`,`title`,`slug`,`summary`,`content`,`category_id`,`user_id`,`status`,`views`,`allow_comment`,`published_at`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-                $st->execute(array('post', L('欢迎来到陈雄博客', 'Welcome to MoYu CMS'), 'welcome',
+                // 注意：文章插入必须用独立变量，别复用 $st；下面 tags 语句只有 2 个占位符，
+                // 复用会在插入 page/product 时抛出 HY093（参数数量不匹配）
+                $pst = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'posts` (`type`,`title`,`slug`,`summary`,`content`,`category_id`,`user_id`,`status`,`views`,`allow_comment`,`published_at`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+                $pst->execute(array('post', L('欢迎来到陈雄博客', 'Welcome to MoYu CMS'), 'welcome',
                     L('这是一篇示例文章，向你展示本站的写作与排版能力。', 'This is a demo post showing the writing experience.'),
                     '<p>' . L('欢迎来到陈雄博客。你可以在后台「文章管理」中编辑或删除本文。', 'Welcome to MoYu CMS. You can edit or delete this post in the admin panel.') . '</p><h2>' . L('主要特性', 'Features') . '</h2><ul><li>' . L('安装向导 + 中英双语', 'Installer + bilingual') . '</li><li>' . L('文章独立 TDK、Redis 缓存、PWA 离线', 'Per-post TDK, Redis cache, PWA offline') . '</li><li>' . L('评论审核、第三方登录、广告位', 'Comment moderation, social login, ad slots') . '</li></ul><p>' . L('祝你写作愉快。', 'Happy writing.') . '</p>',
                     $catId, $uid, 'publish', 128, 1, $now, $now, $now));
                 $postId = (int)$pdo->lastInsertId();
-                $st = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'tags` (`name`,`slug`) VALUES (?,?)');
-                $st->execute(array(L('入门', 'Getting Started'), 'getting-started'));
+                $tst = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'tags` (`name`,`slug`) VALUES (?,?)');
+                $tst->execute(array(L('入门', 'Getting Started'), 'getting-started'));
                 $tid = (int)$pdo->lastInsertId();
                 $pdo->exec('INSERT IGNORE INTO `' . $db['prefix'] . 'post_tags` (`post_id`,`tag_id`) VALUES (' . $postId . ',' . $tid . ')');
 
-                $st->execute(array('page', L('关于本站', 'About'), 'about',
+                $pst->execute(array('page', L('关于本站', 'About'), 'about',
                     L('简单介绍一下这个站点。', 'A short introduction.'),
                     '<p>' . L('这里是「关于本站」页面，可在后台编辑为你的个人介绍、联系方式或建站说明。', 'This is the About page. Edit it in the admin panel.') . '</p>',
                     0, $uid, 'publish', 32, 0, $now, $now, $now));
 
-                $st->execute(array('product', L('示例产品：企业官网建设', 'Demo Product: Corporate Website'), 'demo-product',
+                $pst->execute(array('product', L('示例产品：企业官网建设', 'Demo Product: Corporate Website'), 'demo-product',
                     L('响应式企业官网设计与开发服务。', 'Responsive corporate website design and development.'),
                     '<p>' . L('产品详情描述，支持图文混排、价格与购买链接。', 'Product details with rich text, price and purchase link.') . '</p>',
                     0, $uid, 'publish', 56, 0, $now, $now, $now));
                 $pdo->exec('UPDATE `' . $db['prefix'] . 'posts` SET `price`=9800.00 WHERE `slug`=\'demo-product\'');
             }
+
+            $pdo->commit();
 
             // 5. 写配置
             $config = array(
@@ -295,7 +302,21 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         } catch (Exception $e) {
-            $errors[] = L('安装过程出错：', 'Installation error: ') . $e->getMessage();
+            if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $msg = $e->getMessage();
+            $errors[] = L('安装过程出错：', 'Installation error: ') . $msg;
+            // 把常见原因翻译成人话，免得只甩一串 SQLSTATE
+            if (strpos($msg, 'HY093') !== false) {
+                $errors[] = L('提示：参数与占位符数量不匹配，请确认使用的是 v1.0.9 及以上的安装包（旧版示例数据插入有缺陷）。', 'Hint: parameter/placeholder mismatch. Please use installer v1.0.9 or later.');
+            } elseif (stripos($msg, 'Duplicate entry') !== false) {
+                $errors[] = L('提示：数据已存在。若之前装到一半，请清空该数据库（或换一个库名/表前缀）后重试。', 'Hint: data already exists. Empty the database or use another name/prefix.');
+            } elseif (stripos($msg, 'Access denied') !== false) {
+                $errors[] = L('提示：数据库账号权限不足。建表需要 CREATE，写数据需要 INSERT/UPDATE；建议临时给该库全部权限，装完再收回。', 'Hint: the DB user lacks privileges (CREATE/INSERT/UPDATE).');
+            } elseif (stripos($msg, 'Unknown column') !== false || stripos($msg, 'doesn\'t exist') !== false) {
+                $errors[] = L('提示：表结构或表名不匹配，通常是表前缀冲突。请换一个表前缀（如 my2_）或清空旧表后重试。', 'Hint: table/prefix conflict. Try another prefix.');
+            }
         }
     }
 }
@@ -508,7 +529,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>MoYu CMS v1.0.8</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>MoYu CMS v1.0.9</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>
