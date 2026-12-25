@@ -92,10 +92,15 @@ $online = Chat::adminOnline();
           </div>
         <?php endforeach; ?>
       </div>
-      <form method="post" style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px">
+      <div class="chat-quick" id="chatQuick">
+        <?php foreach (array('你好，在的，请说～', '收到，我看下稍后回复你', '可以发下截图或链接吗？', '这个功能在后台「设置」里可以开关', '已处理好了，你再刷新试试') as $__q): ?>
+          <button type="button" class="pill" data-q="<?php echo e($__q); ?>"><?php echo e($__q); ?></button>
+        <?php endforeach; ?>
+      </div>
+      <form method="post" id="chatForm" style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-end">
         <?php echo Security::csrfField(); ?>
         <input type="hidden" name="conv_id" value="<?php echo (int)$cid; ?>">
-        <input type="text" name="content" placeholder="<?php echo t('输入回复，回车发送'); ?>" autocomplete="off" style="flex:1" required>
+        <textarea name="content" id="chatInput" rows="2" placeholder="<?php echo t('输入回复，Enter 发送，Shift+Enter 换行'); ?>" style="flex:1;resize:vertical" required></textarea>
         <button class="btn primary" type="submit"><?php echo t('发送'); ?></button>
       </form>
     <?php endif; ?>
@@ -137,5 +142,59 @@ $online = Chat::adminOnline();
       .catch(function () {});
   }
   setInterval(poll, 5000);
+
+  /* 快捷回复：点一下填入输入框，光标定位末尾 */
+  var qs = document.getElementById('chatQuick');
+  var input = document.getElementById('chatInput');
+  if (qs && input) {
+    qs.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-q]');
+      if (!b) return;
+      input.value = b.getAttribute('data-q');
+      input.focus();
+    });
+  }
+  /* Enter 发送，Shift+Enter 换行 */
+  if (input) {
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        var f = document.getElementById('chatForm');
+        if (f && input.value.trim() !== '') f.submit();
+      }
+    });
+  }
+
+  /* 未读提醒：数字 + 标题闪烁 + 提示音（只在有新增时响一次） */
+  var baseTitle = document.title.replace(/^\(\d+\+\)\s*/, '');
+  var lastUnread = 0;
+  var audioCtx = null;
+  function beep() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = 880;
+      g.gain.value = 0.06;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + 0.15);
+    } catch (err) {}
+  }
+  function checkUnread() {
+    fetch('<?php echo admin_url('p=chat&ajax=chat-unread'); ?>', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) return;
+        var n = parseInt(res.unread, 10) || 0;
+        document.title = n > 0 ? '(' + n + '+) ' + baseTitle : baseTitle;
+        if (n > lastUnread) beep();
+        lastUnread = n;
+      })
+      .catch(function () {});
+  }
+  setInterval(checkUnread, 10000);
+  checkUnread();
 })();
 </script>

@@ -18,6 +18,7 @@ $tabs = array(
     'home' => t('⑮ 首页 DIY'),
     'login' => t('⑯ 短信与滑块验证'),
     'shop' => t('⑰ 商城与订单'),
+    'review' => t('⑱ 内容审查与举报'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
@@ -50,7 +51,8 @@ $fieldsMap = array(
     'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist'),
     'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret',
-        'oauth_gitee_enable', 'oauth_gitee_appid', 'oauth_gitee_appsecret', 'oauth_auto_register'),
+        'oauth_gitee_enable', 'oauth_gitee_appid', 'oauth_gitee_appsecret',
+        'oauth_github_enable', 'oauth_github_appid', 'oauth_github_appsecret', 'oauth_auto_register'),
     'mail' => array('mail_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
     'code' => array('custom_css', 'custom_js'),
     'push' => array('push_enable', 'push_on_publish', 'push_on_view', 'push_daily_limit',
@@ -63,11 +65,13 @@ $fieldsMap = array(
     'login' => array('sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
         'sms_code_ttl', 'sms_daily_limit', 'sms_ip_limit', 'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'captcha_type'),
     'shop' => array('shop_enable', 'shop_currency', 'shop_notice', 'shop_contact'),
+    'review' => array('review_enable', 'review_action', 'review_words', 'report_enable', 'report_email'),
     'home' => array('home_order', 'ui_sticky_header', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
     'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
-    'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
+    'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
+    'review_enable', 'report_enable', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
     'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_proto', 'perf_admin_only',
     'pwa_update_tip', 'pwa_pull_refresh',
@@ -161,6 +165,12 @@ if (is_post() && post_val('act') === 'save') {
             }
             if ($k === 'grayscale_mode' && !in_array($new, array('off', 'on', 'auto'), true)) {
                 $new = 'off';
+            }
+            if ($k === 'review_action' && !in_array($new, array('replace', 'hold', 'block'), true)) {
+                $new = 'hold';
+            }
+            if ($k === 'review_words') {
+                $new = mb_substr($new, 0, 20000);
             }
         }
         if ((string)$old !== (string)$new) {
@@ -650,6 +660,21 @@ FLUSH PRIVILEGES;</pre>
           </div>
         </div>
         <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>GitHub</h2><span class="pill <?php echo OAuth::enabled('github') ? 'green' : ''; ?>"><?php echo OAuth::enabled('github') ? t('已启用') : t('未启用'); ?></span></div>
+          <?php sf_check('oauth_github_enable', t('启用 GitHub 登录')); ?>
+          <div class="form-row">
+            <?php sf_text('oauth_github_appid', 'Client ID'); ?>
+            <?php sf_text('oauth_github_appsecret', 'Client Secret', '', 'password'); ?>
+          </div>
+          <div class="hint">
+            <?php echo t('申请地址：'); ?><a href="https://github.com/settings/developers" target="_blank" rel="noopener">github.com/settings/developers</a>
+            → New OAuth App<br>
+            <?php echo t('Homepage URL 填：'); ?><code><?php echo e(site_url('/')); ?></code><br>
+            <?php echo t('Authorization callback URL 填：'); ?><code><?php echo e(OAuth::callbackUrl('github')); ?></code><br>
+            <?php echo t('创建后把 Client ID 和 Client secrets（点 Generate a new client secret）复制到上面两栏。'); ?>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('通用'); ?></h2></div>
           <?php sf_check('oauth_auto_register', t('第三方首次登录自动注册账号'), t('关闭后需用户先登录本站再绑定第三方账号')); ?>
           <div class="hint"><?php echo t('详细申请步骤与每个字段的填写方法见项目文档 docs/oauth-setup.md。'); ?></div>
@@ -1028,6 +1053,31 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_text('sms_ip_limit', t('单 IP 每日上限'), t('默认 20 条，机房 IP 建议调低'), 'number', '20'); ?>
           <div class="hint" style="line-height:1.9">
             <?php echo t('费用提醒：国内短信约 0.03-0.05 元/条，务必设置好每日上限；接口失败不会扣费但会记录到审计日志。'); ?>
+          </div>
+        </div>
+
+      <?php elseif ($tab === 'review'): ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('内容审查（评论 / 投稿 / 客服 / 昵称）'); ?></h2></div>
+          <?php sf_check('review_enable', t('启用内容审查'), t('开启后，评论、用户投稿、客服消息、昵称与简介都会先过一次敏感词检测。建议保持开启。')); ?>
+          <?php sf_select('review_action', t('命中敏感词后的处置'), array(
+              'hold' => '转人工审核（推荐）：先不展示，后台审核通过后再放出',
+              'replace' => '自动替换为 *** 后正常展示（最温和）',
+              'block' => '直接拒绝提交，并提示用户修改',
+          ), t('内置词库覆盖赌博、毒品、枪支、代孕、色情、刷单、诈骗、假证等违法违规类词。')); ?>
+          <?php sf_area('review_words', t('自定义敏感词'), t('每行一个（也支持逗号分隔）。命中逻辑为「包含即命中」，不要填过于宽泛的单字，例如「的」「是」。'), 8); ?>
+          <div class="hint">
+            <?php echo t('当前内置词条 %d 个，自定义词条会追加在内置词库之后；修改后立即生效，无需清缓存。', array(count(Review::presetWords()))); ?><br>
+            <?php echo t('审核入口：内容管理 → 评论（状态选「待审核」）/ 文章（状态选「待审核」），通过后前台才可见。'); ?>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('违法和不良信息举报入口'); ?></h2></div>
+          <?php sf_check('report_enable', t('在页脚显示「违法和不良信息举报」入口'), t('工信部 / 网信办检查时通常要求站点提供举报渠道，建议开启。')); ?>
+          <?php sf_text('report_email', t('举报受理邮箱'), t('留空则使用「站点信息」里的联系邮箱；访客点击举报会打开邮件并自动带上页面地址。'), 'email'); ?>
+          <div class="hint">
+            <?php echo t('建议同时保留：ICP 备案号、公安备案号（站点信息里填写），并在收到举报后 24 小时内处理。'); ?><br>
+            <?php echo t('国家举报中心：'); ?><a href="https://www.12377.cn" target="_blank" rel="noopener nofollow">www.12377.cn</a>
           </div>
         </div>
 

@@ -20,6 +20,24 @@ window.__MOYU_LITE__ = {
 </script>
 <?php endif; ?>
 <?php
+/* ---------------- 违法和不良信息举报入口（合规） ---------------- */
+if (opt_bool('report_enable', true)):
+    $__rm = trim((string)opt('report_email'));
+    if ($__rm === '') {
+        $__rm = trim((string)opt('contact_email'));
+    }
+    if ($__rm === '') {
+        $__rm = 'report@' . (parse_url(site_url('/'), PHP_URL_HOST) ?: 'example.com');
+    }
+    $__url = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/';
+?>
+<div class="report-link">
+  <a href="mailto:<?php echo e($__rm); ?>?subject=<?php echo rawurlencode(t('违法和不良信息举报')); ?>&body=<?php echo rawurlencode(t('举报页面：') . site_url($__url) . "\n" . t('请描述问题：')); ?>"><?php echo t('违法和不良信息举报'); ?></a>
+  <span>·</span>
+  <a href="https://www.12377.cn" target="_blank" rel="noopener nofollow">12377</a>
+</div>
+<?php endif; ?>
+<?php
 /* ---------------- 在线客服（访客端） ---------------- */
 if (opt_bool('chat_enable', true)):
     $__online = class_exists('Chat') ? Chat::adminOnline() : false;
@@ -41,6 +59,11 @@ if (opt_bool('chat_enable', true)):
     <div class="chat-log" id="chatLog">
       <div class="chat-msg them"><div class="chat-bubble"><?php echo e(opt('chat_welcome', t('你好，请问有什么可以帮你？'))); ?></div></div>
       <div class="chat-hint" id="chatHint"><?php echo t('服务时间：%s', array(opt('chat_worktime', ''))); ?></div>
+    </div>
+    <div class="chat-quick" id="chatQuickV">
+      <?php foreach (array(t('怎么投稿？'), t('能转载文章吗？'), t('广告合作怎么联系？'), t('网站打不开怎么办？')) as $__q): ?>
+        <button type="button" class="pill" data-q="<?php echo e($__q); ?>"><?php echo e($__q); ?></button>
+      <?php endforeach; ?>
     </div>
     <form class="chat-form" id="chatForm" autocomplete="off">
       <div class="chat-fields" id="chatFields" <?php echo $__me ? 'hidden' : ''; ?>>
@@ -165,6 +188,16 @@ if (opt_bool('chat_enable', true)):
   form.content.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.dispatchEvent(new Event('submit', { cancelable: true })); }
   });
+  var quickV = document.getElementById('chatQuickV');
+  if (quickV) {
+    quickV.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-q]');
+      if (!b) return;
+      form.content.value = b.getAttribute('data-q');
+      form.content.focus();
+      form.content.dispatchEvent(new Event('input'));
+    });
+  }
   form.content.addEventListener('input', function () {
     this.style.height = 'auto';
     this.style.height = Math.min(110, this.scrollHeight) + 'px';

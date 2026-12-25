@@ -96,6 +96,10 @@ if ($p === 'upload' || isset($_GET['ajax'])) {
         }
         json_out(array('ok' => true, 'messages' => $msgs, 'unread' => Chat::unreadForAdmin()));
     }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'chat-unread') {
+        Chat::touchAdmin();
+        json_out(array('ok' => true, 'unread' => Chat::unreadForAdmin()));
+    }
     if (isset($_GET['ajax']) && $_GET['ajax'] === 'stats') {
         $st = Cache::stats();
         json_out(array('ok' => true, 'driver' => Cache::status(), 'files' => $st['files'], 'size' => Uploader::humanSize($st['size']), 'error' => Cache::$lastError));

@@ -1,27 +1,27 @@
 <?php
 /**
- * 墨羽博客 - 第三方登录（QQ / 微信 / 微博 OAuth2.0）
+ * 墨羽博客 - 第三方登录（QQ / 微信 / 微博 / Gitee / GitHub OAuth2.0）
  * 回调地址统一为：{站点地址}/oauth/{provider}/callback
  */
 class OAuth
 {
-    public static $providers = array('qq', 'wechat', 'weibo', 'gitee');
+    public static $providers = array('qq', 'wechat', 'weibo', 'gitee', 'github');
 
     public static function enabled($p)
     {
-        $map = array('qq' => 'oauth_qq_enable', 'wechat' => 'oauth_wechat_enable', 'weibo' => 'oauth_weibo_enable', 'gitee' => 'oauth_gitee_enable');
+        $map = array('qq' => 'oauth_qq_enable', 'wechat' => 'oauth_wechat_enable', 'weibo' => 'oauth_weibo_enable', 'gitee' => 'oauth_gitee_enable', 'github' => 'oauth_github_enable');
         return isset($map[$p]) && opt_bool($map[$p]) && self::appId($p) !== '' && self::appSecret($p) !== '';
     }
 
     public static function appId($p)
     {
-        $map = array('qq' => 'oauth_qq_appid', 'wechat' => 'oauth_wechat_appid', 'weibo' => 'oauth_weibo_appkey', 'gitee' => 'oauth_gitee_appid');
+        $map = array('qq' => 'oauth_qq_appid', 'wechat' => 'oauth_wechat_appid', 'weibo' => 'oauth_weibo_appkey', 'gitee' => 'oauth_gitee_appid', 'github' => 'oauth_github_appid');
         return trim(opt(isset($map[$p]) ? $map[$p] : ''));
     }
 
     public static function appSecret($p)
     {
-        $map = array('qq' => 'oauth_qq_appkey', 'wechat' => 'oauth_wechat_appsecret', 'weibo' => 'oauth_weibo_appsecret', 'gitee' => 'oauth_gitee_appsecret');
+        $map = array('qq' => 'oauth_qq_appkey', 'wechat' => 'oauth_wechat_appsecret', 'weibo' => 'oauth_weibo_appsecret', 'gitee' => 'oauth_gitee_appsecret', 'github' => 'oauth_github_appsecret');
         return trim(opt(isset($map[$p]) ? $map[$p] : ''));
     }
 
@@ -32,7 +32,7 @@ class OAuth
 
     public static function label($p)
     {
-        $map = array('qq' => 'QQ', 'wechat' => '微信', 'weibo' => '微博', 'gitee' => 'Gitee');
+        $map = array('qq' => 'QQ', 'wechat' => '微信', 'weibo' => '微博', 'gitee' => 'Gitee', 'github' => 'GitHub');
         return isset($map[$p]) ? $map[$p] : $p;
     }
 
@@ -52,6 +52,11 @@ class OAuth
             return 'https://open.weixin.qq.com/connect/qrconnect?appid=' . rawurlencode(self::appId('wechat'))
                 . '&redirect_uri=' . $cb . '&response_type=code&scope=snsapi_login&state=' . $state . '#wechat_redirect';
         }
+        if ($p === 'github') {
+            // GitHub OAuth：read:user 读资料，user:email 读邮箱
+            return 'https://github.com/login/oauth/authorize?client_id=' . rawurlencode(self::appId('github'))
+                . '&redirect_uri=' . $cb . '&scope=' . rawurlencode('read:user user:email') . '&state=' . $state . '&allow_signup=true';
+        }
         if ($p === 'gitee') {
             // Gitee（码云）OAuth：scope=user_info 才能读昵称与头像
             return 'https://gitee.com/oauth/authorize?client_id=' . rawurlencode(self::appId('gitee'))
@@ -61,7 +66,7 @@ class OAuth
             . '&redirect_uri=' . $cb . '&response_type=code&state=' . $state;
     }
 
-    private static function http($url, $post = null)
+    private static function http($url, $post = null, $headers = array())
     {
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
@@ -72,6 +77,9 @@ class OAuth
                 CURLOPT_FOLLOWLOCATION => true,
                 CURLOPT_USERAGENT => 'MoYuCMS/1.0',
             ));
+            if ($headers) {
+                curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+            }
             if ($post !== null) {
                 curl_setopt($ch, CURLOPT_POST, true);
                 curl_setopt($ch, CURLOPT_POSTFIELDS, is_array($post) ? http_build_query($post) : $post);
@@ -81,11 +89,12 @@ class OAuth
             curl_close($ch);
             return $code >= 200 && $code < 400 ? $res : '';
         }
-        $ctx = stream_context_create(array('http' => array('timeout' => 15, 'ignore_errors' => true)));
+        $hdr = $headers ? implode("\r\n", $headers) . "\r\n" : '';
+        $ctx = stream_context_create(array('http' => array('timeout' => 15, 'ignore_errors' => true, 'header' => $hdr)));
         if ($post !== null) {
             $ctx = stream_context_create(array('http' => array(
                 'timeout' => 15, 'method' => 'POST', 'ignore_errors' => true,
-                'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
+                'header' => "Content-Type: application/x-www-form-urlencoded\r\n" . $hdr,
                 'content' => is_array($post) ? http_build_query($post) : $post,
             )));
         }
@@ -136,6 +145,35 @@ class OAuth
             }
             $ui = self::json(self::http('https://api.weixin.qq.com/sns/userinfo?access_token=' . rawurlencode($tk['access_token']) . '&openid=' . rawurlencode($tk['openid']) . '&lang=zh_CN'));
             return array('ok' => true, 'openid' => $tk['openid'], 'unionid' => isset($tk['unionid']) ? $tk['unionid'] : '', 'nickname' => isset($ui['nickname']) ? $ui['nickname'] : '微信用户', 'avatar' => isset($ui['headimgurl']) ? $ui['headimgurl'] : '');
+        }
+        if ($p === 'github') {
+            $tk = self::json(self::http('https://github.com/login/oauth/access_token', array(
+                'client_id' => self::appId('github'), 'client_secret' => self::appSecret('github'),
+                'code' => $code, 'redirect_uri' => $cb,
+            ), array('Accept: application/json')));
+            if (empty($tk['access_token'])) {
+                return array('ok' => false, 'msg' => 'GitHub 获取 access_token 失败：' . (isset($tk['error_description']) ? $tk['error_description'] : '未知错误'));
+            }
+            $h = array('Authorization: Bearer ' . $tk['access_token'], 'Accept: application/vnd.github+json', 'User-Agent: MoYuCMS');
+            $ui = self::json(self::http('https://api.github.com/user', null, $h));
+            if (empty($ui['id'])) {
+                return array('ok' => false, 'msg' => 'GitHub 获取用户信息失败');
+            }
+            $mail = isset($ui['email']) ? (string)$ui['email'] : '';
+            if ($mail === '') {
+                $list = self::json(self::http('https://api.github.com/user/emails', null, $h));
+                if (is_array($list)) {
+                    foreach ($list as $one) {
+                        if (!empty($one['primary']) && !empty($one['email'])) {
+                            $mail = (string)$one['email'];
+                            break;
+                        }
+                    }
+                }
+            }
+            $nick = isset($ui['name']) && $ui['name'] !== '' ? $ui['name'] : (isset($ui['login']) ? $ui['login'] : 'GitHub 用户');
+            return array('ok' => true, 'openid' => (string)$ui['id'], 'unionid' => '', 'nickname' => $nick,
+                'avatar' => isset($ui['avatar_url']) ? $ui['avatar_url'] : '', 'email' => $mail);
         }
         if ($p === 'gitee') {
             $tk = self::json(self::http('https://gitee.com/oauth/token', array(
@@ -190,9 +228,19 @@ class OAuth
             if ($avatar && preg_match('#^https?://#i', $avatar)) {
                 $avatar = $avatar;
             }
+            // GitHub 会返回已验证邮箱，能拿到就用真实邮箱，方便接收通知与找回密码
+            $email = $username . '@' . $p . '.local';
+            if (!empty($info['email']) && filter_var($info['email'], FILTER_VALIDATE_EMAIL)) {
+                $mail = strtolower($info['email']);
+                $suffixOk = !class_exists('EmailCode') || EmailCode::suffixAllowed($mail);
+                $used = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('users') . ' WHERE email=?', array($mail));
+                if ($suffixOk && $used === 0) {
+                    $email = $mail;
+                }
+            }
             $uid = DB::insert('users', array(
                 'username' => $username,
-                'email' => $username . '@' . $p . '.local',
+                'email' => $email,
                 'password' => Security::hash(bin2hex(random_bytes(8))),
                 'nickname' => mb_substr($info['nickname'], 0, 60),
                 'avatar' => $avatar,

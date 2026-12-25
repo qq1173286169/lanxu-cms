@@ -254,3 +254,16 @@ Gitee 是国内的代码托管社区，申请门槛比微博低，审核通常�
 | 提示「授权状态校验失败」 | 浏览器禁用了 Cookie，或跨域名访问 | 用同一域名访问，允许 Cookie 后重试 |
 | 拿不到昵称头像 | 只勾了基础权限 | 权限里补 `user_info` 后重新授权 |
 | 想换绑定账号 | 同一 Gitee 账号只能绑一个本站账号 | 先在个人中心解除绑定，再重新授权 |
+
+## 五、GitHub 登录
+
+1. 打开 <https://github.com/settings/developers> → **New OAuth App**。
+2. 填写：
+   - Application name：随便填，例如「陈雄博客」
+   - Homepage URL：`https://你的域名/`
+   - Authorization callback URL：`https://你的域名/oauth/github/callback`（后台设置页会直接显示这一行，复制即可）
+3. 创建后复制 **Client ID**；点 **Generate a new client secret** 生成 **Client secret**（只显示一次）。
+4. 后台 → 系统设置 → ⑩ 第三方登录 → GitHub：粘贴两串密钥，勾选「启用 GitHub 登录」，保存。
+5. 前台登录页会出现「GitHub 登录」按钮；个人中心 → 第三方账号可绑定 / 解绑。
+
+说明：GitHub 返回的已验证邮箱会被用作账号邮箱（若本站邮箱后缀限制不通过或已被占用，则自动使用内部占位邮箱）。国内访问 GitHub 可能较慢，建议同时开启 Gitee 登录作为备选。

@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '14',
+    'static_version' => '15',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -132,6 +132,14 @@ return array(
     'img_strip_meta' => '1',
     // 保留原图副本，后台可做压缩前后对比
     'img_keep_original' => '1',
+    'oauth_github_enable' => '0',
+    'oauth_github_appid' => '',
+    'oauth_github_appsecret' => '',
+    'review_enable' => '1',
+    'review_action' => 'hold',
+    'review_words' => '',
+    'report_enable' => '1',
+    'report_email' => '',
     'img_optimize_level' => '9',
     'img_engine' => 'auto',
     'img_stat_saved' => '0',

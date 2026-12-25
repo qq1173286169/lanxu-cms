@@ -36,9 +36,18 @@ theme_include('header');
       </form>
       <p class="field-tip"><?php echo t('没注册过手机号？请先用邮箱注册并在个人中心绑定，或直接使用上面的邮箱登录。'); ?></p>
     <?php endif; ?>
-    <?php if (OAuth::enabled('qq') || OAuth::enabled('wechat') || OAuth::enabled('weibo')): ?>
+    <?php
+    // 只展示后台已经配置好的平台，没配置的不显示，避免用户点了报错
+    $__oauth = array();
+    foreach (OAuth::$providers as $__p) {
+        if (OAuth::enabled($__p)) {
+            $__oauth[] = $__p;
+        }
+    }
+    ?>
+    <?php if ($__oauth): ?>
       <div class="oauth-row">
-        <?php foreach (array('qq', 'wechat', 'weibo') as $__p): if (!OAuth::enabled($__p)) continue; ?>
+        <?php foreach ($__oauth as $__p): ?>
           <a class="<?php echo e($__p); ?>" href="<?php echo e(site_url('/oauth/' . $__p)); ?>"><?php echo e(OAuth::label($__p)); ?><?php echo t('登录'); ?></a>
         <?php endforeach; ?>
       </div>

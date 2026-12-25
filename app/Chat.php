@@ -100,6 +100,10 @@ class Chat
         if ($content === '') {
             return 0;
         }
+        // 客服消息同样过内容审查：只替换不拦截，避免访客发不出去
+        if (class_exists('Review')) {
+            $content = Review::replace($content);
+        }
         $id = DB::insert('chat_messages', array(
             'conv_id' => (int)$convId,
             'sender' => $sender === 'admin' ? 'admin' : 'user',

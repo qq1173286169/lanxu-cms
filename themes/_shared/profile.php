@@ -160,20 +160,26 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
       <div class="card pad">
         <div class="section-head"><h2><?php echo t('第三方账号'); ?></h2></div>
         <p class="pmuted"><?php echo t('绑定后可以直接用第三方账号一键登录；解绑不影响本站密码登录。'); ?></p>
-        <?php foreach (OAuth::$providers as $p): ?>
-          <?php
+        <?php
+        // 只列「已启用」或「已绑定」的平台；既没启用也没绑定的直接不显示
+        $shown = 0;
+        foreach (OAuth::$providers as $p):
           $bound = null;
           foreach ($bindings as $b) {
               if ($b['provider'] === $p) {
                   $bound = $b;
               }
           }
+          if (!$bound && !OAuth::enabled($p)) {
+              continue;
+          }
+          $shown++;
           ?>
           <div class="pbind">
             <div>
               <strong><?php echo e(OAuth::label($p)); ?></strong>
               <?php if ($bound): ?><span class="pill green" style="margin-left:8px"><?php echo t('已绑定'); ?> · <?php echo e($bound['nickname']); ?></span><?php endif; ?>
-              <?php if (!OAuth::enabled($p)): ?><div class="hint"><?php echo t('后台未启用该平台'); ?></div><?php endif; ?>
+              <?php if ($bound && !OAuth::enabled($p)): ?><div class="hint"><?php echo t('该平台已在后台关闭，仅保留解绑'); ?></div><?php endif; ?>
             </div>
             <div>
               <?php if ($bound): ?>
@@ -183,14 +189,15 @@ $stMap = array('publish' => array('已发布', 'green'), 'draft' => array('草�
                   <input type="hidden" name="provider" value="<?php echo e($p); ?>">
                   <button class="btn ghost" type="submit" data-confirm="<?php echo t('解绑后将不能用该账号登录，确定？'); ?>"><?php echo t('解除绑定'); ?></button>
                 </form>
-              <?php elseif (OAuth::enabled($p)): ?>
-                <a class="btn-primary" style="padding:6px 14px;font-size:13px" href="<?php echo e(site_url('/oauth/' . $p)); ?>"><?php echo t('去绑定'); ?></a>
               <?php else: ?>
-                <span class="hint"><?php echo t('未启用'); ?></span>
+                <a class="btn-primary" style="padding:6px 14px;font-size:13px" href="<?php echo e(site_url('/oauth/' . $p)); ?>"><?php echo t('去绑定'); ?></a>
               <?php endif; ?>
             </div>
           </div>
         <?php endforeach; ?>
+        <?php if ($shown === 0): ?>
+          <p class="hint"><?php echo t('站长还没有开启任何第三方登录；开启后这里会显示可绑定的平台（QQ、微信、微博、Gitee、GitHub）。'); ?></p>
+        <?php endif; ?>
       </div>
     <?php endif; ?>
   </div>

@@ -440,6 +440,13 @@ if ($uri === '/register') {
                 }
             }
             if ($error === '') {
+                // 用户名也过一遍审查，避免注册违规昵称
+                $rvName = Review::check(post_val('username'));
+                if ($rvName['hits']) {
+                    $error = t('用户名包含不允许的词，请换一个');
+                }
+            }
+            if ($error === '') {
                 $res = Auth::register(post_val('username'), post_val('email'), isset($_POST['password']) ? (string)$_POST['password'] : '');
                 if ($res[0]) {
                     if ($codeId) {
@@ -649,6 +656,21 @@ if ($uri === '/write') {
         } elseif (trim(strip_tags($content)) === '') {
             $err = t('正文不能为空');
         }
+        if ($err === '') {
+            // 内容审查：标题 + 正文 + 摘要统一过一遍
+            $rv = Review::check($title . "\n" . strip_tags($content) . "\n" . post_val('summary'));
+            if (!$rv['ok']) {
+                $err = $rv['msg'];
+            } elseif ($rv['hits']) {
+                if (Review::action() === 'replace') {
+                    $title = Review::replace($title);
+                    $content = Review::replace($content);
+                } else {
+                    $status = 'pending';
+                }
+                audit('投稿命中审查', '《' . $title . '》命中：' . implode('、', $rv['hits']) . '；状态：' . $status, 'post#' . ($id ? $id : 0));
+            }
+        }
         if ($err !== '') {
             flash('error', $err);
         } else {
@@ -726,8 +748,8 @@ if ($uri === '/profile') {
 
         if ($act === 'profile') {
             $data = array(
-                'nickname' => mb_substr(trim(post_val('nickname')), 0, 60),
-                'bio' => mb_substr(trim(post_val('bio')), 0, 255),
+                'nickname' => mb_substr(Review::replace(trim(post_val('nickname'))), 0, 60),
+                'bio' => mb_substr(Review::replace(trim(post_val('bio'))), 0, 255),
             );
             if ($data['nickname'] === '') {
                 $data['nickname'] = $u['username'];
@@ -908,6 +930,7 @@ if ($uri === '/comment' && is_post()) {
     $u = Auth::user();
     $author = $u ? ($u['nickname'] ? $u['nickname'] : $u['username']) : post_val('author');
     $email = $u ? $u['email'] : post_val('email');
+    $author = Review::replace((string)$author);
     if (!$u && (mb_strlen($author) < 1 || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
         flash('error', t('请填写昵称和有效邮箱'));
         redirect($back);
@@ -931,6 +954,22 @@ if ($uri === '/comment' && is_post()) {
     }
     if (mb_substr_count(strtolower($text), 'http') > 2) {
         $status = 'spam';
+    }
+    // 内容审查：命中敏感词按后台策略处理（替换 / 转待审 / 拒绝）
+    $rv = Review::check($text);
+    if (!$rv['ok']) {
+        audit('评论被拦截', '文章《' . $post['title'] . '》；命中：' . implode('、', $rv['hits']), 'comment#0');
+        flash('error', $rv['msg']);
+        redirect($back);
+    }
+    if ($rv['hits']) {
+        if (Review::action() === 'replace') {
+            $content = Review::replace($content);
+            $text = Security::plain($content);
+        } else {
+            $status = 'pending'; // 命中词一律进待审，人工确认后再展示
+        }
+        audit('评论待审', '命中敏感词：' . implode('、', $rv['hits']), 'comment#0');
     }
     $id = DB::insert('comments', array(
         'post_id' => $postId, 'user_id' => $u ? (int)$u['id'] : 0, 'parent_id' => (int)post_val('parent_id'),

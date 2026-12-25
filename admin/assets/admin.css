@@ -257,3 +257,11 @@ body.editor-lock{overflow:hidden}
 .cmsg .bubble{max-width:70%;padding:8px 12px;border-radius:12px;font-size:13px;line-height:1.7;background:#fff;box-shadow:0 1px 2px rgba(17,24,39,.06);white-space:pre-wrap;word-break:break-word}
 .cmsg.me .bubble{background:#2563eb;color:#fff}
 .cmsg .t{font-size:11px;color:#93a0b1;margin-top:3px}
+
+/* v1.2.2 客服快捷回复与审查页 */
+.chat-quick{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 0}
+.chat-quick .pill{cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:12px;padding:3px 10px;border-radius:999px}
+.chat-quick .pill:hover{border-color:#2563eb;color:#2563eb;background:#f8fafc}
+.chat-quick + form{padding-top:8px}
+#chatInput{font-family:inherit;line-height:1.6}
+.review-words-hint code{background:#f1f5f9;padding:1px 5px;border-radius:4px}

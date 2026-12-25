@@ -765,3 +765,17 @@ html.lite-mode *{animation-duration:.01ms!important;transition-duration:.01ms!im
 .weaknet-bar .wn-yes{background:#fbbf24;color:#111827;font-weight:700}
 .weaknet-bar .wn-no{background:rgba(255,255,255,.14);color:#e5e7eb}
 @media (max-width:520px){.weaknet-bar{flex-wrap:wrap;gap:8px}}
+
+/* ================= v1.2.2 合规与体验细节 ================= */
+.report-link{max-width:1180px;margin:0 auto;padding:8px 16px 18px;font-size:12px;color:var(--muted);text-align:center}
+.report-link a{color:var(--muted);text-decoration:none;border-bottom:1px dashed transparent}
+.report-link a:hover{color:var(--brand);border-bottom-color:var(--brand)}
+.oauth-row a.github{background:#24292f;color:#fff}
+.oauth-row a.github:hover{background:#111418}
+.oauth-row a.gitee{background:#c71d23;color:#fff}
+.oauth-row a.gitee:hover{background:#a5171c}
+/* 后台客服快捷回复 */
+.chat-quick{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 0}
+.chat-quick .pill{cursor:pointer;background:#fff;border:1px solid var(--line);color:#334155;font-size:12px}
+.chat-quick .pill:hover{border-color:#2563eb;color:#2563eb}
+.admin .chat-quick .pill{background:#fff}
