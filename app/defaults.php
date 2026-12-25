@@ -32,7 +32,7 @@ return array(
     'grayscale_mode' => 'off',
     'grayscale_dates' => '04-04,05-12,12-13',
     'html_minify' => '1',
-    'static_version' => '1',
+    'static_version' => '2',
     'maintenance' => '0',
 
     // SEO
