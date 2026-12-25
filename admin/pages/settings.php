@@ -40,7 +40,7 @@ $fieldsMap = array(
         'pwa_update_tip', 'pwa_pull_refresh',
     'oauth_gitee_enable', 'user_write_enable', 'user_write_audit', 'user_upload_enable',
     'chat_enable', 'chat_offline_email', 'weaknet_enable', 'lite_enable', 'lite_auto',
-        'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_proto', 'perf_admin_only'),
+        'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only'),
     'seo' => array('seo_title_tpl', 'seo_home_title', 'seo_home_desc', 'seo_home_keywords', 'seo_og', 'seo_og_image', 'seo_twitter_card', 'seo_jsonld', 'robots_text'),
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css'),
@@ -77,7 +77,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
     'review_enable', 'report_enable', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_proto', 'perf_admin_only',
+    'perf_footer', 'perf_time', 'perf_gzip', 'perf_net', 'perf_admin_only',
     'pwa_update_tip', 'pwa_pull_refresh',
     'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache',
@@ -910,7 +910,6 @@ FLUSH PRIVILEGES;</pre>
           </div>
           <div class="form-row">
             <?php sf_check('perf_net', t('显示链路耗时'), t('DNS、连接、TLS、首字节（TTFB）、下载各阶段的耗时')); ?>
-            <?php sf_check('perf_proto', t('显示 HTTP 协议'), t('自动识别 HTTP/1.1、HTTP/2、HTTP/3，开 HTTP/3 后这里会显示 h3')); ?>
           </div>
           <?php sf_check('perf_admin_only', t('仅登录的管理员可见'), t('勾选后只有你登录后台时能看到，访客看不到这一行')); ?>
           <div class="hint"><?php echo t('点访客页脚的「详情」可展开完整指标。这个条只做展示，不发起额外请求（压缩检测用一次 HEAD 请求，浏览器会复用连接）。'); ?></div>

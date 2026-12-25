@@ -1485,24 +1485,13 @@ function perf_footer()
     if (opt_bool('perf_net', true)) {
         $parts[] = 'net';
     }
-    if (opt_bool('perf_proto', true)) {
-        $parts[] = 'proto';
-    }
     if (!$parts) {
         return '';
     }
     $start = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float)$_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
     $render = round((microtime(true) - $start) * 1000, 1);
-    // 服务器是否已经把 Alt-Svc 发给浏览器（HTTP/3 的前置条件）
-    $altSvc = '';
-    foreach (headers_list() as $h) {
-        if (stripos($h, 'alt-svc:') === 0) {
-            $altSvc = trim(substr($h, 8));
-        }
-    }
     $html = '<div class="perf-bar" id="perfBar" data-parts="' . e(implode(',', $parts)) . '"'
-        . ' data-render="' . e($render) . '"'
-        . ' data-alt-svc="' . e($altSvc) . '">'
+        . ' data-render="' . e($render) . '">'
         . '<span class="perf-title">' . t('本站性能') . '</span>';
     if (in_array('time', $parts, true)) {
         $html .= '<span class="perf-item" data-k="time">' . t('生成') . ' ' . e($render) . ' ms</span>';
@@ -1512,9 +1501,6 @@ function perf_footer()
     }
     if (in_array('net', $parts, true)) {
         $html .= '<span class="perf-item" data-k="net">' . t('链路测量中…') . '</span>';
-    }
-    if (in_array('proto', $parts, true)) {
-        $html .= '<span class="perf-item" data-k="proto">' . t('协议检测中…') . '</span>';
     }
     $html .= '<button type="button" class="perf-more" aria-expanded="false">' . t('详情') . '</button>';
     $html .= '<div class="perf-detail" hidden></div>';

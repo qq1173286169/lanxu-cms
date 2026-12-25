@@ -788,17 +788,7 @@
     data['传输大小'] = nav.transferSize ? (nav.transferSize / 1024).toFixed(1) + ' KB' : '来自缓存';
   }
 
-  // 3) HTTP 协议
-  if (parts.indexOf('proto') >= 0) {
-    var proto = (nav && nav.nextHopProtocol) ? nav.nextHopProtocol : '';
-    var label = proto === 'h3' ? 'HTTP/3' : (proto === 'h2' ? 'HTTP/2' : (proto === 'http/1.1' ? 'HTTP/1.1' : (proto || '未知')));
-    var alt = bar.getAttribute('data-alt-svc') || '';
-    put('proto', label + (alt ? ' · Alt-Svc 已开' : ''), proto === 'h3' ? 'good' : (proto === 'h2' ? 'good' : 'warn'));
-    data['当前协议'] = label + (proto ? '（' + proto + '）' : '');
-    data['Alt-Svc'] = alt || '服务器未发送（HTTP/3 需要它）';
-  }
-
-  // 4) 压缩方式：用一个 HEAD 请求读响应头
+  // 3) 压缩方式：用一个 HEAD 请求读响应头
   if (parts.indexOf('gzip') >= 0) {
     fetch(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) {

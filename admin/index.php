@@ -147,17 +147,29 @@ function admin_pager($page, $total, $per, $base)
     return $html;
 }
 
+// 侧栏徽标：文章/产品/待审评论/附件数量变化不频繁，缓存 60 秒，
+// 避免每打开一个后台页面都跑 4 条 COUNT(*)（数据量大时这是后台「一卡一卡」的主因）。
+$__navCounts = Cache::remember('admin_nav_counts', 60, function () {
+    return array(
+        'posts' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'post\''),
+        'products' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'product\''),
+        'comments_pending' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'pending\''),
+        'attachments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments')),
+    );
+});
 $counts = array(
-    'posts' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'post\''),
-    'products' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'product\''),
-    'comments_pending' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'pending\''),
-    'attachments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments')),
+    'posts' => isset($__navCounts['posts']) ? (int)$__navCounts['posts'] : 0,
+    'products' => isset($__navCounts['products']) ? (int)$__navCounts['products'] : 0,
+    'comments_pending' => isset($__navCounts['comments_pending']) ? (int)$__navCounts['comments_pending'] : 0,
+    'attachments' => isset($__navCounts['attachments']) ? (int)$__navCounts['attachments'] : 0,
     'orders_pending' => 0,
     'chat_unread' => 0,
 );
-// 客服消息可能还是旧库没有表，取不到就当 0
+// 侧栏未读/待付款徽标：缓存 15 秒，客服页自身轮询仍取实时值
 try {
-    $counts['chat_unread'] = Chat::unreadForAdmin();
+    $counts['chat_unread'] = (int)Cache::remember('admin_chat_unread', 15, function () {
+        return Chat::unreadForAdmin();
+    });
 } catch (Exception $e) {
     $counts['chat_unread'] = 0;
 } catch (Error $e) {
@@ -165,7 +177,9 @@ try {
 }
 // 订单表可能是升级后新建的，单独取，取不到就当 0，避免后台整页 500
 try {
-    $counts['orders_pending'] = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('orders') . ' WHERE status=?', array('pending'));
+    $counts['orders_pending'] = (int)Cache::remember('admin_orders_pending', 15, function () {
+        return (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('orders') . ' WHERE status=?', array('pending'));
+    });
 } catch (Exception $e) {
     $counts['orders_pending'] = 0;
 }
@@ -240,7 +254,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <div class="top-right">
       <a class="top-link" href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('查看站点'); ?></a>
       <a class="top-link" href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
-      <div class="user-chip"><img src="<?php echo e(avatar_url($user, 64)); ?>" alt=""><span><?php echo e($user['nickname'] ? $user['nickname'] : $user['username']); ?><small><?php echo e($user['last_login_ip']); ?></small></span></div>
+      <div class="user-chip"><img src="<?php echo e(!empty($user['avatar']) ? upload_url($user['avatar']) : asset('/assets/img/avatar-default.png')); ?>" alt="" width="64" height="64" loading="lazy" decoding="async"><span><?php echo e($user['nickname'] ? $user['nickname'] : $user['username']); ?><small><?php echo e($user['last_login_ip']); ?></small></span></div>
     </div>
   </header>
   <div class="content">

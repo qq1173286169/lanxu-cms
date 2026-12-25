@@ -41,7 +41,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '22',
+    'static_version' => '23',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -182,7 +182,6 @@ return array(
     'perf_time' => '1',
     'perf_gzip' => '1',
     'perf_net' => '1',
-    'perf_proto' => '1',
     'perf_admin_only' => '0',
     'lightbox_enable' => '1',
     'code_copy_enable' => '1',

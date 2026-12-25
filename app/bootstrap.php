@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.4.1');
+define('APP_VERSION', '1.4.2');
 define('APP_NAME', 'MoYu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -149,6 +149,16 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             } catch (Exception $e) {
                 // 忽略：没有 ALTER 权限时支付功能会自动降级为线下收款
             }
+        }
+
+        // comments 增加 status 单列索引：后台「待审核」计数不再全表扫描
+        try {
+            $__idx = DB::all('SHOW INDEX FROM ' . DB::raw('comments') . " WHERE Key_name='idx_status'");
+            if (empty($__idx)) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('comments') . ' ADD KEY `idx_status` (`status`)');
+            }
+        } catch (Exception $e) {
+            // 无 ALTER 权限或索引已存在：忽略
         }
 
         // links 增加回链检测字段：站长可要求友链必须回链才在前台展示

@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS `{{p}}comments` (
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_post_status` (`post_id`,`status`),
+  KEY `idx_status` (`status`),
   KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

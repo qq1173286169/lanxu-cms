@@ -54,9 +54,11 @@ class DB
         if (!self::$pdo) {
             return null;
         }
+        $__t0 = microtime(true);
         try {
             $st = self::$pdo->prepare($sql);
             $st->execute($params);
+            self::slowLog($sql, (microtime(true) - $__t0) * 1000);
             return $st;
         } catch (PDOException $e) {
             // 连接被服务端断开（wait_timeout / 数据库重启）：自动重连并重试一次
@@ -65,11 +67,30 @@ class DB
                 if (self::reconnect()) {
                     $st = self::$pdo->prepare($sql);
                     $st->execute($params);
+                    self::slowLog($sql, (microtime(true) - $__t0) * 1000);
                     return $st;
                 }
             }
             throw $e;
         }
+    }
+
+    /** 慢查询日志：超过 300ms 才记，同一 SQL 每小时只记一次，避免拖慢和刷屏 */
+    private static function slowLog($sql, $ms)
+    {
+        if ($ms < 300) {
+            return;
+        }
+        $dir = ROOT . '/storage/logs';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $flag = $dir . '/.slow_' . substr(md5($sql), 0, 10);
+        if (is_file($flag) && time() - (int)@filemtime($flag) < 3600) {
+            return;
+        }
+        @touch($flag);
+        @file_put_contents($dir . '/slow-query.log', '[' . date('Y-m-d H:i:s') . '] ' . round($ms, 1) . 'ms ' . preg_replace('/\s+/', ' ', mb_substr($sql, 0, 300)) . "\n", FILE_APPEND);
     }
 
     public static function all($sql, array $params = array())

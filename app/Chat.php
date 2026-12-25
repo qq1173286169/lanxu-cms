@@ -196,6 +196,11 @@ class Chat
     public static function touchAdmin()
     {
         $f = ROOT . '/storage/cache/chat_admin_seen';
+        // 20 秒内只写一次：后台每个请求都写文件会造成不必要的磁盘 IO
+        $last = @filemtime($f);
+        if ($last && time() - $last < 20) {
+            return;
+        }
         @file_put_contents($f, (string)time(), LOCK_EX);
     }
 
