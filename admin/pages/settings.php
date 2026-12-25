@@ -40,22 +40,21 @@ $fieldsMap = array(
         'footer_show_brand', 'footer_brand_title', 'footer_show_brand_text', 'footer_brand_text',
         'footer_show_copyright', 'footer_copyright', 'footer_show_quicknav', 'footer_quicknav_title', 'footer_quick_links',
         'footer_show_categories', 'footer_categories_title', 'footer_show_language', 'footer_show_privacy',
-        'privacy_enable', 'privacy_title', 'privacy_footer_label', 'privacy_content',
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
         'footer_show_sitemap', 'footer_show_rss', 'rss_enable', 'footer_sitemap_label', 'footer_rss_label',
         'avatar_show', 'avatar_local_cache', 'avatar_cache_days', 'avatar_source', 'gravatar_mirror'),
     'cookie' => array('cookie_enable', 'cookie_title', 'cookie_text', 'cookie_accept', 'cookie_reject',
-        'cookie_more', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content',
+        'cookie_more', 'cookie_more_enable', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content',
         'privacy_enable', 'privacy_title', 'privacy_footer_label', 'privacy_content'),
     'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
     'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
         'pwa_update_tip', 'pwa_pull_refresh',
-    'oauth_gitee_enable', 'user_write_enable', 'user_write_audit', 'user_upload_enable',
-    'chat_enable', 'chat_offline_email', 'weaknet_enable', 'lite_enable', 'lite_auto',
+    'user_write_enable', 'user_write_audit', 'user_upload_enable',
+        'chat_enable', 'chat_offline_email', 'weaknet_enable', 'lite_enable', 'lite_auto',
         'redis_footer_enable', 'redis_footer_admin_only',
     'search_rate_max', 'search_rate_window',
     'friend_enable', 'message_enable', 'guest_message_limit', 'message_max_length', 'message_rate_max', 'message_rate_window'),
@@ -63,7 +62,7 @@ $fieldsMap = array(
     'cache' => array('cache_enable', 'cache_driver', 'cache_ttl', 'page_cache_enable', 'page_cache_ttl', 'redis_host', 'redis_port', 'redis_pass', 'redis_db', 'redis_prefix'),
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify_css', 'asset_minify_js'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
-    'security' => array('login_max_attempts', 'login_lock_minutes', 'login_captcha', 'admin_ip_whitelist', 'real_ip_header', 'force_https', 'csrf_enable', 'csp_enable',
+    'security' => array('login_max_attempts', 'login_lock_minutes', 'admin_ip_whitelist', 'real_ip_header', 'force_https', 'csrf_enable', 'csp_enable',
         'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
         'img_optimize', 'img_strip_meta', 'img_optimize_level', 'img_engine',
         'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
@@ -81,14 +80,16 @@ $fieldsMap = array(
         'oss_endpoint', 'oss_bucket', 'oss_key', 'oss_secret',
         'cos_region', 'cos_bucket', 'cos_key', 'cos_secret',
         'webdav_url', 'webdav_user', 'webdav_pass'),
-    'login' => array('captcha_bgs', 'captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5', 'sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
-        'sms_code_ttl', 'sms_daily_limit', 'sms_ip_limit', 'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'captcha_type'),
+    'login' => array('login_captcha', 'captcha_provider', 'captcha_tc_appid', 'captcha_tc_app_secret', 'captcha_tc_secret_id', 'captcha_tc_secret_key',
+        'captcha_bgs', 'captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5', 'sms_provider', 'sms_key', 'sms_secret', 'sms_appid', 'sms_sign', 'sms_tpl_code', 'sms_region', 'sms_url',
+        'sms_code_ttl', 'sms_daily_limit', 'sms_ip_limit', 'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'captcha_type',
+        'jijian_enable', 'jijian_app_id', 'jijian_token', 'jijian_country_code'),
     'shop' => array('shop_enable', 'shop_currency', 'shop_notice', 'shop_contact',
         'shop_pay_alipay', 'shop_alipay_appid', 'shop_alipay_private', 'shop_alipay_public', 'shop_alipay_gateway',
         'shop_pay_wechat', 'shop_wechat_appid', 'shop_wechat_mchid', 'shop_wechat_serial', 'shop_wechat_private', 'shop_wechat_apiv3',
         'shop_pay_qr', 'shop_pay_qr_img', 'shop_pay_note'),
     'review' => array('review_enable', 'review_action', 'review_words', 'report_enable', 'report_email'),
-    'home' => array('home_order', 'ui_sticky_header', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
+    'home' => array('home_order', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
     'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'asset_minify', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
@@ -98,7 +99,8 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_categories', 'footer_show_language', 'footer_show_privacy',
     'pwa_update_tip', 'pwa_pull_refresh',
     'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
-    'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'asset_minify_css', 'asset_minify_js',
+    'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'cookie_more_enable', 'asset_minify_css', 'asset_minify_js',
+    'jijian_enable',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
     'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
     'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on',
@@ -244,6 +246,20 @@ if (is_post() && post_val('act') === 'save') {
             }
             if ($k === 'cookie_position' && !in_array($new, array('bottom', 'center'), true)) {
                 $new = 'bottom';
+            }
+            if ($k === 'captcha_provider' && !in_array($new, array('local', 'tencent'), true)) {
+                $new = 'local';
+            }
+            if ($k === 'captcha_tc_appid') {
+                $new = preg_replace('/\D/', '', $new);
+                $new = mb_substr($new, 0, 30);
+            }
+            if (in_array($k, array('captcha_tc_app_secret', 'captcha_tc_secret_id', 'captcha_tc_secret_key', 'jijian_app_id', 'jijian_token'), true)) {
+                $new = mb_substr($new, 0, 300);
+            }
+            if ($k === 'jijian_country_code') {
+                $new = preg_replace('/\D/', '', $new);
+                $new = $new === '' ? '86' : mb_substr($new, 0, 6);
             }
             if ($k === 'avatar_cache_days') {
                 $new = (string)max(1, min(3650, (int)$new));
@@ -660,7 +676,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('login_max_attempts', t('登录失败上限（次）'), t('超过后按 IP 锁定，0 表示不限制（不建议）'), 'number'); ?>
             <?php sf_text('login_lock_minutes', t('锁定时长（分钟）'), '', 'number'); ?>
           </div>
-          <?php sf_check('login_captcha', t('登录图形验证码（算术题）'), t('前台与后台登录都需要先算一道加法题，可有效拦截撞库脚本；建议保持开启')); ?>
+          <div class="hint" style="margin-bottom:8px"><?php echo t('验证码总开关、服务商与形式已统一移到「📲 ⑯ 短信 / 验证」，这里不再重复设置，避免两处开关互相覆盖。后台登录始终使用本地算术题兜底。'); ?></div>
           <?php sf_area('admin_ip_whitelist', t('后台 IP 白名单'), t('每行一个 IP，留空表示不限制；启用前请确认自己出口 IP 固定，否则会被锁在后台外'), 3); ?>
           <?php sf_select('real_ip_header', t('真实 IP 请求头'), array(
               'auto' => t('自动识别（推荐）'),
@@ -1277,15 +1293,64 @@ FLUSH PRIVILEGES;</pre>
         </div>
 
       <?php elseif ($tab === 'login'): ?>
-        <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('验证码形式'); ?></h2></div>
-          <?php sf_select('captcha_type', t('登录 / 注册 / 找回密码验证码'), array(
-              'slider' => t('滑动解锁（默认，手机友好）'),
-              'image' => t('图形字符（4 位字母数字，需 GD）'),
-              'math' => t('算术题（零依赖，最省资源）'),
-              'off' => t('关闭（不推荐，易被撞库）'),
-          ), t('三种方式都自带服务端校验与 10 分钟有效期；滑动解锁不需要第三方服务，图形字符不区分大小写，服务器缺 GD 时会自动退回算术题。'), 'prov-select', 'data-group="captcha"'); ?>
-          <div class="hint"><?php echo t('此设置作用于前台登录、注册与找回密码；后台登录固定使用算术题，不依赖前端脚本，避免后台登录页滑块拖不动导致进不去。若仍把自己锁在外面，可在数据库 options 表把 login_captcha 改回 0 应急。'); ?></div>
+        <div class="card" style="box-shadow:none" id="captchaSettingsCard">
+          <?php
+          $__capSel = Captcha::selected('front');
+          $__capActive = Captcha::provider('front');
+          $__capCfg = Captcha::config('captcha_provider');
+          ?>
+          <div class="card-head"><h2><?php echo t('登录验证码'); ?></h2><span class="pill <?php echo $__capActive === 'tencent' ? 'green' : ''; ?>"><?php echo t('实际生效：'); ?><?php echo e(Captcha::label($__capActive)); ?></span></div>
+          <?php sf_check('login_captcha', t('启用前台登录 / 注册 / 找回密码验证码'), t('总开关。关闭后前台不再要求验证码，容易被撞库，不建议关闭；后台登录不受这里影响，始终保留本地算术题兜底。')); ?>
+          <?php sf_select('captcha_provider', t('验证码服务商'), array(
+              'local' => t('本地验证码（零依赖，推荐日常使用）'),
+              'tencent' => t('腾讯云验证码（人机验证更强，需腾讯云账号）'),
+          ), t('本地验证码包含滑动、图形字符、算术题三种形式；腾讯云验证码需要下面 4 个凭据。凭据缺失或服务异常时，前台会自动回退本地，不会白屏。'), 'prov-select', 'data-group="cap"'); ?>
+          <?php if ($__capCfg !== ''): ?>
+            <div class="notice" style="margin:10px 0 0"><?php echo t('config/config.php 已强制指定 captcha_provider=%s，后台下拉框仅作记录；改配置文件后刷新即可生效。', array($__capCfg)); ?></div>
+          <?php elseif ($__capSel === 'tencent' && $__capActive === 'local'): ?>
+            <div class="notice" style="margin:10px 0 0"><?php echo t('已选择腾讯云，但凭据不完整，当前实际回退为本地验证码。填完下面 4 项并保存后才会切换。'); ?></div>
+          <?php endif; ?>
+
+          <div class="prov-panel" data-group="cap" data-prov="local">
+            <?php sf_select('captcha_type', t('本地验证码形式'), array(
+                'slider' => t('滑动解锁（默认，手机友好）'),
+                'image' => t('图形字符（4 位字母数字，需 GD）'),
+                'math' => t('算术题（零依赖，最省资源）'),
+                'off' => t('关闭（不推荐，易被撞库）'),
+            ), t('滑动 / 图形 / 算术都自带服务端校验与 10 分钟有效期；服务器缺 GD 时图形会自动退回算术题。')); ?>
+            <div class="hint"><?php echo t('这里只影响本地验证码的外观。若服务商选择腾讯云，本段设置会保留但暂不生效。'); ?></div>
+          </div>
+
+          <div class="prov-panel" data-group="cap" data-prov="tencent">
+            <div class="form-row">
+              <?php sf_text('captcha_tc_appid', t('CaptchaAppId'), t('腾讯云控制台 → 验证码 → 验证管理 → 验证列表「密钥」列，纯数字'), 'text'); ?>
+              <?php sf_text('captcha_tc_app_secret', t('AppSecretKey'), t('同一行的服务端校验密钥，只保存在服务器，不会输出到前端'), 'password'); ?>
+            </div>
+            <div class="form-row">
+              <?php sf_text('captcha_tc_secret_id', t('CAM SecretId'), t('访问管理 CAM → API 密钥管理；建议用子账号并只授予验证码接口权限'), 'text'); ?>
+              <?php sf_text('captcha_tc_secret_key', t('CAM SecretKey'), t('与 SecretId 成对；泄露后请立即在 CAM 禁用并重建'), 'password'); ?>
+            </div>
+            <details class="provider-guide" open>
+              <summary><?php echo t('腾讯云验证码接入步骤（点开 / 收起）'); ?></summary>
+              <ol>
+                <li><?php echo t('登录腾讯云控制台，进入「验证码」→「验证管理」→「创建验证码」，客户端类型选 Web / H5，验证方式按需选择。'); ?></li>
+                <li><?php echo t('在验证列表的「密钥」列复制 CaptchaAppId 与 AppSecretKey，填到上面两行。'); ?></li>
+                <li><?php echo t('进入「访问管理 CAM」→「API 密钥管理」创建密钥，给对应子账号授予验证码接口权限，把 SecretId / SecretKey 填到下面两行。'); ?></li>
+                <li><?php echo t('保存设置后，前台登录、注册、找回密码会自动加载腾讯云组件；用户完成验证后，服务端会调用 DescribeCaptchaResult 二次核验票据，前端无法伪造。'); ?></li>
+                <li><?php echo t('腾讯云验证码通常有免费体验包，后续按控制台套餐计费；具体额度与价格以腾讯云控制台为准。'); ?></li>
+              </ol>
+              <p class="hint" style="margin:8px 0 0">
+                <a href="https://cloud.tencent.com/document/product/1110/36841" target="_blank" rel="noopener"><?php echo t('Web 客户端接入文档'); ?> ↗</a> ·
+                <a href="https://cloud.tencent.com/document/api/1110/36926" target="_blank" rel="noopener"><?php echo t('票据校验 API 文档'); ?> ↗</a> ·
+                <a href="https://console.cloud.tencent.com/captcha" target="_blank" rel="noopener"><?php echo t('验证码控制台'); ?> ↗</a>
+              </p>
+            </details>
+          </div>
+
+          <div class="hint" style="line-height:1.9;margin-top:12px">
+            <?php echo t('后台登录固定使用本地算术题，不加载腾讯云 / 极简验证脚本，所以任何第三方服务故障都不会把管理员锁在后台外。'); ?><br>
+            <?php echo t('应急办法：把 config/config.php 增加一行 \'captcha_provider\' => \'local\'，或在数据库 options 表把 captcha_provider 改为 local；两者都不需要进后台。'); ?>
+          </div>
         </div>
 
         <div class="card" style="box-shadow:none" id="captchaGalleryCard">
@@ -1311,6 +1376,32 @@ FLUSH PRIVILEGES;</pre>
             <span class="hint" style="margin:0"><?php echo t('支持 JPG / PNG / GIF / WebP；非图片、超过大小或损坏的文件会被拒绝并提示，不会留在图库里。建议横图 640×160。'); ?></span>
           </div>
           <div class="hint"><?php echo t('删除后点右侧「保存设置」才会真正移除；保存时也会删掉对应文件。图片只是外观，访客仍需拖到最右侧才通过。'); ?></div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('极简验证（手机号真实性）'); ?><span class="pill <?php echo Captcha::jijianEnabled() ? 'green' : ''; ?>"><?php echo Captcha::jijianEnabled() ? t('已启用') : t('未启用'); ?></span></div>
+          <?php sf_check('jijian_enable', t('启用极简验证手机号验证'), t('启用后，手机号登录 / 手机号注册表单会出现「微信验证手机号」按钮；它证明手机号真实属于用户，不替代密码登录的验证码。')); ?>
+          <div class="form-row">
+            <?php sf_text('jijian_app_id', t('极简验证 AppID'), t('极简验证用户中心 → 应用管理里的应用 ID'), 'text'); ?>
+            <?php sf_text('jijian_token', t('极简验证密钥 Token'), t('用户中心查看；只保存在服务器，用于服务端验签，不要泄露'), 'password'); ?>
+          </div>
+          <?php sf_text('jijian_country_code', t('手机号国家区号'), t('中国大陆填 86；留空按 86 处理'), 'text', '86'); ?>
+          <details class="provider-guide">
+            <summary><?php echo t('极简验证接入步骤（点开 / 收起）'); ?></summary>
+            <ol>
+              <li><?php echo t('注册并登录极简验证用户中心，创建应用，拿到 AppID 与密钥 Token。'); ?></li>
+              <li><?php echo t('把 AppID、Token 填到上面，勾选「启用极简验证手机号验证」并保存。'); ?></li>
+              <li><?php echo t('前台手机号登录 / 注册页会出现「微信验证手机号」按钮；用户输入手机号后点击，按弹窗提示用微信扫码。'); ?></li>
+              <li><?php echo t('扫码成功后，前端只拿到一次性 token；服务端会再调用极简验证 verify_id 接口核对手机号与 token，前端无法伪造。'); ?></li>
+              <li><?php echo t('它只负责手机号真实性，不是图形 / 滑块验证码；后台登录仍固定本地算术题，不受影响。额度、计费与可用性以极简验证官网为准。'); ?></li>
+            </ol>
+            <p class="hint" style="margin:8px 0 0">
+              <a href="https://www.jijiancode.com/doc/guide/web.html" target="_blank" rel="noopener"><?php echo t('Web 集成文档'); ?> ↗</a> ·
+              <a href="https://www.jijiancode.com/doc/guide/end.html" target="_blank" rel="noopener"><?php echo t('服务端校验文档'); ?> ↗</a> ·
+              <a href="https://jijiancode.com/" target="_blank" rel="noopener"><?php echo t('极简验证官网'); ?> ↗</a>
+            </p>
+          </details>
+          <div class="hint"><?php echo t('未启用或配置不完整时，前台不会显示这个入口，原有密码 / 短信登录不受影响。'); ?></div>
         </div>
 
         <div class="card" style="box-shadow:none">
@@ -1488,6 +1579,7 @@ FLUSH PRIVILEGES;</pre>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('Cookie 提示条'); ?></h2><span class="hint"><?php echo t('首次访问显示，选择后记住'); ?></span></div>
           <?php sf_check('cookie_enable', t('启用 Cookie 合规提示'), t('关闭后前台不再显示提示条，但 /cookie-policy 页面仍可访问。开启后会记录访客选择，不记录任何广告画像')); ?>
+          <?php sf_check('cookie_more_enable', t('显示「查看 Cookie 政策」入口'), t('关闭后 Cookie 弹窗里的政策链接与页脚底部的 Cookie 政策入口都不显示；/cookie-policy 页面本身仍可访问，已有链接不会失效。')); ?>
           <?php sf_text('cookie_title', t('提示标题'), t('建议一句话说明用途，例如「我们使用 Cookie」')); ?>
           <?php sf_area('cookie_text', t('提示正文'), t('说明必要 Cookie 的用途；不要写「继续浏览即同意」这类被监管点名的方式，给访客明确的选择按钮'), 4); ?>
           <div class="form-row">
@@ -1604,13 +1696,22 @@ FLUSH PRIVILEGES;</pre>
   }
 
   var capSel = document.querySelector('select[name="captcha_type"]');
-  if (capSel) {
-    var syncCap = function () {
-      setFields(CAPTCHA_FIELDS, captchaMap[capSel.value] || []);
-      var gal = document.getElementById('captchaGalleryCard');
-      if (gal) gal.style.display = capSel.value === 'slider' ? '' : 'none';
+  var capProvider = document.querySelector('select[name="captcha_provider"]');
+  var syncCap = function () {
+    var local = !capProvider || capProvider.value === 'local';
+    if (capSel) setFields(CAPTCHA_FIELDS, captchaMap[capSel.value] || []);
+    var gal = document.getElementById('captchaGalleryCard');
+    if (gal) gal.style.display = (local && capSel && capSel.value === 'slider') ? '' : 'none';
+  };
+  if (capSel) capSel.addEventListener('change', syncCap);
+  if (capProvider) {
+    var syncCapProvider = function () {
+      setPanels('cap', capProvider.value);
+      syncCap();
     };
-    capSel.addEventListener('change', syncCap);
+    capProvider.addEventListener('change', syncCapProvider);
+    syncCapProvider();
+  } else {
     syncCap();
   }
 

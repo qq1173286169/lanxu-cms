@@ -338,6 +338,10 @@ foreach ($__mediaRows as $__m) {
               <span><?php echo t('前台会自动高亮；手机上也能直接粘贴。'); ?></span>
             </div>
             <textarea id="edCodeInput" spellcheck="false" placeholder="<?php echo t('在这里粘贴或输入代码…'); ?>"></textarea>
+            <div class="ed-code-preview">
+              <div class="ed-code-preview-head"><b><?php echo t('高亮预览'); ?></b><span id="edCodePreviewState"><?php echo t('输入代码后实时预览'); ?></span></div>
+              <pre id="edCodePreview"><code class="ed-code-ph"><?php echo t('输入代码后，这里会显示与前台一致的语法高亮。'); ?></code></pre>
+            </div>
             <div class="ed-code-foot">
               <button type="button" class="btn small" data-code-close><?php echo t('取消'); ?></button>
               <button type="button" class="btn primary" id="edCodeInsert"><?php echo t('插入代码'); ?></button>

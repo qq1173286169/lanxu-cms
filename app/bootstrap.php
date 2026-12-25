@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.7.0');
+define('APP_VERSION', '1.8.0');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -19,6 +19,7 @@ if (!is_dir(ROOT . '/storage/logs')) {
 
 require ROOT . '/app/Database.php';
 require ROOT . '/app/Cache.php';
+require ROOT . '/app/Captcha.php';
 require ROOT . '/app/Security.php';
 require ROOT . '/app/Roles.php';
 require ROOT . '/app/Auth.php';

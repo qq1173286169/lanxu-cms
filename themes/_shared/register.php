@@ -10,6 +10,22 @@ theme_include('header');
     <?php if (!opt_bool('allow_register')): ?>
       <div class="notice"><?php echo t('本站暂未开放注册，欢迎使用第三方账号登录。'); ?></div>
     <?php else: ?>
+      <?php if (Captcha::jijianEnabled()): ?>
+      <div class="auth-sep"><span><?php echo t('微信验证手机号快速注册'); ?></span></div>
+      <form method="post" action="<?php echo e(site_url('/register')); ?>">
+        <?php echo Security::csrfField(); ?>
+        <input type="hidden" name="mode" value="jijian">
+        <label><?php echo t('手机号'); ?></label>
+        <input type="tel" name="phone" inputmode="numeric" maxlength="11" placeholder="13800000000" required>
+        <?php echo Captcha::jijianHtml('register'); ?>
+        <label><?php echo t('设置密码'); ?></label>
+        <input type="password" name="password" minlength="6" required>
+        <button class="btn-primary" type="submit"><?php echo t('验证并注册'); ?></button>
+      </form>
+      <?php if (opt_bool('sms_register_enable', false) && Sms::enabled()): ?>
+      <div class="auth-sep"><span><?php echo t('或使用手机号 + 短信验证码注册'); ?></span></div>
+      <?php endif; ?>
+      <?php endif; ?>
       <?php if (opt_bool('sms_register_enable', false) && Sms::enabled()): ?>
       <div class="auth-sep"><span><?php echo t('手机号快速注册'); ?></span></div>
       <form method="post" action="<?php echo e(site_url('/register')); ?>">

@@ -45,7 +45,7 @@ if (!Auth::isAdmin()) {
             $error = t('表单已过期，请刷新后重试');
         } elseif (Security::throttle('admin_login', 30, 600) === false) {
             $error = t('尝试过于频繁，请 10 分钟后再试');
-        } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'), 'math')) {
+        } elseif (!Security::captchaCheck(post_val('captcha'), 'math')) {
             $error = t('安全验证未通过，请重新计算');
         } else {
             $res = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : false);
@@ -75,6 +75,16 @@ if (is_post() && !Security::csrfCheck()) {
     }
     flash('error', t('安全令牌校验失败，请重试'));
     redirect(admin_url('p=' . $p));
+}
+
+/* ---------------- AJAX：编辑器代码高亮预览 ---------------- */
+if (isset($_GET['ajax']) && $_GET['ajax'] === 'highlight') {
+    $__code = isset($_POST['code']) ? (string)$_POST['code'] : '';
+    if (strlen($__code) > 200000) {
+        json_out(array('ok' => false, 'msg' => t('代码过长，预览最多 200KB；前台保存与高亮不受影响')), 413);
+    }
+    $__lang = isset($_POST['lang']) ? preg_replace('/[^a-z0-9+#]/i', '', (string)$_POST['lang']) : '';
+    json_out(array('ok' => true, 'html' => highlight_code_text($__code, $__lang)));
 }
 
 /* ---------------- AJAX：上传 ---------------- */

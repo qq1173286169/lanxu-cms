@@ -328,6 +328,8 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'app_key' => bin2hex(random_bytes(20)),
                 'debug' => false,
                 'timezone' => 'Asia/Shanghai',
+                // 验证码应急覆盖：服务商故障时把 captcha_provider 改成 local，不改数据库也能恢复前台登录
+                'captcha_provider' => '',
                 'db' => array(
                     'host' => $db['host'], 'port' => $db['port'], 'name' => $db['name'],
                     'user' => $db['user'], 'pass' => $db['pass'], 'charset' => 'utf8mb4',

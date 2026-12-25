@@ -88,7 +88,70 @@
   var codeModal = document.getElementById('edCodeModal');
   var codeInput = document.getElementById('edCodeInput');
   var codeLang = document.getElementById('edCodeLang');
+  var codePreview = document.getElementById('edCodePreview');
+  var codePreviewState = document.getElementById('edCodePreviewState');
+  var codePreviewTimer = null;
+  var codePreviewSeq = 0;
   var codeEditing = null;
+
+  /* 复用服务端 highlight_code_text()，保证后台预览与前台文章完全一致，不引入第二套高亮规则 */
+  function codePreviewUrl() {
+    var base = (window.MY_ADMIN && window.MY_ADMIN.url) ? window.MY_ADMIN.url : '/admin/index.php';
+    return base.replace(/\?.*$/, '') + '?ajax=highlight';
+  }
+  function codeCsrf() {
+    if (window.MY_ADMIN && window.MY_ADMIN.token) return window.MY_ADMIN.token;
+    var i = document.querySelector('input[name="_token"]');
+    return i ? i.value : '';
+  }
+  function codePreviewPlaceholder(text) {
+    if (!codePreview) return;
+    codePreview.innerHTML = '<code class="ed-code-ph">' + esc(text) + '</code>';
+  }
+  function updateCodePreview() {
+    if (!codePreview || !codeInput) return;
+    var raw = String(codeInput.value || '');
+    if (!raw.trim()) {
+      codePreviewPlaceholder('输入代码后，这里会显示与前台一致的语法高亮。');
+      if (codePreviewState) codePreviewState.textContent = '输入代码后实时预览';
+      return;
+    }
+    if (raw.length > 200000) {
+      codePreviewPlaceholder('代码超过 200KB，已暂停预览；保存后前台仍会正常高亮。');
+      if (codePreviewState) codePreviewState.textContent = '代码过长';
+      return;
+    }
+    var lang = codeLang ? codeLang.value : 'plain';
+    var seq = ++codePreviewSeq;
+    if (codePreviewState) codePreviewState.textContent = '预览中…';
+    var body = new URLSearchParams();
+    body.set('code', raw);
+    body.set('lang', lang);
+    body.set('_token', codeCsrf());
+    fetch(codePreviewUrl(), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-CSRF-Token': codeCsrf()},
+      body: body.toString()
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (seq !== codePreviewSeq) return;
+      if (j && j.ok && typeof j.html === 'string') {
+        codePreview.innerHTML = '<code>' + j.html + '</code>';
+        if (codePreviewState) codePreviewState.textContent = '与前台高亮一致';
+      } else {
+        codePreviewPlaceholder((j && j.msg) ? j.msg : '预览失败，保存后前台仍会正常高亮。');
+        if (codePreviewState) codePreviewState.textContent = '预览失败';
+      }
+    }).catch(function () {
+      if (seq !== codePreviewSeq) return;
+      codePreviewPlaceholder('网络异常，预览失败；保存后前台仍会正常高亮。');
+      if (codePreviewState) codePreviewState.textContent = '预览失败';
+    });
+  }
+  function scheduleCodePreview() {
+    if (codePreviewTimer) clearTimeout(codePreviewTimer);
+    codePreviewTimer = setTimeout(updateCodePreview, 220);
+  }
 
   function openCodeModal() {
     if (!codeModal || !codeInput) return;
@@ -116,6 +179,7 @@
     rememberRange();
     codeModal.hidden = false;
     document.documentElement.style.overflow = 'hidden';
+    updateCodePreview();
     setTimeout(function () { codeInput.focus(); }, 30);
   }
 
@@ -146,6 +210,8 @@
     focusArea();
   }
 
+  if (codeInput) codeInput.addEventListener('input', scheduleCodePreview);
+  if (codeLang) codeLang.addEventListener('change', updateCodePreview);
   if (codeModal) {
     codeModal.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-code-close]')) closeCodeModal();

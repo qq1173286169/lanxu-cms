@@ -144,7 +144,9 @@ if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
     <span class="cookie-eyebrow"><?php echo t('隐私偏好'); ?></span>
     <strong><?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?></strong>
     <p><?php echo nl2br(e(opt('cookie_text', t('本站使用必要的 Cookie 保持登录状态、记住语言与省流偏好，并让在线客服能连续对话。')))); ?></p>
+    <?php if (opt_bool('cookie_more_enable', true)): ?>
     <a href="<?php echo e($__ckUrl); ?>"><?php echo e(opt('cookie_more', t('查看 Cookie 政策'))); ?><span aria-hidden="true">→</span></a>
+    <?php endif; ?>
   </div>
   <div class="cookie-actions">
     <button type="button" class="cookie-btn ghost" data-cookie="rejected"><?php echo e(opt('cookie_reject', t('仅必要'))); ?></button>
@@ -152,7 +154,7 @@ if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
   </div>
 </div>
 <?php endif; ?>
-<?php if (opt_bool('cookie_enable', true)):
+<?php if (opt_bool('cookie_more_enable', true)):
     $__ckUrl2 = trim((string)opt('cookie_policy_url', '/cookie-policy'));
     if ($__ckUrl2 === '') { $__ckUrl2 = '/cookie-policy'; }
     $__ckUrl2 = preg_match('#^https?://#i', $__ckUrl2) ? $__ckUrl2 : site_url($__ckUrl2);

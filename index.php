@@ -321,13 +321,36 @@ if ($uri === '/login') {
     }
     $error = '';
     if (is_post()) {
+        $__loginMode = post_val('mode');
         if (!Security::csrfCheck()) {
             $error = t('表单已过期，请刷新后重试');
         } elseif (Security::throttle('login', 30, 600) === false) {
             $error = t('操作过于频繁，请稍后再试');
-        } elseif (opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
+        } elseif ($__loginMode !== 'jijian' && opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
+            // 极简验证本身就是手机号真实性证明，不再叠加图形验证码；密码 / 短信登录仍走验证码
             $error = t('安全验证未通过，请重新完成验证');
-        } elseif (post_val('mode') === 'sms') {
+        } elseif ($__loginMode === 'jijian') {
+            if (!Captcha::jijianEnabled()) {
+                $error = t('本站未启用极简验证登录');
+            } else {
+                $__jj = Captcha::jijianVerify(post_val('phone') !== '' ? post_val('phone') : post_val('jijian_mobile'), post_val('jijian_token'));
+                if (!$__jj[0]) {
+                    $error = $__jj[1];
+                } else {
+                    $u = Auth::findByPhone($__jj[2]);
+                    if (!$u) {
+                        $error = t('该手机号还没有注册，请先注册或使用密码登录');
+                    } else {
+                        list($ok, $msg) = Auth::loginAs($u);
+                        if ($ok) {
+                            $to = get_val('redirect', '/');
+                            redirect(strpos($to, '//') === false ? $to : '/');
+                        }
+                        $error = $msg;
+                    }
+                }
+            }
+        } elseif ($__loginMode === 'sms') {
             // 短信验证码登录：不比对密码，验证码一次性
             if (!opt_bool('sms_login_enable', false) || !Sms::enabled()) {
                 $error = t('本站未开启短信登录');
@@ -418,6 +441,42 @@ if ($uri === '/register') {
             $error = t('表单已过期，请刷新后重试');
         } elseif (Security::throttle('register', 5, 600) === false) {
             $error = t('注册过于频繁，请稍后再试');
+        } elseif (post_val('mode') !== 'jijian' && opt_bool('login_captcha', true) && !Security::captchaCheck(post_val('captcha'))) {
+            // 极简验证已证明手机号真实有效，不再叠加图形验证码；邮箱 / 短信注册仍必须通过验证码
+            $error = t('安全验证未通过，请重新完成验证');
+        } elseif (post_val('mode') === 'jijian') {
+            if (!Captcha::jijianEnabled()) {
+                $error = t('本站未启用极简验证手机号注册');
+            } elseif (!opt_bool('allow_register', true)) {
+                $error = t('本站已关闭注册');
+            } else {
+                $pwd = (string)post_val('password');
+                $__jj = Captcha::jijianVerify(post_val('phone') !== '' ? post_val('phone') : post_val('jijian_mobile'), post_val('jijian_token'));
+                if (!$__jj[0]) {
+                    $error = $__jj[1];
+                } elseif (mb_strlen($pwd) < 6) {
+                    $error = t('密码至少 6 位');
+                } elseif (Auth::findByPhone($__jj[2])) {
+                    $error = t('该手机号已注册，请直接登录');
+                } else {
+                    $phone = $__jj[2];
+                    $base = 'u' . substr($phone, -6);
+                    $name = $base;
+                    $i = 1;
+                    while (DB::val('SELECT COUNT(*) FROM ' . DB::table('users') . ' WHERE username=?', array($name)) > 0) {
+                        $name = $base . $i++;
+                    }
+                    $uid = DB::insert('users', array(
+                        'username' => $name, 'email' => null, 'password' => Security::hash($pwd),
+                        'nickname' => '用户' . substr($phone, -4), 'phone' => $phone,
+                        'role' => 'subscriber', 'status' => 1, 'created_at' => date('Y-m-d H:i:s'),
+                    ));
+                    audit('用户注册', '极简验证手机号注册：' . Sms::mask($phone) . '，用户名 ' . $name, 'user#' . $uid);
+                    Auth::loginAs(DB::one('SELECT * FROM ' . DB::table('users') . ' WHERE id=?', array($uid)));
+                    flash('success', t('注册成功，欢迎加入'));
+                    redirect('/');
+                }
+            }
         } elseif (post_val('mode') === 'phone') {
             // 手机号注册：手机号 + 短信验证码 + 密码
             if (!opt_bool('sms_register_enable', false) || !Sms::enabled()) {

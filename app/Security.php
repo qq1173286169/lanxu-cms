@@ -68,7 +68,7 @@ class Security
             exit;
         }
         if (opt('csp_enable', '0') === '1') {
-            header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; font-src 'self' data: https:; frame-ancestors 'self'; base-uri 'self'");
+            header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src 'self' https:; frame-ancestors 'self'; base-uri 'self'");
         }
     }
 
@@ -330,11 +330,15 @@ class Security
         return $a . ' + ' . $b;
     }
 
-    /** 当前验证码形式：math / slider / off */
+    /** 当前验证码形式：math / slider / image / tencent / off */
     public static function captchaType()
     {
         if (!opt_bool('login_captcha', true)) {
             return 'off';
+        }
+        // 选择了腾讯云且凭据完整：人机验证交给腾讯云；凭据不完整时 Captcha::provider 已自动回退本地
+        if (Captcha::provider('front') === 'tencent') {
+            return 'tencent';
         }
         $t2 = (string)opt('captcha_type', 'slider');
         if (!in_array($t2, array('math', 'slider', 'image', 'off'), true)) {
@@ -474,11 +478,15 @@ class Security
     public static function captchaHtml($forceType = '')
     {
         $type = self::captchaType();
+        if ($forceType === 'math') {
+            // 后台登录固定算术题：不受前台验证码总开关影响，第三方故障也不会锁死后台
+            $type = 'math';
+        }
         if ($type === 'off') {
             return '';
         }
-        if ($forceType === 'math') {
-            $type = 'math';
+        if ($type === 'tencent') {
+            return Captcha::tencentHtml();
         }
         if ($type === 'slider') {
             return self::sliderHtml();
@@ -510,11 +518,17 @@ class Security
     public static function captchaCheck($input, $forceType = '')
     {
         $type = self::captchaType();
-        if ($type === 'off') {
+        if ($forceType === 'math') {
+            // 后台登录固定校验算术题，即使前台验证码总开关关闭也不放行
+            $type = 'math';
+        } elseif ($type === 'off') {
             return true;
         }
-        if ($forceType === 'math') {
-            $type = 'math';
+        if ($type === 'tencent') {
+            return Captcha::tencentVerify(
+                isset($_POST['captcha_ticket']) ? $_POST['captcha_ticket'] : '',
+                isset($_POST['captcha_randstr']) ? $_POST['captcha_randstr'] : ''
+            );
         }
         if ($type === 'slider') {
             return self::sliderCheck(isset($_POST['slide_x']) ? $_POST['slide_x'] : 0);
