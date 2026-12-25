@@ -397,6 +397,17 @@ if (preg_match('#^/post/([^/]+)$#', $uri, $m) || preg_match('#^/page/([^/]+)$#',
     if ($post['type'] === 'post') {
         // 浏览量先累加到缓存，满 10 次再一次性写库，避免每次访问都产生一次写操作
         bump_views($post['id']);
+        // 收录推送兜底：访客首次访问该文时补推一次；先 flush 输出再推送，不拖慢页面
+        if (opt_bool('push_on_view', false) && opt_bool('push_enable', false)) {
+            $__push = post_url($post);
+            $__hash = $post['updated_at'];
+            register_shutdown_function(function () use ($__push, $__hash) {
+                if (function_exists('fastcgi_finish_request')) {
+                    fastcgi_finish_request();
+                }
+                Pusher::pushUrl($__push, $__hash);
+            });
+        }
     }
     Seo::title($post['seo_title'] !== '' ? $post['seo_title'] : $post['title']);
     Seo::$desc = $post['seo_description'] !== '' ? $post['seo_description'] : excerpt($post, 160);

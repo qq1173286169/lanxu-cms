@@ -34,7 +34,7 @@ return array(
     'html_minify' => '1',
     // 伪静态（URL 重写）：关闭后前台链接自动带 index.php，保证未配置服务器也能访问
     'url_rewrite' => '1',
-    'static_version' => '4',
+    'static_version' => '5',
     // HTTP/3（QUIC）优化：由 PHP 输出 Alt-Svc 提示头，并预加载首屏 CSS
     'http3_alt_svc' => '0',
     'preload_css' => '1',
@@ -135,6 +135,16 @@ return array(
     'archives_enable' => '1',
     'tags_enable' => '1',
     'links_enable' => '1',
+
+    // 站长平台收录推送（百度 / IndexNow / Google）
+    'push_enable' => '0',
+    'push_on_publish' => '1',
+    'push_on_view' => '0',
+    'push_daily_limit' => '200',
+    'push_baidu_site' => '',
+    'push_baidu_token' => '',
+    'push_indexnow_key' => '',
+    'push_google_json' => '',
 
     // 邮件
     'mail_enable' => '0',

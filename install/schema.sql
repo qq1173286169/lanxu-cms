@@ -183,6 +183,19 @@ CREATE TABLE IF NOT EXISTS `{{p}}login_attempts` (
   KEY `idx_ip_time` (`ip`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `{{p}}push_logs` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `url` varchar(255) NOT NULL,
+  `platform` varchar(20) NOT NULL,
+  `hash` varchar(32) DEFAULT '',
+  `status` tinyint(1) NOT NULL DEFAULT '0',
+  `message` varchar(255) DEFAULT '',
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_url_platform` (`url`(191),`platform`),
+  KEY `idx_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `{{p}}oauth_users` (
   `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int(11) unsigned NOT NULL DEFAULT '0',

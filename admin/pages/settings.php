@@ -13,6 +13,7 @@ $tabs = array(
     'oauth' => t('⑩ 第三方登录'),
     'mail' => t('⑪ 邮件通知'),
     'code' => t('⑫ 自定义代码'),
+    'push' => t('⑬ 站长收录推送'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
@@ -39,12 +40,14 @@ $fieldsMap = array(
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret', 'oauth_auto_register'),
     'mail' => array('mail_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_secure', 'mail_from', 'notify_comment'),
     'code' => array('custom_css', 'custom_js'),
+    'push' => array('push_enable', 'push_on_publish', 'push_on_view', 'push_daily_limit',
+        'push_baidu_site', 'push_baidu_token', 'push_indexnow_key', 'push_google_json'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
     'cdn_enable', 'cdn_uploads', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_auto_register', 'mail_enable', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite');
+    'archives_enable', 'tags_enable', 'links_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view');
 
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
@@ -68,6 +71,26 @@ if (get_val('test') === 'redis') {
         }
     }
     redirect('/admin/index.php?p=settings&tab=cache');
+}
+
+/* 测试推送：把首页推一次，验证 token / key 是否正确 */
+if (is_post() && post_val('act') === 'pushtest') {
+    $res = Pusher::pushUrl(site_url('/'), 'test-' . date('YmdHi'));
+    $lines = array();
+    foreach ($res as $p => $r) {
+        $lines[] = strtoupper($p) . '：' . ($r['ok'] ? '✓ ' : '✗ ') . $r['msg'];
+    }
+    audit('测试收录推送', implode('；', $lines), 'push');
+    flash(empty($lines) ? 'error' : 'success', empty($lines) ? t('没有可用的平台配置，请先填写 token / key') : implode('；', $lines));
+    redirect('/admin/index.php?p=settings&tab=push');
+}
+
+/* 批量推送历史文章（每批 50 篇，已推过的会自动跳过） */
+if (is_post() && post_val('act') === 'pushall') {
+    $r = Pusher::pushAll(50);
+    audit('批量收录推送', '扫描 ' . $r[0] . ' 篇，成功 ' . $r[1] . ' 篇，跳过 ' . $r[2] . ' 次', 'push');
+    flash('success', t('已扫描 %d 篇：成功 %d 篇，跳过（已推送过）%d 次', array($r[0], $r[1], $r[2])));
+    redirect('/admin/index.php?p=settings&tab=push');
 }
 
 if (is_post() && post_val('act') === 'save') {
@@ -535,6 +558,99 @@ FLUSH PRIVILEGES;</pre>
             <?php sf_text('notice_end', t('结束日期（可选）'), t('格式 2026-01-07，到期自动隐藏'), 'date'); ?>
           </div>
           <div class="hint"><?php echo t('访客点击右侧「×」关闭后，本机当天不再显示同一条公告（更换文案会重新出现）。'); ?></div>
+        </div>
+
+      <?php elseif ($tab === 'push'): ?>
+        <?php
+        $pushReady = Pusher::platforms();
+        $pushToday = Pusher::todayCount();
+        $pushLogs = Pusher::logs(15);
+        ?>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('推送总开关与策略'); ?></h2><span class="pill <?php echo $pushReady ? 'green' : ''; ?>"><?php echo $pushReady ? t('%d 个平台已配置', array(count($pushReady))) : t('未配置'); ?></span></div>
+          <?php sf_check('push_enable', t('启用收录推送'), t('开启后，文章发布/更新（或首次被访问）时自动向已配置的平台提交 URL，让搜索引擎更快收录')); ?>
+          <div class="form-row">
+            <?php sf_check('push_on_publish', t('发布 / 更新文章时推送'), t('在后台保存文章的瞬间推送，最及时')); ?>
+            <?php sf_check('push_on_view', t('文章被访问时推送'), t('作为兜底：访客首次打开文章时补推一次，不阻塞页面（先返回 HTML 再推送）')); ?>
+          </div>
+          <?php sf_text('push_daily_limit', t('每日推送上限（条）'), t('统计所有平台合计条数，默认 200；百度普通收录每日配额通常为 10-100 条，按你的权限调整'), 'number', '200'); ?>
+          <div class="hint" style="margin-top:8px">
+            <?php echo t('去重规则：同一 URL 在同一平台只推一次；文章内容更新（修改时间变化）后才允许重推。今日已推送：'); ?><strong><?php echo $pushToday; ?></strong> <?php echo t('条'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>百度普通收录 API</h2><span class="pill <?php echo trim(opt('push_baidu_token')) !== '' ? 'green' : ''; ?>"><?php echo trim(opt('push_baidu_token')) !== '' ? t('已填写') : t('未填写'); ?></span></div>
+          <div class="form-row">
+            <?php sf_text('push_baidu_site', t('站点域名'), t('必须与百度搜索资源平台里验证过的站点完全一致，例如 https://blog.example.com（带协议，不带末尾斜杠）'), 'text', 'https://blog.example.com'); ?>
+            <?php sf_text('push_baidu_token', t('准入 token'), t('在百度搜索资源平台 → 普通收录 → API 提交 页面复制，形如 abcDEF123456'), 'password'); ?>
+          </div>
+          <div class="hint" style="line-height:1.9">
+            <strong><?php echo t('申请步骤：'); ?></strong>
+            1. 打开 <a href="https://ziyuan.baidu.com/site/" target="_blank" rel="noopener">ziyuan.baidu.com</a> 登录 → 「用户中心 → 站点管理 → 添加网站」，填你的域名并完成验证（推荐 CNAME 或 HTML 文件验证）；
+            2. 站点验证通过后进「普通收录」→「API 提交」，页面会给出 `site` 与 `token` 两个值，分别填到上面两栏；
+            3. 回到本页点「保存设置」，再点下方「测试推送」看返回结果（成功会显示今日剩余配额）。
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>IndexNow（必应 / Yandex / Seznam / Naver 通用）</h2><span class="pill <?php echo trim(opt('push_indexnow_key')) !== '' ? 'green' : ''; ?>"><?php echo trim(opt('push_indexnow_key')) !== '' ? t('已填写') : t('未填写'); ?></span></div>
+          <?php sf_text('push_indexnow_key', t('IndexNow Key'), t('8-128 位，字母数字或短横线。任意自定字符串即可，例如 chenxiong2026key；本程序用 key 参数方式提交，无需在服务器放验证文件'), 'text', 'chenxiong2026key'); ?>
+          <div class="hint" style="line-height:1.9">
+            <strong><?php echo t('怎么拿 Key：'); ?></strong>
+            1. 微软官方入口 <a href="https://www.bing.com/indexnow/getstarted" target="_blank" rel="noopener">bing.com/indexnow/getstarted</a>，或用生成器 <a href="https://www.bing.com/indexnow/getstarted#implementation" target="_blank" rel="noopener">Generate API key</a>；
+            2. 必应站长后台 <a href="https://www.bing.com/webmasters" target="_blank" rel="noopener">bing.com/webmasters</a> 添加并验证站点（也可从 Google Search Console 一键导入）；
+            3. 把 Key 填到上面，保存后点「测试推送」。一次提交会同时通知必应、Yandex、Seznam、Naver，不需要重复配置。
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2>Google Indexing API</h2><span class="pill <?php echo trim(opt('push_google_json')) !== '' ? 'green' : ''; ?>"><?php echo trim(opt('push_google_json')) !== '' ? t('已填写') : t('未填写'); ?></span></div>
+          <?php sf_area('push_google_json', t('服务账号 JSON'), t('把服务账号密钥文件的完整内容（{ ... }）粘贴到这里，不要换行截断'), 5); ?>
+          <div class="hint" style="line-height:1.9">
+            <strong><?php echo t('申请步骤：'); ?></strong>
+            1. 打开 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> 新建项目；
+            2. 「API 和服务 → 库」搜索 <em>Indexing API</em> 并启用；
+            3. 「IAM 和管理 → 服务账号 → 创建服务账号」，角色任意（不需要权限），创建后在「密钥 → 添加密钥 → JSON」下载；
+            4. 打开 <a href="https://search.google.com/search-console" target="_blank" rel="noopener">Search Console</a> → 设置 → 用户和权限 → 添加用户，把服务账号邮箱（JSON 里的 client_email）加为「所有者」；
+            5. 把 JSON 全文粘贴到上面保存。
+          </div>
+          <div class="notice warn" style="margin-top:10px">
+            <?php echo t('官方限制：Google Indexing API 目前只对招聘（JobPosting）与直播（BroadcastEvent）类页面开放，普通文章提交会返回 403，属于平台策略，不是配置错误。普通博客建议依赖 sitemap.xml + Search Console 自动抓取，本项可留空不填。'); ?>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('测试与批量推送'); ?></h2></div>
+          <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <?php echo Security::csrfField(); ?>
+            <button class="btn primary" name="act" value="pushtest" type="submit"><?php echo t('测试推送（提交首页）'); ?></button>
+            <button class="btn" name="act" value="pushall" type="submit" data-confirm="<?php echo t('将推送最近 50 篇已发布文章，已推过的会自动跳过，确定继续？'); ?>"><?php echo t('批量推送最近 50 篇'); ?></button>
+            <span class="hint" style="margin:0"><?php echo t('建议先保存上方配置，再测试；批量推送后可在下表查看每个平台的结果。'); ?></span>
+          </form>
+        </div>
+
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('最近推送记录'); ?></h2><span class="hint"><?php echo t('只保留最近 15 条，失败可重试'); ?></span></div>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th style="width:120px"><?php echo t('时间'); ?></th><th style="width:90px"><?php echo t('平台'); ?></th><th><?php echo t('URL'); ?></th><th style="width:70px"><?php echo t('结果'); ?></th><th><?php echo t('返回信息'); ?></th></tr></thead>
+              <tbody>
+              <?php if (!$pushLogs): ?>
+                <tr><td colspan="5" class="empty"><?php echo t('还没有推送记录'); ?></td></tr>
+              <?php endif; ?>
+              <?php foreach ($pushLogs as $lg): ?>
+                <tr>
+                  <td class="muted"><?php echo date_fmt($lg['created_at'], 'm-d H:i'); ?></td>
+                  <td><?php echo e(strtoupper($lg['platform'])); ?></td>
+                  <td style="word-break:break-all"><a href="<?php echo e($lg['url']); ?>" target="_blank" rel="noopener"><?php echo e($lg['url']); ?></a></td>
+                  <td><?php echo (int)$lg['status'] === 1 ? '<span class="pill green">成功</span>' : '<span class="pill orange">失败</span>'; ?></td>
+                  <td class="muted"><?php echo e($lg['message']); ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
         </div>
 
       <?php elseif ($tab === 'code'): ?>

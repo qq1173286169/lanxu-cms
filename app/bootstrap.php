@@ -3,7 +3,7 @@
  * 墨羽博客 - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.3');
+define('APP_VERSION', '1.0.4');
 define('APP_NAME', 'MoYu CMS');
 
 if (!is_dir(ROOT . '/storage')) {
@@ -20,6 +20,7 @@ require ROOT . '/app/Auth.php';
 require ROOT . '/app/Seo.php';
 require ROOT . '/app/Uploader.php';
 require ROOT . '/app/OAuth.php';
+require ROOT . '/app/Pusher.php';
 require ROOT . '/app/helpers.php';
 
 $configFile = ROOT . '/config/config.php';
@@ -82,6 +83,19 @@ if ($__schema !== APP_VERSION && DB::pdo()) {
                 $OPTIONS[$__k] = $__v;
             }
         }
+        // 新增表：推送去重日志（老站升级时自动创建，已存在则跳过）
+        DB::pdo()->exec('CREATE TABLE IF NOT EXISTS `' . DB::table('push_logs') . "` (
+            `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+            `url` varchar(255) NOT NULL,
+            `platform` varchar(20) NOT NULL,
+            `hash` varchar(32) DEFAULT '',
+            `status` tinyint(1) NOT NULL DEFAULT '0',
+            `message` varchar(255) DEFAULT '',
+            `created_at` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uk_url_platform` (`url`(191),`platform`),
+            KEY `idx_created` (`created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         $__ins->execute(array('db_schema', APP_VERSION));
         $OPTIONS['db_schema'] = APP_VERSION;
     } catch (Exception $e) {

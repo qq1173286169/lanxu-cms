@@ -76,6 +76,13 @@ if (is_post()) {
         }
         save_post_tags($id, post_val('tags'));
         Cache::flush();
+        // 发布/更新后立即向已配置的站长平台推送（去重由 Pusher 负责，失败不影响保存）
+        if ($data['status'] === 'publish' && opt_bool('push_on_publish', true) && Pusher::enabled()) {
+            $__saved = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE id=? LIMIT 1', array($id));
+            if ($__saved) {
+                Pusher::pushUrl(post_url($__saved), $__saved['updated_at']);
+            }
+        }
         flash('success', t('内容已保存'));
         redirect('/admin/index.php?p=post-edit&id=' . $id);
     } else {
