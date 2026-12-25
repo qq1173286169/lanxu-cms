@@ -151,7 +151,7 @@ foreach ($checks as $c) {
         <dt>OPcache</dt><dd><?php echo (function_exists('opcache_get_status') && @opcache_get_status(false)) ? t('已开启') : t('未开启'); ?></dd>
       </dl>
       <div class="hint" style="margin-top:10px"><?php echo t('建议：静态资源交给 CDN 并开启 Brotli + HTTP/3；数据库与本机分离时把 MySQL 连接改为内网地址。'); ?></div>
-      <?php if (Cache::lastError): ?><div class="toast error" style="margin-top:12px"><?php echo e(Cache::lastError); ?></div><?php endif; ?>
+      <?php if (Cache::$lastError): ?><div class="toast error" style="margin-top:12px"><?php echo e(Cache::$lastError); ?></div><?php endif; ?>
     </div>
 
     <div class="card">

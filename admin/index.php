@@ -58,8 +58,12 @@ if (!Auth::isAdmin()) {
 
 /* ---------------- 全局 CSRF 校验 ---------------- */
 if (is_post() && !Security::csrfCheck()) {
+    // AJAX 上传等请求直接回 JSON，避免 302 后拿到一整页 HTML 导致前端只看到 500
+    if (isset($_GET['ajax'])) {
+        json_out(array('ok' => false, 'msg' => t('安全令牌已过期，请刷新页面后重试')), 419);
+    }
     flash('error', t('安全令牌校验失败，请重试'));
-    redirect('/admin/index.php?p=' . $p);
+    redirect(admin_url('p=' . $p));
 }
 
 /* ---------------- AJAX：上传 ---------------- */
@@ -68,7 +72,13 @@ if ($p === 'upload' || isset($_GET['ajax'])) {
         if (!Auth::isAdmin()) {
             json_out(array('ok' => false, 'msg' => t('未登录')), 401);
         }
-        $res = Uploader::save(isset($_FILES['file']) ? $_FILES['file'] : array(), (int)(isset($_POST['post_id']) ? $_POST['post_id'] : 0), (int)Auth::user()['id']);
+        try {
+            $res = Uploader::save(isset($_FILES['file']) ? $_FILES['file'] : array(), (int)(isset($_POST['post_id']) ? $_POST['post_id'] : 0), (int)Auth::user()['id']);
+        } catch (Exception $e) {
+            $res = array('ok' => false, 'msg' => t('上传失败：%s', array($e->getMessage())));
+        } catch (Error $e) {
+            $res = array('ok' => false, 'msg' => t('上传失败：%s', array($e->getMessage())));
+        }
         json_out($res);
     }
     if (isset($_GET['ajax']) && $_GET['ajax'] === 'clear-cache') {
@@ -78,7 +88,7 @@ if ($p === 'upload' || isset($_GET['ajax'])) {
     }
     if (isset($_GET['ajax']) && $_GET['ajax'] === 'stats') {
         $st = Cache::stats();
-        json_out(array('ok' => true, 'driver' => Cache::status(), 'files' => $st['files'], 'size' => Uploader::humanSize($st['size']), 'error' => Cache::lastError));
+        json_out(array('ok' => true, 'driver' => Cache::status(), 'files' => $st['files'], 'size' => Uploader::humanSize($st['size']), 'error' => Cache::$lastError));
     }
 }
 
@@ -148,7 +158,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
 <title><?php echo e($pageTitle); ?> - <?php echo e(opt('site_name')); ?></title>
 <link rel="stylesheet" href="<?php echo e(asset('/admin/assets/admin.css')); ?>">
 <link rel="icon" href="<?php echo e(opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/assets/img/favicon.svg')); ?>">
-<script>window.MY_ADMIN={url:'<?php echo e(site_url('/admin/index.php')); ?>',token:'<?php echo e(Security::csrfToken()); ?>'};</script>
+<script>window.MY_ADMIN={url:'<?php echo e(admin_url()); ?>',token:'<?php echo e(Security::csrfToken()); ?>'};</script>
 </head>
 <body class="admin-body">
 <aside class="sidebar" id="sidebar">
