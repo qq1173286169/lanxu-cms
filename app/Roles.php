@@ -6,7 +6,7 @@
  * contributor 投稿者 → 写草稿 / 投稿，必须审核，不能直接发布
  * author 作者        → 发布、编辑自己的文章，可上传图片
  * partner 伙伴       → 合作站点站长，作者权限 + 伙伴徽章 / 站点链接
- * editor 网站编辑    → 管理全部文章、分类、评论、附件
+ * editor 网站编辑    → 管理全部文章、评论、附件
  * team 网站团队      → 编辑权限 + 订单、友链、广告、客服
  * admin 网站长       → 全部权限，含设置、用户、数据库、审计
  */
@@ -19,7 +19,7 @@ class Roles
             'contributor' => array('label' => '投稿者', 'icon' => '✍️', 'level' => 2, 'color' => 'blue', 'desc' => '可以写文章投稿，发布前需要站长审核'),
             'author' => array('label' => '作者', 'icon' => '🖋️', 'level' => 3, 'color' => 'teal', 'desc' => '可以直接发布、编辑自己的文章，上传图片'),
             'partner' => array('label' => '伙伴', 'icon' => '🤝', 'level' => 4, 'color' => 'purple', 'desc' => '合作站点站长，可发布文章，主页展示伙伴徽章与站点'),
-            'editor' => array('label' => '网站编辑', 'icon' => '🛡️', 'level' => 5, 'color' => 'orange', 'desc' => '管理全部文章、分类、评论与附件'),
+            'editor' => array('label' => '网站编辑', 'icon' => '🛡️', 'level' => 5, 'color' => 'orange', 'desc' => '管理全部文章、评论与附件'),
             'team' => array('label' => '网站团队', 'icon' => '🚀', 'level' => 6, 'color' => 'indigo', 'desc' => '编辑权限 + 订单、友链、广告、客服管理'),
             'admin' => array('label' => '网站长', 'icon' => '👑', 'level' => 7, 'color' => 'gold', 'desc' => '全部权限：设置、用户、数据库、安全审计'),
         );
@@ -75,7 +75,6 @@ class Roles
             'upload' => array('contributor', 'author', 'partner', 'editor', 'team', 'admin'),
             'content.manage' => array('editor', 'team', 'admin'),
             'comment.moderate' => array('editor', 'team', 'admin'),
-            'category.manage' => array('editor', 'team', 'admin'),
             'media.manage' => array('editor', 'team', 'admin'),
             'chat.manage' => array('team', 'admin'),
             'orders.manage' => array('team', 'admin'),
