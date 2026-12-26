@@ -1798,9 +1798,11 @@ function rewrite_rules($server = 'nginx')
     $path = trim((string)parse_url(site_url('/'), PHP_URL_PATH), '/'); // 子目录，如 blog
     $sub = $path !== '' ? '/' . $path : '';
 
+    $siteName = trim((string)opt('site_name', '岚序'));
+    if ($siteName === '') { $siteName = '岚序'; }
     if ($server === 'apache') {
         $base = $path !== '' ? '/' . $path . '/' : '/';
-        return "# ===== 陈雄博客 · Apache 伪静态（保存为站点根目录 .htaccess，或粘贴到现有 .htaccess 内）=====\n"
+        return "# ===== {$siteName} · Apache 伪静态（保存为站点根目录 .htaccess，或粘贴到现有 .htaccess 内）=====\n"
             . "<IfModule mod_rewrite.c>\n"
             . "    RewriteEngine On\n"
             . "    RewriteBase {$base}\n\n"
@@ -1815,7 +1817,7 @@ function rewrite_rules($server = 'nginx')
 
     $loc = $sub !== '' ? $sub . '/' : '/';
     $idx = $sub . '/index.php?$query_string';
-    return "# ===== 陈雄博客 · Nginx 伪静态（粘到 server { } 内，域名 {$host}）=====\n"
+    return "# ===== {$siteName} · Nginx 伪静态（粘到 server { } 内，域名 {$host}）=====\n"
         . "location {$loc} {\n"
         . "    try_files \$uri \$uri/ {$idx};\n"
         . "}\n\n"

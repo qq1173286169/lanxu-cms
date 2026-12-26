@@ -193,6 +193,7 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $site = array(
         'name' => trim(isset($_POST['site_name']) ? $_POST['site_name'] : '岚序'),
         'url' => trim(isset($_POST['site_url']) ? $_POST['site_url'] : guess_url()),
+        'subtitle' => trim(isset($_POST['site_subtitle']) ? $_POST['site_subtitle'] : ''),
         'desc' => trim(isset($_POST['site_desc']) ? $_POST['site_desc'] : ''),
         'locale' => (isset($_POST['locale']) && $_POST['locale'] === 'en') ? 'en' : 'zh-cn',
         'theme' => (isset($_POST['theme']) && $_POST['theme'] === 'justnews') ? 'justnews' : 'dux',
@@ -262,7 +263,12 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $defaults = include $root . '/app/defaults.php';
             $defaults['site_name'] = $site['name'];
             $defaults['site_url'] = rtrim($site['url'], '/');
-            $defaults['site_description'] = $site['desc'] !== '' ? $site['desc'] : $defaults['site_description'];
+            // 副标题与站点描述是两个设置：
+            // 副标题只用于首页 <title>（站点名 - 副标题），站点描述用于 SEO description 和页脚介绍。
+            // 安装时副标题留空则自动沿用站点描述，避免新站继续显示程序自带默认副标题。
+            $defaults['site_subtitle'] = $site['subtitle'] !== '' ? $site['subtitle'] : ($site['desc'] !== '' ? $site['desc'] : $defaults['site_subtitle']);
+            $defaults['site_description'] = $site['desc'] !== '' ? $site['desc'] : $defaults['site_subtitle'];
+            $defaults['site_keywords'] = $site['name'] !== '' ? $site['name'] : $defaults['site_keywords'];
             $defaults['default_locale'] = $site['locale'];
             $defaults['theme'] = $site['theme'];
             $defaults['pwa_name'] = $site['name'];
@@ -541,8 +547,18 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
           <div><label><?php echo L('站点名称', 'Site Name'); ?></label><input type="text" name="site_name" value="<?php echo h(isset($_POST['site_name']) ? $_POST['site_name'] : (isset($data['site']['name']) ? $data['site']['name'] : '岚序')); ?>" required></div>
           <div><label><?php echo L('站点地址', 'Site URL'); ?></label><input type="url" name="site_url" value="<?php echo h(isset($_POST['site_url']) ? $_POST['site_url'] : guess_url()); ?>" required><div class="hint"><?php echo L('例如 https://blog.example.com，末尾不要加斜杠。', 'e.g. https://blog.example.com, no trailing slash.'); ?></div></div>
         </div>
-        <label><?php echo L('站点描述', 'Description'); ?></label>
-        <input type="text" name="site_desc" value="<?php echo h(isset($_POST['site_desc']) ? $_POST['site_desc'] : '记录、思考与分享'); ?>">
+        <div class="grid">
+          <div>
+            <label><?php echo L('副标题 / Slogan', 'Subtitle / Slogan'); ?></label>
+            <input type="text" name="site_subtitle" value="<?php echo h(isset($_POST['site_subtitle']) ? $_POST['site_subtitle'] : ''); ?>" placeholder="<?php echo L('留空则使用站点描述', 'Leave blank to use the description'); ?>">
+            <div class="hint"><?php echo L('显示在首页浏览器标题，格式为「站点名 - 副标题」。留空会自动使用下面的站点描述；它不是 SEO 描述。', 'Shown in the homepage browser title as “Site Name - Subtitle”. Leave blank to reuse the description below; it is not the SEO description.'); ?></div>
+          </div>
+          <div>
+            <label><?php echo L('站点描述', 'Description'); ?></label>
+            <input type="text" name="site_desc" value="<?php echo h(isset($_POST['site_desc']) ? $_POST['site_desc'] : '记录技术实践、产品思考与生活随笔。'); ?>">
+            <div class="hint"><?php echo L('用于搜索引擎摘要和页脚介绍，不会自动改上面的副标题。', 'Used for search snippets and the footer intro; it does not change the subtitle above.'); ?></div>
+          </div>
+        </div>
         <div class="grid">
           <div><label><?php echo L('默认语言', 'Default Language'); ?></label>
             <select name="locale"><option value="zh-cn" <?php echo (isset($_POST['locale']) && $_POST['locale'] === 'en') ? '' : 'selected'; ?>>简体中文</option><option value="en" <?php echo (isset($_POST['locale']) && $_POST['locale'] === 'en') ? 'selected' : ''; ?>>English</option></select></div>
@@ -580,7 +596,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>Lanxu CMS v1.5.3</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>Lanxu CMS v2.0.3</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>

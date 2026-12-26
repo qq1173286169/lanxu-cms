@@ -424,11 +424,11 @@ function sf_upload($key, $label, $hint = '')
           <div class="card-head"><h2><?php echo t('站点信息'); ?></h2></div>
           <div class="form-row">
             <?php sf_text('site_name', t('站点名称'), '', 'text', '岚序'); ?>
-            <?php sf_text('site_subtitle', t('副标题 / Slogan'), '', 'text', '记录、思考与分享'); ?>
+            <?php sf_text('site_subtitle', t('副标题 / Slogan'), t('显示在首页浏览器标题，格式为「站点名 - 副标题」；与下面的站点描述是两回事'), 'text', '记录、思考与分享'); ?>
           </div>
           <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改；保存时会给站长邮箱发安全提醒（SMTP 不可用时走主机 mail()）。'), 'url'); ?>
           <?php sf_text('admin_path', t('后台入口文件名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k.php。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 也会直接返回 405，不再跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
-          <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍')); ?>
+          <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍，不会自动改上面的副标题')); ?>
           <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
           <div class="form-row">
             <?php sf_text('contact_email', t('联系邮箱'), '', 'email'); ?>
@@ -438,7 +438,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('posts_per_page', t('每页文章数'), '', 'number'); ?>
             <?php sf_text('excerpt_length', t('摘要长度（字）'), '', 'number'); ?>
           </div>
-          <?php sf_text('footer_brand_title', t('页脚品牌标题'), t('留空使用站点名称；例如「岚序」「陈雄博客」'), 'text', '留空使用站点名称'); ?>
+          <?php sf_text('footer_brand_title', t('页脚品牌标题'), t('留空使用站点名称；例如「岚序」「我的博客」'), 'text', '留空使用站点名称'); ?>
           <?php sf_text('footer_brand_text', t('页脚品牌简介'), t('留空使用站点描述；这就是原来副标题下面那一行，可单独改或直接关掉')); ?>
         </div>
 
@@ -576,7 +576,7 @@ function sf_upload($key, $label, $hint = '')
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('标题与首页 TDK'); ?></h2></div>
           <?php sf_text('seo_title_tpl', t('标题模板'), t('可用变量：{title} 内容标题，{site} 站点名称；默认「{title} - {site}」。模板里必须保留 {title}，否则系统自动回退到默认模板'), 'text', '{title} - {site}'); ?>
-          <div class="hint"><?php echo t('举例：文章《播放器测试》+ 模板「{title} - {site}」→「播放器测试 - 陈雄博客」。没填 SEO 标题、或只填了一个「-」时，会自动用文章标题兜底，不会只剩站点名。列表第 2 页起自动追加「- 第 N 页」。'); ?></div>
+          <div class="hint"><?php echo t('举例：文章《播放器测试》+ 模板「{title} - {site}」→「播放器测试 - 站点名称」。没填 SEO 标题、或只填了一个「-」时，会自动用文章标题兜底，不会只剩站点名。列表第 2 页起自动追加「- 第 N 页」。'); ?></div>
           <?php sf_text('seo_home_title', t('首页 SEO 标题'), t('留空则使用「站点名称 + 副标题」')); ?>
           <?php sf_area('seo_home_desc', t('首页描述 Description'), t('建议 80-160 字，包含核心业务关键词'), 3); ?>
           <?php sf_text('seo_home_keywords', t('首页关键词')); ?>

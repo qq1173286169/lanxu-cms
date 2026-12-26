@@ -5,13 +5,13 @@
 return array(
     // 站点基础
     'site_name' => '岚序',
-    'site_subtitle' => '记录技术、产品与生活',
+    'site_subtitle' => '记录、思考与分享',
     'site_url' => '',
     'site_logo' => '',
     'site_logo_dark' => '',
     'site_favicon' => '',
-    'site_description' => '陈雄的个人博客，记录技术实践、产品思考与生活随笔。',
-    'site_keywords' => '陈雄,个人博客,技术,产品,生活',
+    'site_description' => '记录技术实践、产品思考与生活随笔。',
+    'site_keywords' => '个人博客,技术,产品,生活',
     'site_icp' => '',
     'site_icp_link' => 'https://beian.miit.gov.cn/',
     'site_police' => '',
