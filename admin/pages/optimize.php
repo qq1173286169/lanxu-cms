@@ -19,6 +19,8 @@ $cleanTotal = 0;
 foreach ($cleanCounts as $c) {
     $cleanTotal += (int)$c;
 }
+$draftRows = DbTool::draftList(100);
+$draftTotal = isset($cleanCounts['drafts']) ? (int)$cleanCounts['drafts'] : 0;
 
 /* ---------------- 提交处理：所有动作都在渲染前分发 ---------------- */
 if (is_post() && post_val('act') !== '') {
@@ -58,20 +60,41 @@ if (is_post() && post_val('act') !== '') {
     }
 
     if ($act === 'CLEANUP' || $act === 'CLEANUP_ALL') {
+        // 草稿属于正文内容，不能混进“一键清理全部”里被静默删掉；必须单独勾选
+        $__allCleanKeys = array_keys(DbTool::cleanOptions());
         $keys = $act === 'CLEANUP_ALL'
-            ? array()
+            ? array_values(array_diff($__allCleanKeys, array('drafts')))
             : (isset($_POST['clean']) && is_array($_POST['clean']) ? array_map('strval', $_POST['clean']) : array());
         if ($act === 'CLEANUP' && !$keys) {
             flash('error', t('请至少勾选一项要清理的内容'));
             redirect(admin_url('p=optimize'));
         }
+        // 删除前抓一份清单，清理完成页和审计日志都能看到“到底清了哪些草稿”
+        $__draftPreview = in_array('drafts', $keys, true) ? DbTool::draftList(200) : array();
         $done = DbTool::clean($cleanDays, $keys);
         $labels = DbTool::cleanOptions();
         $parts = array();
         $total = 0;
         foreach ($done as $k => $n) {
-            $parts[] = (isset($labels[$k]) ? $labels[$k] : $k) . ' ' . (int)$n;
             $total += (int)$n;
+            if ($k === 'drafts') {
+                continue; // 草稿在下面单独列出标题
+            }
+            $parts[] = (isset($labels[$k]) ? $labels[$k] : $k) . ' ' . (int)$n;
+        }
+        if (!empty($done['drafts'])) {
+            $__draftNames = array();
+            foreach ($__draftPreview as $__d) {
+                $__draftNames[] = '#' . (int)$__d['id'] . '《' . (string)$__d['title'] . '》';
+            }
+            $parts[] = '草稿文章 ' . (int)$done['drafts'] . ($__draftNames ? '（' . implode('、', array_slice($__draftNames, 0, 10)) . (count($__draftNames) > 10 ? ' 等' : '') . '）' : '');
+            $_SESSION['db_clean_drafts'] = array(
+                'time' => date('Y-m-d H:i:s'),
+                'total' => (int)$done['drafts'],
+                'items' => $__draftPreview,
+            );
+            // 草稿删除后个人中心计数等缓存可能还留着旧数字，维护动作直接清一次
+            try { Cache::flush(); } catch (Exception $e) {}
         }
         audit('清理冗余数据', ($act === 'CLEANUP_ALL' ? '一键清理全部；' : '') . '保留近 ' . $cleanDays . ' 天；' . implode('，', $parts), 'database');
         flash('success', t('清理完成，共处理 %d 项：', array($total)) . implode('，', $parts));
@@ -80,6 +103,10 @@ if (is_post() && post_val('act') !== '') {
 }
 ?>
 <?php
+$cleanedDrafts = isset($_SESSION['db_clean_drafts']) && is_array($_SESSION['db_clean_drafts']) ? $_SESSION['db_clean_drafts'] : null;
+if ($cleanedDrafts) {
+    unset($_SESSION['db_clean_drafts']);
+}
 $maint = isset($_SESSION['db_maint']) && is_array($_SESSION['db_maint']) ? $_SESSION['db_maint'] : null;
 if ($maint && !empty($maint['results'])):
 ?>
@@ -104,6 +131,38 @@ if ($maint && !empty($maint['results'])):
     </table>
   </div>
   <div class="hint" style="margin-top:8px"><?php echo t('提示：InnoDB 的 OPTIMIZE / CHECK 在部分云数据库（如兼容 MySQL 的分布式库）会提示语法不支持，属服务端限制，不影响数据安全。'); ?></div>
+</div>
+<?php endif; ?>
+
+<?php if ($cleanedDrafts): ?>
+<div class="card" style="border:1px solid #fecaca;box-shadow:none;margin-bottom:14px">
+  <div class="card-head">
+    <h2 style="color:#b42318"><?php echo t('本次清理的草稿'); ?></h2>
+    <span class="hint"><?php echo e($cleanedDrafts['time']); ?> · <?php echo t('共 %d 篇', array((int)$cleanedDrafts['total'])); ?></span>
+  </div>
+  <p class="hint" style="margin-top:0;color:#b42318"><?php echo t('这些草稿已经从数据库删除，正文不可恢复。下面是删除前的记录，方便核对到底清了什么。'); ?></p>
+  <?php if (!empty($cleanedDrafts['items'])): ?>
+    <div class="table-wrap" style="max-height:320px;overflow:auto">
+      <table class="data">
+        <thead><tr><th style="width:64px">ID</th><th><?php echo t('草稿标题'); ?></th><th style="width:150px"><?php echo t('作者'); ?></th><th style="width:170px"><?php echo t('最后修改'); ?></th></tr></thead>
+        <tbody>
+        <?php foreach ($cleanedDrafts['items'] as $d): $__t = trim((string)$d['title']); ?>
+          <tr>
+            <td>#<?php echo (int)$d['id']; ?></td>
+            <td><strong><?php echo e($__t !== '' ? $__t : t('（无标题草稿）')); ?></strong></td>
+            <td><?php echo e($d['username'] ? $d['username'] : '—'); ?></td>
+            <td><?php echo e($d['updated_at'] ? $d['updated_at'] : ($d['created_at'] ? $d['created_at'] : '—')); ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <?php if ((int)$cleanedDrafts['total'] > count($cleanedDrafts['items'])): ?>
+      <div class="hint" style="margin-top:6px"><?php echo t('共 %d 篇，这里只显示前 %d 篇。', array((int)$cleanedDrafts['total'], count($cleanedDrafts['items']))); ?></div>
+    <?php endif; ?>
+  <?php else: ?>
+    <div class="hint"><?php echo t('没有拿到删除前的草稿清单，请以操作审计日志为准。'); ?></div>
+  <?php endif; ?>
 </div>
 <?php endif; ?>
 
@@ -170,27 +229,57 @@ if ($maint && !empty($maint['results'])):
   </div>
 
   <div class="card">
+    <div class="card-head"><h2><?php echo t('草稿清单'); ?></h2><span class="pill"><?php echo (int)$draftTotal; ?> <?php echo t('篇'); ?></span></div>
+    <p class="hint" style="margin-top:0"><?php echo t('这里列出所有未发布草稿。删除入口在下方「数据清理」：勾选「草稿文章」后执行，已发布文章不会受影响。'); ?></p>
+    <?php if (!$draftRows): ?>
+      <div class="hint" style="padding:10px 12px;background:#f8fafc;border:1px dashed var(--line);border-radius:10px"><?php echo t('当前没有草稿。'); ?></div>
+    <?php else: ?>
+      <div class="table-wrap" style="max-height:300px;overflow:auto">
+        <table class="data">
+          <thead><tr><th style="width:64px">ID</th><th><?php echo t('草稿标题'); ?></th><th style="width:130px"><?php echo t('作者'); ?></th><th style="width:160px"><?php echo t('最后修改'); ?></th><th style="width:92px"><?php echo t('正文大小'); ?></th><th style="width:64px"><?php echo t('操作'); ?></th></tr></thead>
+          <tbody>
+          <?php foreach ($draftRows as $d): $__t = trim((string)$d['title']); $__b = (int)$d['content_size']; $__size = $__b >= 1048576 ? round($__b / 1048576, 1) . ' MB' : ($__b >= 1024 ? round($__b / 1024, 1) . ' KB' : $__b . ' B'); ?>
+            <tr>
+              <td>#<?php echo (int)$d['id']; ?></td>
+              <td><strong><?php echo e($__t !== '' ? $__t : t('（无标题草稿）')); ?></strong></td>
+              <td><?php echo e($d['username'] ? $d['username'] : '—'); ?></td>
+              <td><?php echo e($d['updated_at'] ? $d['updated_at'] : ($d['created_at'] ? $d['created_at'] : '—')); ?></td>
+              <td><?php echo e($__size); ?></td>
+              <td><a class="btn small" href="<?php echo e(admin_url('p=post-edit&id=' . (int)$d['id'])); ?>" target="_blank" rel="noopener"><?php echo t('编辑'); ?></a></td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+      <?php if ($draftTotal > count($draftRows)): ?>
+        <div class="hint" style="margin-top:6px"><?php echo t('共 %d 篇，这里只显示最近修改的前 %d 篇。', array((int)$draftTotal, count($draftRows))); ?></div>
+      <?php endif; ?>
+      <div class="hint" style="margin-top:6px;color:#b45309"><?php echo t('草稿清理不受保留天数影响，勾选后会删除所有未发布草稿；同时删除正文、标签关联和评论。草稿里用过的图片文件仍保留在附件库，可在「残留附件」中按保留天数清理。'); ?></div>
+    <?php endif; ?>
+  </div>
+
+  <div class="card">
     <div class="card-head"><h2><?php echo t('数据清理'); ?></h2><span class="pill"><?php echo (int)$cleanTotal; ?> <?php echo t('项'); ?></span></div>
-    <p class="hint" style="margin-top:0"><?php echo t('只删「过期 / 无主」数据，不动正常文章、评论与附件。附件会同时删除本地文件与对象存储副本。'); ?></p>
+    <p class="hint" style="margin-top:0"><?php echo t('只删「过期 / 无主」数据与手动勾选的草稿；正常文章、评论与附件不动。附件会同时删除本地文件与对象存储副本。'); ?></p>
     <form method="post">
       <?php echo Security::csrfField(); ?>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px">
-        <button class="btn danger" name="act" value="CLEANUP_ALL" type="submit" data-confirm="将一键清理全部过期日志、验证码、无主标签、无主附件和缓存文件，其中文件删除后不可恢复。确定继续？">🧹 <?php echo t('一键清理全部冗余数据'); ?></button>
-        <span class="hint" style="margin:0"><?php echo t('不用逐项勾选；下方保留天数仍然生效。'); ?></span>
+        <button class="btn danger" name="act" value="CLEANUP_ALL" type="submit" data-confirm="将一键清理全部过期日志、验证码、无主标签、无主附件和缓存文件，其中文件删除后不可恢复；草稿文章不会在一键清理中删除。确定继续？">🧹 <?php echo t('一键清理全部冗余数据'); ?></button>
+        <span class="hint" style="margin:0"><?php echo t('不用逐项勾选；下方保留天数仍然生效。草稿属于正文，需在下面单独勾选，不会被一键清理。'); ?></span>
       </div>
       <div class="form-row" style="grid-template-columns:1fr 1fr;gap:4px 14px;margin-bottom:8px">
-        <?php foreach (DbTool::cleanOptions() as $k => $label): $n = isset($cleanCounts[$k]) ? (int)$cleanCounts[$k] : 0; ?>
-          <label class="check"><input type="checkbox" name="clean[]" value="<?php echo e($k); ?>" <?php echo $n > 0 ? 'checked' : ''; ?>><span><?php echo e($label); ?> <em style="color:#93a0b1"><?php echo (int)$n; ?></em></span></label>
+        <?php foreach (DbTool::cleanOptions() as $k => $label): $n = isset($cleanCounts[$k]) ? (int)$cleanCounts[$k] : 0; $__auto = $n > 0 && $k !== 'drafts'; ?>
+          <label class="check"><input type="checkbox" name="clean[]" value="<?php echo e($k); ?>" <?php echo $__auto ? 'checked' : ''; ?>><span><?php echo e($label); ?> <em style="color:#93a0b1"><?php echo (int)$n; ?></em><?php if ($k === 'drafts'): ?> <em style="color:#b45309"><?php echo t('需手动勾选'); ?></em><?php endif; ?></span></label>
         <?php endforeach; ?>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <label class="hint" style="margin:0"><?php echo t('保留近'); ?></label>
         <input type="number" name="days" value="<?php echo (int)$cleanDays; ?>" min="1" max="3650" style="width:82px">
         <label class="hint" style="margin:0"><?php echo t('天的记录'); ?></label>
-        <button class="btn" name="act" value="CLEANUP" type="submit" data-confirm="<?php echo t('将删除勾选的数据，其中孤儿附件会同时删除文件且不可恢复。确定继续？'); ?>"><?php echo t('执行清理'); ?></button>
+        <button class="btn" name="act" value="CLEANUP" type="submit" data-confirm="<?php echo t('将删除勾选的数据；如果勾选了草稿文章，草稿正文会永久删除且不可恢复。孤儿附件会同时删除文件。确定继续？'); ?>"><?php echo t('执行清理'); ?></button>
       </div>
     </form>
-    <div class="hint" style="margin-top:8px"><?php echo t('验证码按「已过期」判断，与保留天数无关；审计日志与推送日志按上面的天数处理。'); ?></div>
+    <div class="hint" style="margin-top:8px"><?php echo t('验证码按「已过期」判断，与保留天数无关；审计日志与推送日志按上面的天数处理。草稿必须手动勾选、不受保留天数影响，删除后会保留一份清单。'); ?></div>
   </div>
 </div>
 

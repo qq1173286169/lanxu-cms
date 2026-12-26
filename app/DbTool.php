@@ -336,6 +336,22 @@ class DbTool
 
     /* ---------------- 清理 ---------------- */
 
+    /** 草稿清单：数据库优化页展示，删除前让人看清到底清哪些草稿 */
+    public static function draftList($limit = 100)
+    {
+        $limit = max(1, min(500, (int)$limit));
+        try {
+            return DB::all(
+                'SELECT p.id,p.title,p.slug,p.updated_at,p.created_at,LENGTH(p.content) AS content_size,u.username'
+                . ' FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id'
+                . " WHERE p.type='post' AND p.status='draft'"
+                . ' ORDER BY p.updated_at DESC,p.id DESC LIMIT ' . $limit
+            );
+        } catch (Exception $e) {
+            return array();
+        }
+    }
+
     /** 可清理项：键 => 说明 */
     public static function cleanOptions()
     {
@@ -346,6 +362,7 @@ class DbTool
             'push_logs' => '旧收录推送日志',
             'audit_logs' => '旧操作审计日志',
             'post_tags' => '无主文章标签关联',
+            'drafts' => '草稿文章（未发布，含正文）',
             'attachments' => '文章已删除的残留附件（含文件）',
             'cache' => '页面 / 数据缓存文件',
         );
@@ -369,6 +386,7 @@ class DbTool
         $out['post_tags'] = self::safeCountSql(
             'SELECT COUNT(*) FROM ' . DB::table('post_tags') . ' pt LEFT JOIN ' . DB::table('posts') . ' p ON p.id=pt.post_id WHERE p.id IS NULL'
         );
+        $out['drafts'] = self::safeCount('posts', "type='post' AND status='draft'", array());
         $out['attachments'] = self::safeCountSql(
             'SELECT COUNT(*) FROM ' . DB::table('attachments') . ' a LEFT JOIN ' . DB::table('posts') . ' p ON p.id=a.post_id WHERE p.id IS NULL AND a.post_id>0 AND a.created_at < ?',
             array($before)
@@ -403,6 +421,9 @@ class DbTool
                         'DELETE pt FROM ' . DB::table('post_tags') . ' pt LEFT JOIN ' . DB::table('posts') . ' p ON p.id=pt.post_id WHERE p.id IS NULL'
                     );
                     break;
+                case 'drafts':
+                    $done[$k] = self::deleteDrafts();
+                    break;
                 case 'attachments':
                     $done[$k] = self::deleteOrphanAttachments($before);
                     break;
@@ -412,6 +433,34 @@ class DbTool
             }
         }
         return $done;
+    }
+
+    /** 删除所有未发布草稿，并先清掉标签与评论关联；已发布文章不受影响 */
+    private static function deleteDrafts()
+    {
+        try {
+            $ids = DB::all('SELECT id FROM ' . DB::table('posts') . " WHERE type='post' AND status='draft'");
+        } catch (Exception $e) {
+            return 0;
+        }
+        $ids = array_values(array_filter(array_map('intval', array_column($ids, 'id'))));
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $in = implode(',', $chunk);
+            try {
+                DB::run('DELETE FROM ' . DB::table('post_tags') . ' WHERE post_id IN (' . $in . ')');
+            } catch (Exception $e) {
+            }
+            try {
+                DB::run('DELETE FROM ' . DB::table('comments') . ' WHERE post_id IN (' . $in . ')');
+            } catch (Exception $e) {
+            }
+        }
+        try {
+            $st = DB::run('DELETE FROM ' . DB::table('posts') . " WHERE type='post' AND status='draft'");
+            return $st ? $st->rowCount() : 0;
+        } catch (Exception $e) {
+            return 0;
+        }
     }
 
     private static function deleteOrphanAttachments($before)
