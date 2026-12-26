@@ -57,11 +57,27 @@
   window.uploadFile = function (file, cb) {
     var fd = new FormData();
     fd.append('file', file);
+    // 内容编辑页上传时把当前文章 ID 一起带上，否则附件会以 post_id=0 入库，
+    // 保存后「本文章附件」永远是 0，附件库也只显示“未关联”。
+    var postInput = document.querySelector('input[name="post_id"]');
+    var postId = postInput ? (parseInt(postInput.value, 10) || 0) : 0;
+    if (postId > 0) fd.append('post_id', postId);
     var xhr = new XMLHttpRequest();
     xhr.open('POST', window.MY_ADMIN.url + '?ajax=upload');
     xhr.setRequestHeader('X-CSRF-TOKEN', window.MY_ADMIN.token);
     xhr.onload = function () {
-      try { cb(JSON.parse(xhr.responseText)); } catch (err) { cb({ ok: false, msg: '上传失败' }); }
+      var res;
+      try { res = JSON.parse(xhr.responseText); } catch (err) { res = { ok: false, msg: '上传失败' }; }
+      // 新文章还没有 ID：先记下附件 ID，保存文章时由服务端补上关联
+      if (res && res.ok && postId === 0 && res.id) {
+        var pending = document.getElementById('pendingAtts');
+        if (pending) {
+          var ids = (pending.value || '').split(',').filter(Boolean);
+          if (ids.indexOf(String(res.id)) === -1) ids.push(String(res.id));
+          pending.value = ids.join(',');
+        }
+      }
+      cb(res);
     };
     xhr.onerror = function () { cb({ ok: false, msg: '网络错误' }); };
     xhr.send(fd);

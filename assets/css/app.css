@@ -732,15 +732,6 @@ h2:target,h3:target,h4:target{animation:anchorFlash 1.6s ease}
 .mp-menu[hidden]{display:none}
 .mp-ui{padding-top:20px}
 
-/* 性能条在深色页脚里的配色 */
-.site-footer .perf-bar{color:#9fb0c6;border-top:1px solid rgba(255,255,255,.08);margin-top:14px;padding-top:12px}
-.site-footer .perf-title{color:#c6d3e6}
-.site-footer .perf-item:before{background:#4b5f7a}
-.site-footer .perf-more{color:#a9b9cd;border-color:rgba(255,255,255,.18)}
-.site-footer .perf-more:hover{color:#fff;border-color:#6f9bff}
-.site-footer .perf-detail{background:rgba(255,255,255,.06)}
-.site-footer .perf-row{color:#a9b9cd}
-.site-footer .perf-row b{color:#e3ebf7}
 
 @media (max-width:520px){
   .mp-time{font-size:10.5px}
@@ -1078,8 +1069,6 @@ body:has(.chat-widget) .cookie-banner{width:min(820px,calc(100vw - 160px))}
 .cookie-btn.primary{background:var(--brand,#2563eb);color:#fff;font-weight:600}
 .cookie-btn.ghost{background:transparent;border-color:var(--line,#dfe4ec);color:var(--text,#374151)}
 .cookie-btn:hover{filter:brightness(.97)}
-.footer-cookie{text-align:center;font-size:12px;padding:6px 0 2px}
-.footer-cookie a{color:var(--muted,#7b8798)}
 .cookie-policy .article-body h2{margin-top:26px}
 .cookie-table{font-size:13px}
 .cookie-table td:nth-child(1),.cookie-table th:nth-child(1){width:28%}
@@ -1450,3 +1439,12 @@ textarea.write-title::placeholder{color:#c3cad6}
 .ship-mail{font-size:12px;display:flex;align-items:center;gap:6px;color:#475569;margin:0}
 .ship-mail input{width:auto;margin:0;accent-color:var(--brand,#2563eb)}
 @media(max-width:600px){.addr-top{flex-direction:column}.addr-actions{width:100%;justify-content:flex-start}.addr-card{padding:13px}.ship-copy{margin-left:0}}
+
+
+/* 移动端底部悬浮广告：仅手机显示，有广告时把客服按钮和返回顶部抬高，避免互相遮挡 */
+@media (max-width:768px){
+  .ad-slot.ad-mobile_bottom{display:block;position:fixed;left:0;right:0;bottom:0;z-index:55;margin:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(15,23,42,.08);border-radius:0}
+  .ad-slot.ad-mobile_bottom .ad-text{padding:6px;border:0}
+  body:has(.ad-slot.ad-mobile_bottom) .chat-fab{bottom:86px}
+  body:has(.ad-slot.ad-mobile_bottom) .back-top{bottom:150px}
+}

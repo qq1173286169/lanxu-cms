@@ -22,7 +22,7 @@
 
 - 打开 `storage/logs/slow-query.log`：有记录就是数据库慢，看 SQL 涉及哪张表、是否缺索引。
 - 浏览器 DevTools → Network：看 TTFB（服务器慢）还是资源加载慢（带宽/CDN 问题）。
-- 后台底部或前台性能条（若开启）看「生成 xx ms」：几十毫秒属正常，几百毫秒以上再查慢查询日志。
+- 后台「系统设置 → 缓存与 Redis」会显示当前缓存类型与 Redis 连接状态；前台页脚只给登录管理员显示一行 Redis 状态，不再展示生成耗时。
 
 
 ## v1.5.1 Core Web Vitals 补充

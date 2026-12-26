@@ -56,6 +56,13 @@ class Seo
     {
         $site = opt('site_name', 'Lanxu CMS');
         $__sub = trim((string)opt('site_subtitle', ''));
+        // 副标题留空时回退站点描述，而不是让首页 <title> 只剩站点名
+        if ($__sub === '') {
+            $__sub = trim((string)opt('site_description', ''));
+            if (mb_strlen($__sub, 'UTF-8') > 60) {
+                $__sub = rtrim(mb_substr($__sub, 0, 60, 'UTF-8')) . '…';
+            }
+        }
         $__t = self::clean(self::$title);
 
         // 标题模板：没有 {title} 占位符（例如只写了「- {site}」）直接回退到默认模板

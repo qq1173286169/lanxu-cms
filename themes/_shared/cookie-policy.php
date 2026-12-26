@@ -14,8 +14,7 @@ $__ckDays = max(1, min(3650, (int)opt('cookie_expire_days', 180)));
       <header class="article-header">
         <h1><?php echo t('Cookie 政策'); ?></h1>
         <div class="article-meta">
-          <span>📅 <?php echo date('Y-m-d'); ?></span>
-          <span><?php echo t('最后更新'); ?></span>
+          <span>📅 <?php echo t('最后更新：%s', array(date('Y年n月'))); ?></span>
         </div>
       </header>
       <div class="article-body">

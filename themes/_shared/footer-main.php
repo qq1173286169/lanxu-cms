@@ -31,6 +31,8 @@ $__cols = max(1, $__cols);
 
     </div>
 
+    <?php echo ad_slot('footer'); ?>
+
     <div class="footer-bottom">
       <?php if (trim((string)opt('footer_html', '')) !== ''): ?>
         <div class="footer-copy footer-custom"><?php echo opt('footer_html'); ?></div>
@@ -50,6 +52,13 @@ $__cols = max(1, $__cols);
         <?php if (opt_bool('privacy_enable', true) && opt_bool('footer_show_privacy', true)): ?>
           <button type="button" class="footer-privacy-link" data-privacy-open><?php echo e(opt('privacy_footer_label', t('隐私政策'))); ?></button>
         <?php endif; ?>
+        <?php if (opt_bool('cookie_more_enable', true) && opt_bool('footer_show_cookie', true)):
+            $__ckFooterUrl = trim((string)opt('cookie_policy_url', '/cookie-policy'));
+            if ($__ckFooterUrl === '') { $__ckFooterUrl = '/cookie-policy'; }
+            $__ckFooterUrl = preg_match('#^https?://#i', $__ckFooterUrl) ? $__ckFooterUrl : site_url($__ckFooterUrl);
+        ?>
+          <a href="<?php echo e($__ckFooterUrl); ?>"><?php echo e(opt('cookie_more', t('Cookie 政策'))); ?></a>
+        <?php endif; ?>
         <?php if (opt_bool('footer_show_language', true)): ?>
           <a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
         <?php endif; ?>
@@ -66,6 +75,7 @@ $__cols = max(1, $__cols);
   <button type="button" class="close" aria-label="close">✕</button>
 </div>
 <?php if (opt_bool('progress_enable', true)): ?><div class="read-progress" id="readProgress" aria-hidden="true"><i></i></div><?php endif; ?>
+<?php echo ad_slot('mobile_bottom'); ?>
 <script src="<?php echo e(asset('/assets/js/app.js')); ?>" defer></script>
 <?php if (trim(opt('custom_js')) !== ''): ?>
 <script id="customJs"><?php echo opt('custom_js'); ?></script>

@@ -81,7 +81,9 @@ if (opt_bool('chat_enable', true)):
     </div>
     <div class="chat-quick" id="chatQuickV">
       <?php
-      $__quick = preg_split('/\r\n|\r|\n/', (string)opt('chat_quick', ''));
+      // 兼容旧版本把「\n」存成字面量的默认值：先还原成真实换行，否则四个问题会挤成一个按钮
+      $__quickRaw = str_replace(array('\\r\\n', '\\n', '\\r'), "\n", (string)opt('chat_quick', ''));
+      $__quick = preg_split('/\r\n|\r|\n/', $__quickRaw);
       $__quick = array_values(array_filter(array_map('trim', $__quick), function ($v) { return $v !== ''; }));
       if (!$__quick) {
           $__quick = array(t('怎么投稿？'), t('能转载文章吗？'), t('广告合作怎么联系？'));
@@ -153,13 +155,6 @@ if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
     <button type="button" class="cookie-btn primary" data-cookie="accepted"><?php echo e(opt('cookie_accept', t('接受全部'))); ?></button>
   </div>
 </div>
-<?php endif; ?>
-<?php if (opt_bool('cookie_more_enable', true)):
-    $__ckUrl2 = trim((string)opt('cookie_policy_url', '/cookie-policy'));
-    if ($__ckUrl2 === '') { $__ckUrl2 = '/cookie-policy'; }
-    $__ckUrl2 = preg_match('#^https?://#i', $__ckUrl2) ? $__ckUrl2 : site_url($__ckUrl2);
-?>
-<div class="footer-cookie"><a href="<?php echo e($__ckUrl2); ?>"><?php echo e(opt('cookie_more', t('Cookie 政策'))); ?></a></div>
 <?php endif; ?>
 
 <?php theme_include('privacy-modal'); ?>

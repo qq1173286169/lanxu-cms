@@ -49,10 +49,10 @@ if (is_post()) {
                 'size' => $files['size'][$i],
             );
             $res = Uploader::save($one, 0, (int)(Auth::user()['id']));
-            if (!empty($res[0])) {
+            if (!empty($res['ok'])) {
                 $ok++;
             } else {
-                $errs[] = $nm . '：' . $res[1];
+                $errs[] = $nm . '：' . (isset($res['msg']) ? $res['msg'] : t('上传失败'));
             }
         }
         audit('后台上传附件', '成功 ' . $ok . ' 个' . ($errs ? '；失败：' . implode('、', array_slice($errs, 0, 3)) : ''), 'attachment');
@@ -66,12 +66,20 @@ if (is_post()) {
 
     if (post_val('act') === 'clean_orphan') {
         $rows = DB::all('SELECT * FROM ' . DB::table('attachments') . ' WHERE post_id=0 AND created_at < ?', array(date('Y-m-d H:i:s', time() - 86400 * (int)post_val('days', 30))));
+        $deleted = 0;
+        $skipped = 0;
         foreach ($rows as $r) {
+            // 设置项里的 LOGO、分享图、验证码背景、PWA 图标、广告图和用户头像都可能是 post_id=0，必须跳过
+            if (Uploader::isUsed($r)) {
+                $skipped++;
+                continue;
+            }
             // 统一走 Uploader::delete：当前图 + 原图 + 远端副本一起清理
             Uploader::delete((int)$r['id']);
+            $deleted++;
         }
-        audit('清理未关联附件', '共清理 ' . count($rows) . ' 个文件', 'attachment');
-        flash('success', t('已清理 %d 个未关联附件', array(count($rows))));
+        audit('清理未关联附件', '清理 ' . $deleted . ' 个，跳过在用 ' . $skipped . ' 个', 'attachment');
+        flash('success', t('已清理 %d 个未关联附件', array($deleted)) . ($skipped > 0 ? t('；跳过 %d 个仍被设置/文章/广告/头像引用的文件', array($skipped)) : ''));
         redirect('/admin/index.php?p=attachments');
     }
 }

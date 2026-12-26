@@ -44,7 +44,10 @@ img{max-width:100%}
 .user-chip img{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#e8eef7}
 .user-chip small{display:block;color:var(--muted);font-size:11px;line-height:1.2}
 .content{padding:22px 24px 40px;flex:1;max-width:1500px;width:100%}
-.admin-foot{padding:14px 24px;color:#93a0b1;font-size:12px;border-top:1px solid var(--line);background:#fff}
+.admin-foot{padding:14px 24px;color:#93a0b1;font-size:12px;border-top:1px solid var(--line);background:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px}
+.admin-foot .redis-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;padding:0;border:0;color:#8a97a8;font-size:12px}
+.admin-foot .redis-status b{color:#334155}
+.admin-foot .redis-status .rs-detail{color:#7c8a9c}
 
 /* cards & grid */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}

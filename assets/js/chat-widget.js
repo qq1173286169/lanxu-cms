@@ -18,7 +18,10 @@
   var T = C.t || {};
 
   function scroll() { log.scrollTop = log.scrollHeight; }
-  function bubble(sender, text) {
+  function bubble(sender, text, id) {
+    id = parseInt(id, 10) || 0;
+    // 打开面板会返回全部历史，轮询也会把刚发的消息再带回一次；按消息 ID 去重
+    if (id && id <= lastId) return;
     var wrap = document.createElement('div');
     wrap.className = 'chat-msg ' + (sender === 'admin' ? 'them' : 'me');
     var b = document.createElement('div');
@@ -37,6 +40,7 @@
     }
     wrap.appendChild(b);
     log.appendChild(wrap);
+    if (id) lastId = Math.max(lastId, id);
     scroll();
   }
   function setTip(msg, bad) {
@@ -51,8 +55,7 @@
         online = !!res.online;
         state.textContent = online ? T.online : T.offline;
         (res.messages || []).forEach(function (m) {
-          bubble(m.sender, m.content);
-          lastId = Math.max(lastId, parseInt(m.id, 10) || 0);
+          bubble(m.sender, m.content, m.id);
         });
       })
       .catch(function () {});
@@ -67,8 +70,7 @@
           online = !!res.online;
           state.textContent = online ? T.online : T.offline;
           (res.messages || []).forEach(function (m) {
-            bubble(m.sender, m.content);
-            lastId = Math.max(lastId, parseInt(m.id, 10) || 0);
+            bubble(m.sender, m.content, m.id);
           });
         }
       })
@@ -102,7 +104,7 @@
       .then(function (res) {
         form.content.disabled = false;
         if (!res || !res.ok) { setTip((res && res.msg) || T.fail, true); return; }
-        bubble('user', text);
+        bubble('user', text, res.id);
         form.content.value = '';
         form.content.style.height = 'auto';
         setTip(res.msg || '');
@@ -144,7 +146,7 @@
           imgBtn.disabled = false;
           imgFile.value = '';
           if (!res || !res.ok) { setTip((res && res.msg) || T.fail, true); return; }
-          bubble('user', '[img]' + res.url + '[/img]');
+          bubble('user', '[img]' + res.url + '[/img]', res.id);
           setTip('');
           if (online) poll();
         })

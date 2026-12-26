@@ -511,9 +511,22 @@ class Shop
         if (!$row) {
             return false;
         }
-        // 取消订单自动回补库存
-        if ($status === 'cancelled' && $row['status'] !== 'cancelled' && has_col('posts', 'stock')) {
-            DB::pdo()->prepare('UPDATE ' . DB::table('posts') . ' SET stock=stock+? WHERE id=?')->execute(array((int)$row['qty'], (int)$row['post_id']));
+        $__oldStatus = (string)$row['status'];
+        // 库存只在「取消 / 恢复」这条边界上变化一次：
+        // 1) 从任何未取消状态改为已取消 → 回补库存；
+        // 2) 已取消的订单重新改成待付款 / 已付款 / 已发货 / 已完成 → 重新扣回库存，
+        //    否则反复取消会无限加库存（真实 bug：5 件库存取消再恢复再取消会变成 6 件）。
+        if (has_col('posts', 'stock')) {
+            if ($status === 'cancelled' && $__oldStatus !== 'cancelled') {
+                DB::pdo()->prepare('UPDATE ' . DB::table('posts') . ' SET stock=stock+? WHERE id=?')
+                    ->execute(array((int)$row['qty'], (int)$row['post_id']));
+            } elseif ($status !== 'cancelled' && $__oldStatus === 'cancelled') {
+                $st = DB::pdo()->prepare('UPDATE ' . DB::table('posts') . ' SET stock=stock-? WHERE id=? AND stock>=?');
+                $st->execute(array((int)$row['qty'], (int)$row['post_id'], (int)$row['qty']));
+                if ($st->rowCount() < 1) {
+                    return false; // 库存已被别的订单占用，拒绝复活，避免超卖
+                }
+            }
         }
         DB::update('orders', array('status' => $status), 'id=:w_id', array('w_id' => $id));
         audit('订单状态变更', $row['order_no'] . '：' . self::statusLabel($row['status']) . ' → ' . self::statusLabel($status), 'order#' . $id);

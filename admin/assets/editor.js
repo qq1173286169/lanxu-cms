@@ -57,7 +57,52 @@
 
   function insertHtml(html) {
     focusArea();
-    document.execCommand('insertHTML', false, html);
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !area.contains(sel.anchorNode)) {
+      area.insertAdjacentHTML('beforeend', html);
+      sync();
+      refreshState();
+      return;
+    }
+    var holder = document.createElement('div');
+    holder.innerHTML = html;
+    // 块级内容（代码块、表格、图片、视频、提示框）不能交给 execCommand 插入：
+    // Chrome 会把块内第一行甩到段落里，导致代码块只剩后半段、图片跑出 figure。
+    var blockTags = /^(P|DIV|PRE|TABLE|FIGURE|BLOCKQUOTE|H[1-6]|UL|OL|VIDEO|IFRAME|HR)$/;
+    var hasBlock = Array.prototype.some.call(holder.children, function (n) {
+      return blockTags.test(n.tagName || '');
+    });
+    if (!hasBlock) {
+      var range = sel.getRangeAt(0);
+      range.deleteContents();
+      var frag = document.createDocumentFragment();
+      while (holder.firstChild) frag.appendChild(holder.firstChild);
+      var last = frag.lastChild;
+      range.insertNode(frag);
+      if (last) {
+        var after = document.createRange();
+        after.setStartAfter(last);
+        after.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(after);
+      }
+      sync();
+      refreshState();
+      return;
+    }
+    var block = currentBlockNode();
+    var nodes = document.createDocumentFragment();
+    while (holder.firstChild) nodes.appendChild(holder.firstChild);
+    if (block && block.parentNode === area) {
+      var empty = !(block.textContent || '').trim() && !block.querySelector('img,video,iframe,table,pre,hr');
+      if (empty) {
+        block.parentNode.replaceChild(nodes, block);
+      } else {
+        block.parentNode.insertBefore(nodes, block.nextSibling);
+      }
+    } else {
+      area.appendChild(nodes);
+    }
     sync();
     refreshState();
   }
@@ -354,7 +399,7 @@
       case 'file': var mi = document.getElementById('editorMediaInput'); if (mi) mi.click(); break;
       case 'media': pickFromLibrary(); break;
       case 'video': var vi = document.getElementById('editorVideoInput'); if (vi) vi.click(); break;
-      case 'table': insertTable(); break;
+      case 'table': openTableModal(); break;
       case 'callout':
         insertHtml('<div class="callout">💡 这里写提示内容，比如「注意」「小结」「推荐」。</div><p><br></p>');
         break;
@@ -984,7 +1029,7 @@
       case 'image': var ii = document.getElementById('editorImageInput'); if (ii) ii.click(); break;
       case 'media': pickFromLibrary(); break;
       case 'video': insertVideo(); break;
-      case 'table': insertTable(); break;
+      case 'table': openTableModal(); break;
       case 'callout':
         insertHtml('<div class="callout">💡 这里写提示内容，比如「注意」「小结」「推荐」。</div><p><br></p>');
         break;

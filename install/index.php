@@ -573,7 +573,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
           <div><label><?php echo L('前端主题风格', 'Theme Style'); ?></label>
             <select name="theme"><option value="dux" <?php echo (isset($_POST['theme']) && $_POST['theme'] === 'justnews') ? '' : 'selected'; ?>>Dux 风格（卡片 · 沉浸）</option><option value="justnews" <?php echo (isset($_POST['theme']) && $_POST['theme'] === 'justnews') ? 'selected' : ''; ?>>JustNews 风格（资讯 · 门户）</option></select></div>
         </div>
-        <label class="check"><input type="checkbox" name="demo" value="1" checked><span><?php echo L('安装示例内容（1 篇文章、1 个页面、1 个产品、默认分类），便于快速了解后台。', 'Install demo content (1 post, 1 page, 1 product).'); ?></span></label>
+        <label class="check"><input type="checkbox" name="demo" value="1" checked><span><?php echo L('安装示例内容（1 篇文章、1 个页面、1 个产品），便于快速了解后台。', 'Install demo content (1 post, 1 page, 1 product).'); ?></span></label>
         <?php if (!empty($needWipe)): ?>
           <div class="alert" style="margin-top:14px">
             <div><strong><?php echo L('检测到该表前缀下已有旧数据', 'Existing data detected under this prefix'); ?></strong></div>

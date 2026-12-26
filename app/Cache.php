@@ -176,7 +176,8 @@ class Cache
         }
         $items = @scandir($dir);
         foreach ((array)$items as $it) {
-            if ($it === '.' || $it === '..' || $it === '.gitignore') {
+            // 占位文件与客服在线心跳不属于缓存，清缓存时保留，避免管理员被误判离线
+            if ($it === '.' || $it === '..' || $it === '.gitignore' || $it === '.gitkeep' || $it === 'chat_admin_seen') {
                 continue;
             }
             $p = $dir . '/' . $it;
@@ -209,7 +210,7 @@ class Cache
         if (is_dir($base)) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS));
             foreach ($it as $f) {
-                if ($f->isFile()) {
+                if ($f->isFile() && $f->getFilename() !== '.gitkeep') {
                     $files++;
                     $size += $f->getSize();
                 }

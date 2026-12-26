@@ -177,9 +177,10 @@ class Auth
         setcookie('my_remember', '', time() - 3600, '/');
     }
 
-    public static function register($username, $email, $password)
+    public static function register($username, $email, $password, $adminCreate = false)
     {
-        if (opt('allow_register', '1') !== '1') {
+        // 后台「用户管理 → 新增用户」必须在关闭前台注册时仍然可用，否则站长没法补建账号
+        if (!$adminCreate && opt('allow_register', '1') !== '1') {
             return array(false, t('当前未开放注册'));
         }
         $username = trim($username);

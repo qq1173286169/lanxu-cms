@@ -266,29 +266,42 @@ class Uploader
 
     private static function toWebp($path, $quality)
     {
-        if (!function_exists('imagewebp')) {
-            return null;
-        }
         $info = @getimagesize($path);
         if (!$info) {
             return null;
         }
-        $src = null;
-        switch ($info[2]) {
-            case IMAGETYPE_JPEG:
-                $src = @imagecreatefromjpeg($path);
-                break;
-            case IMAGETYPE_PNG:
-                $src = @imagecreatefrompng($path);
-                break;
-        }
-        if (!$src) {
-            return null;
-        }
+        $quality = max(1, min(100, (int)$quality));
         $new = preg_replace('/\.[a-z0-9]+$/i', '.webp', $path);
-        $ok = @imagewebp($src, $new, $quality);
-        imagedestroy($src);
-        return $ok ? $new : null;
+        // 优先用 GD；部分主机的 GD 没编译 WebP，或缺少 JPEG 支持，此时退回 ImageMagick
+        if (function_exists('imagewebp')) {
+            $src = null;
+            switch ($info[2]) {
+                case IMAGETYPE_JPEG:
+                    $src = function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($path) : null;
+                    break;
+                case IMAGETYPE_PNG:
+                    $src = @imagecreatefrompng($path);
+                    break;
+            }
+            if ($src) {
+                $ok = @imagewebp($src, $new, $quality);
+                imagedestroy($src);
+                if ($ok && is_file($new) && filesize($new) > 0) {
+                    return $new;
+                }
+                @unlink($new);
+            }
+        }
+        if (function_exists('exec')) {
+            $out = array();
+            $code = 0;
+            @exec('convert ' . escapeshellarg($path) . ' -quality ' . $quality . ' ' . escapeshellarg($new) . ' 2>&1', $out, $code);
+            if ($code === 0 && is_file($new) && filesize($new) > 0) {
+                return $new;
+            }
+            @unlink($new);
+        }
+        return null;
     }
 
     /** 附件是否是可预览图片 */
@@ -317,6 +330,54 @@ class Uploader
     public static function hasOriginal($a)
     {
         return self::originalUrl($a) !== '';
+    }
+
+    /**
+     * 附件是否仍被设置项、文章、广告或用户头像引用。
+     * 用于「清理未关联附件」时保护 LOGO、分享图、验证码背景、PWA 图标等 post_id=0 的在用文件。
+     */
+    public static function isUsed($row)
+    {
+        if (!$row || empty($row['path'])) {
+            return false;
+        }
+        $needles = array();
+        foreach (array('path', 'backup') as $k) {
+            $v = isset($row[$k]) ? ltrim((string)$row[$k], '/') : '';
+            if ($v !== '') {
+                $needles[] = $v;
+            }
+        }
+        $needles = array_values(array_unique($needles));
+        if (!$needles) {
+            return false;
+        }
+        foreach ($needles as $needle) {
+            $like = '%' . $needle . '%';
+            try {
+                if ((int)DB::val('SELECT COUNT(*) FROM ' . DB::table('options') . ' WHERE v LIKE ?', array($like)) > 0) {
+                    return true;
+                }
+                if (has_table('posts') && (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE cover LIKE ? OR content LIKE ?', array($like, $like)) > 0) {
+                    return true;
+                }
+                if (has_table('ads') && (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('ads') . ' WHERE image LIKE ?', array($like)) > 0) {
+                    return true;
+                }
+                if (has_table('users') && (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('users') . ' WHERE avatar LIKE ?', array($like)) > 0) {
+                    return true;
+                }
+                if (has_table('comments') && (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE content LIKE ?', array($like)) > 0) {
+                    return true;
+                }
+                if (has_table('chat_messages') && (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('chat_messages') . ' WHERE content LIKE ?', array($like)) > 0) {
+                    return true;
+                }
+            } catch (Exception $e) {
+                return true; // 查不到时宁可保留，避免误删正在使用的文件
+            }
+        }
+        return false;
     }
 
     public static function delete($id, $removeFile = true)

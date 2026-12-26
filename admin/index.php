@@ -206,7 +206,7 @@ $titleMap = array(
     'comments' => t('评论审核'), 'attachments' => t('附件管理'),
     'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
     'logs' => t('安全审计日志'), 'login-alert' => t('登录提醒'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'orders' => t('订单管理'), 'chat-settings' => t('客服设置'), 'nav' => t('导航菜单'),
-    'profile' => t('个人资料'), 'chat' => t('在线客服'),
+    'profile' => t('个人资料'), 'chat' => t('在线客服'), 'seo-check' => t('SEO 体检'),
 );
 $pageTitle = isset($titleMap[$p]) ? $titleMap[$p] : t('控制台');
 // 当前正在编辑的内容类型：编辑页地址里没有 type 时按 ID 查一次，保证侧栏高亮和标题不串
@@ -321,7 +321,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     }
     ?>
   </div>
-  <footer class="admin-foot">Lanxu CMS v<?php echo APP_VERSION; ?> · PHP <?php echo PHP_VERSION; ?> · <?php echo t('当前缓存驱动'); ?>: <?php echo e(Cache::status()); ?> · IP <?php echo e(Security::ip()); ?></footer>
+  <footer class="admin-foot"><span>Lanxu CMS v<?php echo APP_VERSION; ?> · PHP <?php echo PHP_VERSION; ?> · IP <?php echo e(Security::ip()); ?></span><?php echo redis_footer_status(); ?></footer>
 </div>
 <script src="<?php echo e(asset('/admin/assets/admin.js')); ?>"></script>
 <?php if (is_file(__DIR__ . '/assets/editor.js') && in_array($p, array('post-edit'), true)): ?>

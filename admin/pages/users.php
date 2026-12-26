@@ -11,7 +11,7 @@ if (is_post()) {
     $uid = (int)post_val('id');
     $act = post_val('act');
     if ($act === 'create') {
-        $res = Auth::register(post_val('username'), post_val('email'), post_val('password'));
+        $res = Auth::register(post_val('username'), post_val('email'), post_val('password'), true);
         if ($res[0]) {
             $__role = array_key_exists(post_val('role'), Roles::all()) ? post_val('role') : 'subscriber';
             DB::update('users', array('role' => $__role), 'id=:w_id', array('w_id' => $res[1]));

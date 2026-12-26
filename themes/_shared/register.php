@@ -63,6 +63,7 @@ theme_include('header');
         <?php endif; ?>
         <label><?php echo t('密码'); ?></label>
         <input type="password" name="password" required minlength="6">
+        <?php echo Security::captchaHtml(); ?>
         <div class="hint" style="font-size:11.5px;color:var(--muted);margin-top:8px"><?php echo t('注册即表示同意本站用户协议与隐私政策，请勿发布违规内容。'); ?></div>
         <button class="btn-primary" type="submit"><?php echo t('注册'); ?></button>
       </form>

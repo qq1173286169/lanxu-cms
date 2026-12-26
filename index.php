@@ -157,9 +157,8 @@ if ($uri === '/manifest.webmanifest') {
         'icons' => array(
             array('src' => $icon192, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'),
             array('src' => $icon512, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'),
-            array('src' => $icon512, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'),
             array('src' => opt('pwa_icon') ? $icon192 : asset('/assets/img/pwa-maskable-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'),
-            array('src' => opt('pwa_icon') ? $icon512 : asset('/assets/img/pwa-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'monochrome'),
+            array('src' => opt('pwa_icon') ? $icon512 : asset('/assets/img/pwa-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'),
         ),
         'start_url' => site_url('/?utm_source=pwa'),
         'display_override' => array('window-controls-overlay', 'standalone', 'minimal-ui'),
@@ -678,8 +677,8 @@ if ($uri === '/api/chat') {
         if (!$conv) {
             json_out(array('ok' => false, 'msg' => t('会话创建失败，请刷新页面重试')));
         }
-        Chat::addMessage((int)$conv['id'], 'user', '[img]' . $up[1] . '[/img]');
-        json_out(array('ok' => true, 'url' => $up[1]));
+        $__msgId = Chat::addMessage((int)$conv['id'], 'user', '[img]' . $up[1] . '[/img]');
+        json_out(array('ok' => true, 'url' => $up[1], 'id' => (int)$__msgId));
     }
 
     if ($act === 'send') {
@@ -709,12 +708,12 @@ if ($uri === '/api/chat') {
             }
             DB::update('chat_conversations', $upd, 'id=:w_id', array('w_id' => $conv['id']));
         }
-        Chat::addMessage((int)$conv['id'], 'user', $content);
+        $__msgId = Chat::addMessage((int)$conv['id'], 'user', $content);
         $uid = (int)$conv['user_id'];
         if ($uid > 0) {
             audit('客服留言', mb_substr($content, 0, 80), 'chat#' . $conv['id']);
         }
-        json_out(array('ok' => true, 'online' => $online, 'msg' => $online ? t('已发送，站长马上回复') : t('已留言，站长上线后会看到')));
+        json_out(array('ok' => true, 'online' => $online, 'id' => (int)$__msgId, 'msg' => $online ? t('已发送，站长马上回复') : t('已留言，站长上线后会看到')));
     }
 
     // 离线留言：写库 + 发邮件给站长
@@ -725,8 +724,9 @@ if ($uri === '/api/chat') {
         json_out(array('ok' => false, 'msg' => t('请填写留言内容')));
     }
     $conv = Chat::conv(true);
+    $__mailMsgId = 0;
     if ($conv) {
-        Chat::addMessage((int)$conv['id'], 'user', $content);
+        $__mailMsgId = (int)Chat::addMessage((int)$conv['id'], 'user', $content);
     }
     $mailOk = false;
     if (opt_bool('chat_offline_email', true)) {
@@ -734,7 +734,7 @@ if ($uri === '/api/chat') {
         $mailOk = !empty($m[0]);
     }
     audit('客服离线留言', mb_substr($content, 0, 80), 'chat');
-    json_out(array('ok' => true, 'mail' => $mailOk, 'msg' => $mailOk ? t('留言已发送到站长邮箱，我们会尽快回复') : t('留言已记录，站长上线后会看到')));
+    json_out(array('ok' => true, 'mail' => $mailOk, 'id' => $__mailMsgId, 'msg' => $mailOk ? t('留言已发送到站长邮箱，我们会尽快回复') : t('留言已记录，站长上线后会看到')));
 }
 
 /* ---------------- 前台上传接口（编辑器 / 头像共用） ---------------- */

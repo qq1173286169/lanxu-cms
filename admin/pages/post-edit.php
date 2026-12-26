@@ -78,6 +78,13 @@ if (is_post()) {
             audit('发布内容', '《' . $data['title'] . '》类型：' . $data['type'] . '，状态：' . $data['status'], 'post#' . $id);
         }
         save_post_tags($id, post_val('tags'));
+        // 新文章在获得 ID 前上传的附件：保存时补上关联，避免永远停在“未关联”
+        $__pending = array_slice(array_unique(array_filter(array_map('intval', explode(',', (string)post_val('pending_atts'))))), 0, 50);
+        if ($__pending) {
+            $__in = implode(',', array_fill(0, count($__pending), '?'));
+            DB::run('UPDATE ' . DB::table('attachments') . ' SET post_id=? WHERE post_id=0 AND user_id=? AND id IN (' . $__in . ')',
+                array_merge(array((int)$id, (int)$user['id']), $__pending));
+        }
         // 外链图片本地化：默认勾选，发布 / 保存时把正文、封面、图集里的外链图抓回本站
         if (post_val('localize_remote') === '1') {
             $__lr = RemoteImage::localizePost($data['content'], $data['cover'], isset($data['gallery']) ? $data['gallery'] : '', $id, (int)$user['id']);
@@ -162,6 +169,7 @@ foreach ($__mediaRows as $__m) {
   <?php echo Security::csrfField(); ?>
   <input type="hidden" name="type" value="<?php echo e($post['type']); ?>">
   <input type="hidden" name="post_id" value="<?php echo (int)$id; ?>">
+  <input type="hidden" name="pending_atts" id="pendingAtts" value="">
   <div class="two-col">
     <div>
       <div class="card">

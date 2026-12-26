@@ -34,6 +34,7 @@ return array(
     // 可选：为 translation.googleapis.com 指定可访问的出口 IP（每行一个）
     'translate_google_ips' => '',
     'footer_show_privacy' => '1',
+    'footer_show_cookie' => '1',
     'privacy_enable' => '1',
     'privacy_title' => '隐私政策',
     'privacy_footer_label' => '隐私政策',
@@ -145,7 +146,7 @@ return array(
     'chat_img_max' => '2',
     'chat_rate' => '12',
     'chat_blocked_ips' => '',
-    'chat_quick' => '怎么投稿？\n能转载文章吗？\n广告合作怎么联系？\n网站打不开怎么办？',
+    'chat_quick' => "怎么投稿？\n能转载文章吗？\n广告合作怎么联系？\n网站打不开怎么办？",
 
     'chat_offline_email' => '1',
     'chat_email' => '',

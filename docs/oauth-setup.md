@@ -235,7 +235,7 @@ Gitee 是国内的代码托管社区，申请门槛比微博低，审核通常�
 
 1. 打开 <https://gitee.com/oauth/applications>，用 Gitee 账号登录。
 2. 点右上角「创建应用」，填写：
-   - **应用名称**：`你的站点名`（例：`陈雄博客`）
+   - **应用名称**：`你的站点名`（例：`岚序博客`）
    - **应用主页**：`https://你的域名`
    - **应用回调地址**：`https://你的域名/oauth/gitee/callback`（协议、域名、路径必须完全一致）
    - **权限**：只勾 `user_info`（只读用户信息），不要勾仓库权限。
@@ -259,7 +259,7 @@ Gitee 是国内的代码托管社区，申请门槛比微博低，审核通常�
 
 1. 打开 <https://github.com/settings/developers> → **New OAuth App**。
 2. 填写：
-   - Application name：随便填，例如「陈雄博客」
+   - Application name：随便填，例如「岚序博客」
    - Homepage URL：`https://你的域名/`
    - Authorization callback URL：`https://你的域名/oauth/github/callback`（后台设置页会直接显示这一行，复制即可）
 3. 创建后复制 **Client ID**；点 **Generate a new client secret** 生成 **Client secret**（只显示一次）。

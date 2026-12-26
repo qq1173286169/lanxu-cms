@@ -181,7 +181,7 @@ function captcha_bg_paths()
         $list = json_decode($raw, true);
         if (is_array($list)) {
             foreach ($list as $p) {
-                $p = trim((string)$p);
+                $p = ltrim(trim((string)$p), '/');
                 if ($p !== '' && !preg_match('#(^|/)\.\.(/|$)#', $p)) {
                     $paths[] = $p;
                 }
@@ -189,7 +189,7 @@ function captcha_bg_paths()
         }
     }
     foreach (array('captcha_bg', 'captcha_bg_2', 'captcha_bg_3', 'captcha_bg_4', 'captcha_bg_5') as $k) {
-        $p = trim((string)opt($k, ''));
+        $p = ltrim(trim((string)opt($k, '')), '/');
         if ($p !== '' && !preg_match('#(^|/)\.\.(/|$)#', $p)) {
             $paths[] = $p;
         }

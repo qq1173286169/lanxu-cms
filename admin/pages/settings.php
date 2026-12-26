@@ -39,7 +39,7 @@ $fieldsMap = array(
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
         'footer_show_brand', 'footer_brand_title', 'footer_show_brand_text', 'footer_brand_text',
         'footer_show_copyright', 'footer_copyright', 'footer_show_quicknav', 'footer_quicknav_title', 'footer_quick_links',
-        'footer_show_language', 'footer_show_privacy',
+        'footer_show_language', 'footer_show_privacy', 'footer_show_cookie',
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
@@ -97,7 +97,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
     'review_enable', 'report_enable', 'mail_enable', 'mail_fallback', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_language', 'footer_show_privacy',
+    'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_language', 'footer_show_privacy', 'footer_show_cookie',
     'pwa_update_tip', 'pwa_pull_refresh',
     'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'cookie_more_enable', 'asset_minify_css', 'asset_minify_js',
@@ -189,7 +189,7 @@ if (is_post() && post_val('act') === 'save') {
         $__newBgs = array();
         if (is_array($__rawBgs)) {
             foreach ($__rawBgs as $__bp) {
-                $__bp = trim((string)$__bp);
+                $__bp = ltrim(trim((string)$__bp), '/');
                 if ($__bp === '' || strpos($__bp, '..') !== false || !preg_match('#^uploads/[A-Za-z0-9_./-]+\.(?:jpe?g|png|gif|webp)$#i', $__bp)) {
                     continue;
                 }
@@ -333,6 +333,14 @@ if (is_post() && post_val('act') === 'save') {
         }
     }
     foreach ($__captchaRemoved as $__rp) {
+        $__rp = ltrim((string)$__rp, '/');
+        // 图库图片也是通过附件库上传的：删除图库时必须一起删掉附件记录，
+        // 否则附件管理里会留下一条指向已删除文件的坏记录（缩略图 404）。
+        $__att = DB::one('SELECT * FROM ' . DB::table('attachments') . ' WHERE path IN (?,?) OR backup IN (?,?) LIMIT 1', array($__rp, '/' . $__rp, $__rp, '/' . $__rp));
+        if ($__att && (int)$__att['post_id'] === 0) {
+            Uploader::delete((int)$__att['id']);
+            continue;
+        }
         $__full = realpath(ROOT . '/' . $__rp);
         $__up = realpath(ROOT . '/uploads');
         if ($__full && $__up && strpos($__full, $__up . DIRECTORY_SEPARATOR) === 0 && is_file($__full)) {
@@ -464,6 +472,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_check('footer_show_language', t('显示语言切换'), t('中英文切换入口')); ?>
           </div>
           <?php sf_check('footer_show_privacy', t('显示隐私政策入口'), t('点开后是大气弹窗；关闭后页脚不显示入口，页面仍可访问')); ?>
+          <?php sf_check('footer_show_cookie', t('显示 Cookie 政策入口'), t('页脚底部的 Cookie 政策链接；关闭后只保留弹窗里的「查看 Cookie 政策」，页面本身仍可访问')); ?>
           <div class="form-row">
             <?php sf_text('footer_sitemap_label', t('站点地图入口名称'), t('前台页脚显示的文字，例如「站点导航」「网站地图」'), 'text', '站点导航'); ?>
             <?php sf_text('footer_rss_label', t('RSS 入口名称'), t('前台页脚显示的文字，例如「RSS 订阅」「订阅本站」'), 'text', 'RSS 订阅'); ?>
@@ -718,7 +727,7 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_text('upload_exts', t('允许的扩展名'), t('英文逗号分隔；php、phtml 等危险类型始终被拦截'), 'text'); ?>
           <div class="form-row">
             <?php sf_text('image_quality', t('图片压缩质量'), t('40-100，建议 80-85'), 'number'); ?>
-            <div class="field"><label class="f"><?php echo t('WebP 转换'); ?></label><label class="check" style="margin-top:8px"><input type="checkbox" name="image_webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><?php echo t('上传时自动转 WebP'); ?></span></label><div class="hint"><?php echo t('开启后自动保留原图，前台用 picture 输出：新浏览器读 WebP，旧浏览器读 JPG/PNG；附件库里原图和 WebP 都能看到。'); ?></div></div>
+            <div class="field"><label class="f"><?php echo t('WebP 转换'); ?></label><label class="check" style="margin-top:8px"><input type="checkbox" name="image_webp" value="1" <?php echo opt_bool('image_webp') ? 'checked' : ''; ?>><span><?php echo t('上传时自动转 WebP'); ?></span></label><div class="hint"><?php echo t('开启后自动保留原图，前台用 picture 输出：新浏览器读 WebP，旧浏览器读 JPG/PNG；附件库里原图和 WebP 都能看到。优先用 GD，服务器 GD 未编译 WebP 时自动尝试 ImageMagick，两者都不可用时会保留原图并在上传结果里提示。'); ?></div></div>
           <?php $__img = Image::info(); ?>
           <div class="notice" style="margin-top:16px">
             <strong><?php echo t('无损压缩引擎'); ?>：</strong>
@@ -1431,7 +1440,7 @@ FLUSH PRIVILEGES;</pre>
               'custom' => t('自定义 HTTP 接口'),
           ), t('短信要能发出去，必须先在服务商完成「签名」和「模板」审核，模板变量名必须是 code（本程序只传这一个变量）。'), 'prov-select', 'data-group="sms"'); ?>
           <div class="form-row">
-            <?php sf_text('sms_sign', t('短信签名'), t('审核通过的签名内容，例如「陈雄博客」；不是签名 ID'), 'text'); ?>
+            <?php sf_text('sms_sign', t('短信签名'), t('审核通过的签名内容，例如「岚序博客」；不是签名 ID'), 'text'); ?>
             <?php sf_text('sms_tpl_code', t('模板 CODE / ID'), t('阿里云形如 SMS_123456789；腾讯云形如 1234567。模板内容示例：您的验证码为{code}，5 分钟内有效。'), 'text'); ?>
           </div>
           <div class="form-row">
@@ -1597,7 +1606,7 @@ FLUSH PRIVILEGES;</pre>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('Cookie 提示条'); ?></h2><span class="hint"><?php echo t('首次访问显示，选择后记住'); ?></span></div>
           <?php sf_check('cookie_enable', t('启用 Cookie 合规提示'), t('关闭后前台不再显示提示条，但 /cookie-policy 页面仍可访问。开启后会记录访客选择，不记录任何广告画像')); ?>
-          <?php sf_check('cookie_more_enable', t('显示「查看 Cookie 政策」入口'), t('关闭后 Cookie 弹窗里的政策链接与页脚底部的 Cookie 政策入口都不显示；/cookie-policy 页面本身仍可访问，已有链接不会失效。')); ?>
+          <?php sf_check('cookie_more_enable', t('显示「查看 Cookie 政策」入口'), t('关闭后 Cookie 弹窗里的政策链接不显示；页脚入口请用「显示 Cookie 政策入口」单独控制。/cookie-policy 页面本身仍可访问，已有链接不会失效。')); ?>
           <?php sf_text('cookie_title', t('提示标题'), t('建议一句话说明用途，例如「我们使用 Cookie」')); ?>
           <?php sf_area('cookie_text', t('提示正文'), t('说明必要 Cookie 的用途；不要写「继续浏览即同意」这类被监管点名的方式，给访客明确的选择按钮'), 4); ?>
           <div class="form-row">

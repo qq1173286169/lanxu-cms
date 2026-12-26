@@ -346,7 +346,7 @@ class DbTool
             'push_logs' => '旧收录推送日志',
             'audit_logs' => '旧操作审计日志',
             'post_tags' => '无主文章标签关联',
-            'attachments' => '无主附件（含文件）',
+            'attachments' => '文章已删除的残留附件（含文件）',
             'cache' => '页面 / 数据缓存文件',
         );
     }
@@ -370,7 +370,7 @@ class DbTool
             'SELECT COUNT(*) FROM ' . DB::table('post_tags') . ' pt LEFT JOIN ' . DB::table('posts') . ' p ON p.id=pt.post_id WHERE p.id IS NULL'
         );
         $out['attachments'] = self::safeCountSql(
-            'SELECT COUNT(*) FROM ' . DB::table('attachments') . ' a LEFT JOIN ' . DB::table('posts') . ' p ON p.id=a.post_id WHERE p.id IS NULL AND a.post_id=0 AND a.created_at < ?',
+            'SELECT COUNT(*) FROM ' . DB::table('attachments') . ' a LEFT JOIN ' . DB::table('posts') . ' p ON p.id=a.post_id WHERE p.id IS NULL AND a.post_id>0 AND a.created_at < ?',
             array($before)
         );
         $out['cache'] = self::cacheFileCount();
@@ -420,7 +420,7 @@ class DbTool
         try {
             $rows = DB::all(
                 'SELECT a.* FROM ' . DB::table('attachments') . ' a LEFT JOIN ' . DB::table('posts') . ' p ON p.id=a.post_id'
-                . ' WHERE p.id IS NULL AND a.post_id=0 AND a.created_at < ? LIMIT 500',
+                 . ' WHERE p.id IS NULL AND a.post_id>0 AND a.created_at < ? LIMIT 500',
                 array($before)
             );
         } catch (Exception $e) {
@@ -460,26 +460,33 @@ class DbTool
             return 0;
         }
         $n = 0;
-        foreach ((array)glob($dir . '/*') as $f) {
-            if (is_file($f) && basename($f) !== '.gitkeep') {
-                $n++;
+        try {
+            $it = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::LEAVES_ONLY
+            );
+            foreach ($it as $f) {
+                if ($f->isFile() && $f->getFilename() !== '.gitkeep') {
+                    $n++;
+                }
             }
+        } catch (Exception $e) {
+            return 0;
         }
         return $n;
     }
 
     private static function flushCacheFiles()
     {
-        $n = 0;
+        $dir = ROOT . '/storage/cache';
+        // 先统计真实文件数（缓存按哈希分目录，不能只 glob 根目录）
+        $n = self::cacheFileCount();
         if (class_exists('Cache')) {
             Cache::flush();
         }
-        $dir = ROOT . '/storage/cache';
-        foreach ((array)glob($dir . '/*') as $f) {
-            if (is_file($f) && basename($f) !== '.gitkeep') {
-                @unlink($f);
-                $n++;
-            }
+        // Redis 模式下 Cache::flush 不会碰本地文件；这里再兜底清一次文件缓存
+        if (class_exists('Cache')) {
+            Cache::clearDir($dir);
         }
         return $n;
     }
