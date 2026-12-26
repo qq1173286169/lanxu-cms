@@ -239,7 +239,7 @@ function site_url($path = '')
     }
     $p = '/' . ltrim($path, '/');
     // 伪静态关闭时，前台内容链接自动带上 index.php，保证「没配置 rewrite 也能正常访问」
-    if (opt('url_rewrite', '1') !== '1' && preg_match('#^/(post|page|product|products|category|tag|search|archives|tags|links|author|download|sitemap\.(?:xml|html)|rss\.xml|robots\.txt|manifest\.webmanifest|offline\.html)(/|$|\?)#', $p)) {
+    if (opt('url_rewrite', '1') !== '1' && preg_match('#^/(post|page|product|products|tag|search|archives|tags|links|author|download|sitemap\.(?:xml|html)|rss\.xml|robots\.txt|manifest\.webmanifest|offline\.html)(/|$|\?)#', $p)) {
         $p = '/index.php' . $p;
     }
     return $base . $p;
@@ -681,78 +681,10 @@ function url_encode_path($url)
 /** 按 ID 取文章（固定链接用数字 ID 时） */
 function find_post_by_id($id)
 {
-    return DB::one('SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar, u.role AS author_role
+    return DB::one('SELECT p.*, u.username, u.nickname, u.avatar, u.role AS author_role
         FROM ' . DB::table('posts') . ' p
-        LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
         LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
         WHERE p.id=? LIMIT 1', array((int)$id));
-}
-
-function category_url($cat)
-{
-    if (!is_array($cat)) {
-        static $memo = array();
-        $slug = $cat;
-        if (!isset($memo[$slug])) {
-            $memo[$slug] = DB::one('SELECT id, slug, parent_id FROM ' . DB::table('categories') . ' WHERE slug=? LIMIT 1', array($slug));
-        }
-        $cat = $memo[$slug];
-        if (!$cat) {
-            return site_url('/category/' . $slug);
-        }
-    }
-    // 二级分类：URL 带上父级别名，形如 /category/parent/child，便于识别层级与 SEO
-    if (!empty($cat['parent_id'])) {
-        $parent = category_by_id((int)$cat['parent_id']);
-        if ($parent) {
-            return site_url('/category/' . $parent['slug'] . '/' . $cat['slug']);
-        }
-    }
-    return site_url('/category/' . $cat['slug']);
-}
-
-/** 按 ID 取分类（请求级缓存，避免层级计算反复查库） */
-function category_by_id($id)
-{
-    static $map = null;
-    if ($map === null) {
-        $map = array();
-        foreach (get_categories() as $c) {
-            $map[(int)$c['id']] = $c;
-        }
-    }
-    return isset($map[(int)$id]) ? $map[(int)$id] : null;
-}
-
-/** 取父分类，没有则返回 null */
-function category_parent($cat)
-{
-    if (empty($cat['parent_id'])) {
-        return null;
-    }
-    return category_by_id((int)$cat['parent_id']);
-}
-
-/** 取子分类列表（只支持两级，够用且不会让导航失控） */
-function category_children($id)
-{
-    $out = array();
-    foreach (get_categories() as $c) {
-        if ((int)$c['parent_id'] === (int)$id) {
-            $out[] = $c;
-        }
-    }
-    return $out;
-}
-
-/** 父分类页要连带子分类的文章：返回本级 + 所有子级 ID */
-function category_ids($cat)
-{
-    $ids = array((int)$cat['id']);
-    foreach (category_children($cat['id']) as $c) {
-        $ids[] = (int)$c['id'];
-    }
-    return $ids;
 }
 
 function tag_url($tag)
@@ -946,9 +878,8 @@ function paginate($page, $total, $per, $baseUrl)
 
 function find_post($slug, $type = null)
 {
-    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username, u.nickname, u.avatar, u.role AS author_role
+    $sql = 'SELECT p.*, u.username, u.nickname, u.avatar, u.role AS author_role
             FROM ' . DB::table('posts') . ' p
-            LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
             LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
             WHERE p.slug=?';
     $params = array($slug);
@@ -997,9 +928,8 @@ function get_posts($args = array())
         $params[] = $kw;
         $params[] = $kw;
     }
-    $sql = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.nickname, u.username, u.role AS author_role
+    $sql = 'SELECT p.*, u.nickname, u.username, u.role AS author_role
             FROM ' . DB::table('posts') . ' p
-            LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
             LEFT JOIN ' . DB::table('users') . ' u ON u.id=p.user_id
             WHERE ' . implode(' AND ', $where) . '
             ORDER BY ' . $a['orderby'] . '
@@ -1038,22 +968,6 @@ function count_posts($args = array())
         $params[] = $kw;
     }
     return (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE ' . implode(' AND ', $where), $params);
-}
-
-function get_categories($withCount = false)
-{
-    // 请求级静态缓存：一页里头部、侧栏、页脚常各调一次，避免重复查询
-    static $memo = array();
-    $key = $withCount ? 'with' : 'plain';
-    if (isset($memo[$key])) {
-        return $memo[$key];
-    }
-    if ($withCount) {
-        $memo[$key] = DB::all('SELECT c.*, (SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE p.category_id=c.id AND p.status=\'publish\' AND p.type=\'post\') AS post_count FROM ' . DB::table('categories') . ' c ORDER BY c.sort ASC, c.id ASC');
-    } else {
-        $memo[$key] = DB::all('SELECT * FROM ' . DB::table('categories') . ' ORDER BY sort ASC, id ASC');
-    }
-    return $memo[$key];
 }
 
 function get_tags($limit = 30)
@@ -1107,15 +1021,12 @@ function related_posts($post, $limit = 4)
     $where = 'p.status=\'publish\' AND p.type=\'post\' AND p.id<>?';
     $params = array((int)$post['id']);
     if ($tagPostIds) {
-        $where .= ' AND (p.category_id=? OR p.id IN (' . implode(',', array_fill(0, count($tagPostIds), '?')) . '))';
-        $params[] = (int)$post['category_id'];
+        $where .= ' AND p.id IN (' . implode(',', array_fill(0, count($tagPostIds), '?')) . ')';
         $params = array_merge($params, $tagPostIds);
     } else {
-        $where .= ' AND p.category_id=?';
-        $params[] = (int)$post['category_id'];
+        $where .= ' AND 1=0';
     }
-    $rows = DB::all('SELECT p.*, c.name AS category_name FROM ' . DB::table('posts') . ' p
-        LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+    $rows = DB::all('SELECT p.* FROM ' . DB::table('posts') . ' p
         WHERE ' . $where . ' ORDER BY p.published_at DESC LIMIT ' . (int)$limit, $params);
     if (count($rows) < $limit) {
         $rows = get_posts(array('limit' => $limit, 'orderby' => 'p.views DESC'));
@@ -1147,11 +1058,6 @@ function ad_slot($position, $class = '')
     }
     $html .= '</div>';
     return $html;
-}
-
-function nav_categories()
-{
-    return get_categories();
 }
 
 /**
@@ -1328,17 +1234,12 @@ function police_link()
 
 /**
  * 导航菜单：默认项（后台没保存自定义菜单时使用）
- * 顺序：首页 → 顶级分类 → 产品中心 → 归档 → 标签 → 友链 → 第一个独立页面
+ * 顺序：首页 → 产品中心 → 归档 → 标签 → 友链 → 第一个独立页面
  */
 function nav_default_items()
 {
     $items = array();
     $items[] = array('type' => 'home', 'ref' => '', 'label' => t('首页'), 'visible' => 1);
-    foreach (nav_categories() as $c) {
-        if ((int)$c['parent_id'] === 0) {
-            $items[] = array('type' => 'category', 'ref' => (string)$c['id'], 'label' => $c['name'], 'visible' => 1);
-        }
-    }
     $items[] = array('type' => 'products', 'ref' => '', 'label' => t('产品中心'), 'visible' => 1);
     $items[] = array('type' => 'archives', 'ref' => '', 'label' => t('归档'), 'visible' => opt_bool('archives_enable', true) ? 1 : 0);
     $items[] = array('type' => 'tags', 'ref' => '', 'label' => t('标签'), 'visible' => opt_bool('tags_enable', true) ? 1 : 0);
@@ -1361,7 +1262,7 @@ function nav_items()
     if (!is_array($arr) || !$arr) {
         return nav_default_items();
     }
-    $allow = array('home', 'category', 'page', 'products', 'archives', 'tags', 'links', 'custom');
+    $allow = array('home', 'page', 'products', 'archives', 'tags', 'links', 'custom');
     $out = array();
     foreach ($arr as $it) {
         if (!is_array($it) || !isset($it['type']) || !in_array($it['type'], $allow, true)) {
@@ -1392,12 +1293,6 @@ function nav_item_resolve($it)
             return array($name !== '' ? $name : t('标签'), site_url('/tags'));
         case 'links':
             return array($name !== '' ? $name : t('友链'), site_url('/links'));
-        case 'category':
-            $c = DB::one('SELECT id, name, slug, parent_id FROM ' . DB::table('categories') . ' WHERE id=? LIMIT 1', array((int)$it['ref']));
-            if (!$c) {
-                return array('', '');
-            }
-            return array($name !== '' ? $name : $c['name'], category_url($c));
         case 'page':
             $p = DB::one('SELECT id, title, slug, type, status, published_at, created_at FROM ' . DB::table('posts') . ' WHERE id=? LIMIT 1', array((int)$it['ref']));
             if (!$p || $p['type'] !== 'page' || $p['status'] !== 'publish') {
@@ -1429,17 +1324,6 @@ function render_menu()
         $p = parse_url($url, PHP_URL_PATH);
         $active = ($p && $p !== '/' && strpos($path, $p) === 0) ? ' active' : ($p === '/' && $path === '/' ? ' active' : '');
         $sub = '';
-        if ($it['type'] === 'category') {
-            $kids = category_children((int)$it['ref']);
-            if ($kids) {
-                $sub = '<ul class="nav-sub">';
-                foreach ($kids as $kid) {
-                    $sub .= '<li><a href="' . e(category_url($kid)) . '">' . e($kid['name']) . '</a></li>';
-                }
-                $sub .= '</ul>';
-                $active .= ' has-sub';
-            }
-        }
         $html .= '<li class="nav-item' . $active . '"><a href="' . e($url) . '">' . e($name) . '</a>' . $sub . '</li>';
     }
     return $html;
@@ -1458,17 +1342,6 @@ function render_menu_mobile()
             continue;
         }
         $html .= '<li><a href="' . e($r[1]) . '">' . e($r[0]) . '</a>';
-        // 手机端把子分类直接铺开：汉堡菜单里没有 hover，二级菜单必须能点到
-        if ($it['type'] === 'category') {
-            $kids = category_children((int)$it['ref']);
-            if ($kids) {
-                $html .= '<ul class="m-sub">';
-                foreach ($kids as $kid) {
-                    $html .= '<li><a href="' . e(category_url($kid)) . '">' . e($kid['name']) . '</a></li>';
-                }
-                $html .= '</ul>';
-            }
-        }
         $html .= '</li>';
     }
     return $html;

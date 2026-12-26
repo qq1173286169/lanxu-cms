@@ -39,7 +39,7 @@ $fieldsMap = array(
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
         'footer_show_brand', 'footer_brand_title', 'footer_show_brand_text', 'footer_brand_text',
         'footer_show_copyright', 'footer_copyright', 'footer_show_quicknav', 'footer_quicknav_title', 'footer_quick_links',
-        'footer_show_categories', 'footer_categories_title', 'footer_show_language', 'footer_show_privacy',
+        'footer_show_language', 'footer_show_privacy',
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
         'grayscale_mode', 'grayscale_dates', 'default_cover',
@@ -90,21 +90,21 @@ $fieldsMap = array(
         'shop_pay_wechat', 'shop_wechat_appid', 'shop_wechat_mchid', 'shop_wechat_serial', 'shop_wechat_private', 'shop_wechat_apiv3',
         'shop_pay_qr', 'shop_pay_qr_img', 'shop_pay_note'),
     'review' => array('review_enable', 'review_action', 'review_words', 'report_enable', 'report_email'),
-    'home' => array('home_order', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
+    'home' => array('home_order', 'home_hero_on', 'home_latest_on', 'home_products_on', 'home_tags_on', 'home_html_on', 'home_html_block'),
 );
 $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 'seo_jsonld', 'cache_enable', 'page_cache_enable',
     'cdn_enable', 'cdn_uploads', 'cdn_apply_admin', 'asset_minify', 'pwa_enable', 'force_https', 'csrf_enable', 'csp_enable', 'image_webp', 'img_optimize', 'img_strip_meta', 'email_verify_register', 'email_verify_logout', 'email_verify_reset',
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
     'review_enable', 'report_enable', 'mail_enable', 'mail_fallback', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_categories', 'footer_show_language', 'footer_show_privacy',
+    'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_language', 'footer_show_privacy',
     'pwa_update_tip', 'pwa_pull_refresh',
     'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'cookie_more_enable', 'asset_minify_css', 'asset_minify_js',
     'jijian_enable',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
     'shop_pay_alipay', 'shop_pay_wechat', 'shop_pay_qr',
-    'home_hero_on', 'home_latest_on', 'home_products_on', 'home_cats_on', 'home_tags_on', 'home_html_on',
+    'home_hero_on', 'home_latest_on', 'home_products_on', 'home_tags_on', 'home_html_on',
     'footer_show_sitemap', 'footer_show_rss', 'rss_enable',
     'chat_enable', 'lite_prompt_enable', 'lite_enable', 'lite_auto',
     'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable', 'translate_google_enable');
@@ -455,9 +455,6 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_text('footer_quicknav_title', t('快速导航标题'), t('例如「快速导航」「站内入口」'), 'text', '快速导航'); ?>
           <?php sf_area('footer_quick_links', t('快速导航链接'), t('每行一条，格式：名称|链接。例如：关于本站|/about；站内链接可只写 /about，站外写完整 https://'), 4); ?>
           <hr style="border:0;border-top:1px dashed #e5eaf2;margin:14px 0">
-          <?php sf_check('footer_show_categories', t('显示分类栏'), t('默认关闭；开启后只显示前 6 个分类')); ?>
-          <?php sf_text('footer_categories_title', t('分类栏标题'), t('例如「分类」「栏目」'), 'text', '分类'); ?>
-          <hr style="border:0;border-top:1px dashed #e5eaf2;margin:14px 0">
           <div class="form-row">
             <?php sf_check('footer_show_sitemap', t('显示网站地图入口'), t('页脚与侧栏的 sitemap.xml / sitemap.html 链接')); ?>
             <?php sf_check('footer_show_rss', t('显示 RSS 订阅入口'), t('页脚与侧栏的 rss.xml 链接')); ?>
@@ -551,7 +548,7 @@ function sf_upload($key, $label, $hint = '')
           </div>
           <div class="form-row">
             <?php sf_select('ui_sidebar', t('侧边栏位置'), array('right' => t('右侧（默认）'), 'left' => t('左侧'), 'none' => t('不显示')), t('手机上侧边栏始终自动收到底部')); ?>
-            <?php sf_check('ui_sticky_header', t('顶部导航吸顶'), t('滚动时导航固定在顶部，方便随时跳转分类')); ?>
+            <?php sf_check('ui_sticky_header', t('顶部导航吸顶'), t('滚动时导航固定在顶部，方便随时跳转栏目')); ?>
           </div>
           <div class="hint"><?php echo t('想加自定义 CSS/JS，到「⑫ 自定义代码」里填，会覆盖这里的基础变量。'); ?></div>
           <?php sf_check('allow_register', t('开放前台注册'), t('关闭后仅保留第三方登录与后台创建账号')); ?>
@@ -583,7 +580,7 @@ function sf_upload($key, $label, $hint = '')
           <?php sf_text('seo_home_title', t('首页 SEO 标题'), t('留空则使用「站点名称 + 副标题」')); ?>
           <?php sf_area('seo_home_desc', t('首页描述 Description'), t('建议 80-160 字，包含核心业务关键词'), 3); ?>
           <?php sf_text('seo_home_keywords', t('首页关键词')); ?>
-          <div class="hint"><?php echo t('每篇文章可在编辑页单独设置 TDK；分类也支持独立 TDK。'); ?></div>
+          <div class="hint"><?php echo t('每篇文章可在编辑页单独设置 TDK。'); ?></div>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('结构化与索引'); ?></h2></div>
@@ -983,7 +980,7 @@ FLUSH PRIVILEGES;</pre>
               '' => '无后缀：/post/hello-world（默认）',
               '.html' => '.html：/post/hello-world.html（伪静态更像静态页）',
               '.htm' => '.htm：/post/hello-world.htm',
-          ), t('页面、产品页也会一起使用该后缀；分类、标签、归档地址不受影响。')); ?>
+          ), t('页面、产品页也会一起使用该后缀；标签、归档地址不受影响。')); ?>
           <div class="hint" style="line-height:1.9;margin-top:6px">
             <strong><?php echo t('实时预览：'); ?></strong><code id="permPreview"><?php echo e(post_permalink_path(array('id' => 42, 'slug' => 'hello-world', 'type' => 'post', 'published_at' => date('Y-m-d H:i:s')))); ?></code>
             <br><?php echo t('下方 Nginx / Apache 规则是「全部交给 index.php」的通用写法，切换结构或后缀都不需要改服务器配置。'); ?>
@@ -1054,7 +1051,7 @@ FLUSH PRIVILEGES;</pre>
           <div class="card-head"><h2><?php echo t('互动与推荐'); ?></h2></div>
           <?php sf_check('likes_enable', t('点赞按钮'), t('访客可对文章点赞，同一浏览器 24 小时内只计一次')); ?>
           <?php sf_check('share_enable', t('分享按钮'), t('提供复制链接、分享到微博 / QQ 的入口')); ?>
-          <?php sf_check('related_enable', t('文末相关推荐'), t('按分类与标签自动推荐 4 篇相关文章，提升站内停留时长')); ?>
+          <?php sf_check('related_enable', t('文末相关推荐'), t('按标签自动推荐 4 篇相关文章，提升站内停留时长')); ?>
           <?php sf_check('pwa_bar', t('底部「安装到桌面」提示条'), t('支持安装的浏览器首次访问时提示安装，访客关闭后不再弹出')); ?>
         </div>
         <div class="card" style="box-shadow:none">
@@ -1304,13 +1301,12 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_check('home_hero_on', t('首屏焦点'), t('顶部大图 + 两篇推荐，视觉冲击最强，建议保留')); ?>
           <?php sf_check('home_latest_on', t('最新文章列表'), t('按发布时间倒序，带分页，首页主体')); ?>
           <?php sf_check('home_products_on', t('产品推荐'), t('取 4 个产品展示，适合有产品展示/销售的站点')); ?>
-          <?php sf_check('home_cats_on', t('分类导航卡片'), t('把分类做成卡片，适合内容分类清晰的站点')); ?>
           <?php sf_check('home_tags_on', t('标签云'), t('展示最近 30 个标签，利于站内互链和收录')); ?>
           <?php sf_check('home_html_on', t('自定义 HTML 区块'), t('可放公告、活动、广告代码、备案信息等任意 HTML')); ?>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('区块顺序'); ?></h2></div>
-          <?php sf_text('home_order', t('顺序（英文逗号分隔）'), t('可选值：hero=首屏焦点、latest=最新文章、products=产品、cats=分类、tags=标签、html=自定义。例：hero,latest,products,cats,tags,html；写错的值会被自动忽略'), 'text', 'hero,latest,products,cats,tags,html'); ?>
+          <?php sf_text('home_order', t('顺序（英文逗号分隔）'), t('可选值：hero=首屏焦点、latest=最新文章、products=产品、tags=标签、html=自定义。例：hero,latest,products,tags,html；写错的值会被自动忽略'), 'text', 'hero,latest,products,tags,html'); ?>
           <?php sf_area('home_html_block', t('自定义 HTML 内容'), t('支持任意 HTML（含广告联盟代码、视频 iframe）。为安全起见不要粘贴来源不明的脚本'), 6); ?>
         </div>
 

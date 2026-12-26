@@ -133,6 +133,7 @@ $certSha256 = !empty($__buildResult['cert']['sha256']) ? $__buildResult['cert'][
       <span>原生 WebView</span>
       <span>无第三方 SDK</span>
       <span>消息通知</span>
+      <span>3 条可换提示音</span>
       <span>隐私政策首启确认</span>
     </div>
   </div>
@@ -322,6 +323,8 @@ $certSha256 = !empty($__buildResult['cert']['sha256']) ? $__buildResult['cert'][
         <div class="app-tip">
           · 首次启动隐私政策，同意后才加载网页<br>
           · 站内私信通知：前台 60 秒、后台约 15 分钟检查一次<br>
+          · 消息页 / 个人中心右下角小铃铛：声音开关 + 默认 / 清脆 / 叮咚 / 轻柔 / 静音<br>
+          · 用户在个人中心「消息提醒」里关闭后，App 与网站都不再弹私信通知<br>
           · 手机上传图片、附件下载、外部链接跳系统浏览器<br>
           · 不接入第三方统计 / 广告 / 推送 SDK<br>
           · 系统返回键优先网页后退

@@ -492,20 +492,308 @@
   }
 
   /* ---------- 表格 / 视频 ---------- */
-  function insertTable() {
-    var rows = parseInt(prompt('表格行数（含表头）', '3'), 10) || 3;
-    var cols = parseInt(prompt('表格列数', '3'), 10) || 3;
-    var html = '<table><thead><tr>';
-    for (var c = 0; c < cols; c++) html += '<th>表头' + (c + 1) + '</th>';
-    html += '</tr></thead><tbody>';
-    for (var r = 1; r < rows; r++) {
-      html += '<tr>';
-      for (var n = 0; n < cols; n++) html += '<td>内容</td>';
+  var tableModal = document.getElementById('edTableModal');
+  var tablePreview = document.getElementById('edTablePreview');
+  var tableRows = document.getElementById('edTableRows');
+  var tableCols = document.getElementById('edTableCols');
+  var tableHeader = document.getElementById('edTableHeader');
+  var tableAlign = document.getElementById('edTableAlign');
+  var tableStyle = document.getElementById('edTableStyle');
+  var tableTools = document.getElementById('edTableTools');
+  var activeTableCell = null;
+
+  function tableNumber(input, min, max, fallback) {
+    var n = parseInt(input && input.value ? input.value : fallback, 10);
+    if (isNaN(n)) n = fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function tableCellStyle(style) {
+    if (style === 'simple') return 'border:0;border-bottom:1px solid #dbe3ee;padding:8px 10px';
+    return 'border:1px solid #dbe3ee;padding:8px 10px';
+  }
+
+  function buildTableHtml(rows, cols, header, align, style) {
+    var cellStyle = tableCellStyle(style);
+    var html = '<table class="table table-' + esc(style) + '" style="width:100%;border-collapse:collapse;text-align:' + esc(align) + '">';
+    if (header) {
+      html += '<thead><tr>';
+      for (var c = 0; c < cols; c++) html += '<th style="' + cellStyle + ';background:#f1f5f9;font-weight:700">表头 ' + (c + 1) + '</th>';
+      html += '</tr></thead>';
+    }
+    html += '<tbody>';
+    var bodyRows = header ? Math.max(0, rows - 1) : rows;
+    for (var r = 0; r < bodyRows; r++) {
+      var zebra = style === 'zebra' && (r % 2 === 1) ? 'background:#f8fafc;' : '';
+      html += '<tr' + (zebra ? ' style="' + zebra + '"' : '') + '>';
+      for (var n = 0; n < cols; n++) html += '<td style="' + cellStyle + '">&nbsp;</td>';
       html += '</tr>';
     }
-    html += '</tbody></table><p><br></p>';
-    insertHtml(html);
+    html += '</tbody></table>';
+    return html;
   }
+
+  function renderTablePreview() {
+    if (!tablePreview) return;
+    var rows = tableNumber(tableRows, 2, 20, 3);
+    var cols = tableNumber(tableCols, 1, 10, 3);
+    var header = !!(tableHeader && tableHeader.checked);
+    var style = tableStyle ? tableStyle.value : 'grid';
+    var html = buildTableHtml(rows, cols, header, 'left', style);
+    // 预览使用固定尺寸，不把用户未确认的表格塞进正文
+    tablePreview.innerHTML = html.replace('<table ', '<table style="font-size:12px" ');
+  }
+
+  function openTableModal() {
+    if (!tableModal) return;
+    // 弹窗里的输入框会抢走焦点，先把编辑区选区记下来，插入时才不会跑到文首/文末
+    rememberRange();
+    if (tableRows) tableRows.value = '3';
+    if (tableCols) tableCols.value = '3';
+    if (tableHeader) tableHeader.checked = true;
+    if (tableAlign) tableAlign.value = 'left';
+    if (tableStyle) tableStyle.value = 'grid';
+    renderTablePreview();
+    tableModal.hidden = false;
+    document.body.classList.add('editor-lock');
+  }
+
+  function closeTableModal() {
+    if (tableModal) tableModal.hidden = true;
+    document.body.classList.remove('editor-lock');
+  }
+
+  function insertTable() {
+    if (!tableModal) {
+      // 极端情况下弹窗被主题移除，仍给一个可用的默认表格，而不是弹 prompt
+      insertHtml(buildTableHtml(3, 3, true, 'left', 'grid') + '<p><br></p>');
+      return;
+    }
+    if (tableRows) tableRows.value = String(tableNumber(tableRows, 2, 20, 3));
+    if (tableCols) tableCols.value = String(tableNumber(tableCols, 1, 10, 3));
+    var html = buildTableHtml(
+      tableNumber(tableRows, 2, 20, 3),
+      tableNumber(tableCols, 1, 10, 3),
+      !!(tableHeader && tableHeader.checked),
+      tableAlign ? tableAlign.value : 'left',
+      tableStyle ? tableStyle.value : 'grid'
+    );
+    closeTableModal();
+    insertHtml('<p><br></p>' + html + '<p><br></p>');
+  }
+
+  [tableRows, tableCols, tableHeader, tableAlign, tableStyle].forEach(function (el) {
+    if (el) {
+      el.addEventListener('input', renderTablePreview);
+      el.addEventListener('change', renderTablePreview);
+    }
+  });
+  if (tableModal) {
+    tableModal.addEventListener('click', function (e) {
+      if (e.target.closest('[data-table-close]')) closeTableModal();
+    });
+  }
+  var tableInsert = document.getElementById('edTableInsert');
+  if (tableInsert) tableInsert.addEventListener('click', insertTable);
+
+  /* 点击表格单元格后出现浮动工具条：增删行列、表头、对齐、删表 */
+  function cellFromNode(node) {
+    if (!node) return null;
+    if (node.nodeType === 3) node = node.parentNode;
+    if (!node || !node.closest) return null;
+    var cell = node.closest('td,th');
+    return cell && area.contains(cell) ? cell : null;
+  }
+
+  function hideTableTools() {
+    if (tableTools) tableTools.hidden = true;
+    activeTableCell = null;
+  }
+
+  function showTableTools(cell) {
+    if (!tableTools) return;
+    activeTableCell = cell;
+    var table = cell.closest('table');
+    if (!table) return;
+    tableTools.hidden = false;
+    var r = table.getBoundingClientRect();
+    var left = Math.max(8, r.left);
+    var top = r.top - 42;
+    if (top < 8) top = r.top + 8;
+    tableTools.style.left = left + 'px';
+    tableTools.style.top = top + 'px';
+  }
+
+  function activeTable() {
+    return activeTableCell ? activeTableCell.closest('table') : null;
+  }
+
+  function tableAddRow(after) {
+    var table = activeTable();
+    if (!table || !activeTableCell) return;
+    var row = activeTableCell.parentNode;
+    var tbody = table.tBodies[0];
+    if (!tbody) {
+      tbody = document.createElement('tbody');
+      table.appendChild(tbody);
+    }
+    var at = row.parentNode === tbody ? row.sectionRowIndex + (after ? 1 : 0) : 0;
+    var newRow = tbody.insertRow(at);
+    var cols = table.rows[0] ? table.rows[0].cells.length : 1;
+    // 新行永远放进 tbody，即使当前选中的是表头也不会造出非法的 <thead><td>
+    for (var i = 0; i < cols; i++) {
+      var cell = document.createElement('td');
+      cell.innerHTML = '&nbsp;';
+      newRow.appendChild(cell);
+    }
+    activeTableCell = newRow.cells[0] || null;
+    sync();
+    refreshState();
+    if (activeTableCell) showTableTools(activeTableCell);
+  }
+
+  function tableAddCol(after) {
+    var table = activeTable();
+    if (!table || !activeTableCell) return;
+    var at = activeTableCell.cellIndex + (after ? 1 : 0);
+    Array.prototype.slice.call(table.rows).forEach(function (row) {
+      var tag = row.cells.length && row.cells[0].tagName === 'TH' ? 'th' : 'td';
+      var cell = document.createElement(tag);
+      cell.innerHTML = '&nbsp;';
+      row.insertBefore(cell, row.cells[at] || null);
+    });
+    activeTableCell = table.rows[0] && table.rows[0].cells[at] ? table.rows[0].cells[at] : activeTableCell;
+    sync();
+    refreshState();
+    if (activeTableCell) showTableTools(activeTableCell);
+  }
+
+  function tableToggleHead() {
+    var table = activeTable();
+    if (!table || !table.rows.length) return;
+    var first = table.rows[0];
+    var isHead = first.parentNode.tagName === 'THEAD' || (first.cells[0] && first.cells[0].tagName === 'TH');
+    var tbody = table.tBodies[0];
+    if (!tbody) {
+      tbody = document.createElement('tbody');
+      table.appendChild(tbody);
+    }
+    if (isHead) {
+      Array.prototype.slice.call(first.cells).forEach(function (cell) {
+        var td = document.createElement('td');
+        td.innerHTML = cell.innerHTML;
+        first.replaceChild(td, cell);
+      });
+      if (first.parentNode.tagName === 'THEAD') {
+        var thead = first.parentNode;
+        tbody.insertBefore(first, tbody.rows[0] || null);
+        if (!thead.rows.length) thead.parentNode.removeChild(thead);
+      }
+    } else {
+      var thead = table.tHead;
+      if (!thead) {
+        thead = document.createElement('thead');
+        table.insertBefore(thead, table.firstChild);
+      }
+      Array.prototype.slice.call(first.cells).forEach(function (cell) {
+        var th = document.createElement('th');
+        th.innerHTML = cell.innerHTML;
+        th.style.background = '#f1f5f9';
+        th.style.fontWeight = '700';
+        first.replaceChild(th, cell);
+      });
+      thead.appendChild(first);
+    }
+    activeTableCell = table.rows[0] && table.rows[0].cells[0] ? table.rows[0].cells[0] : null;
+    sync();
+    refreshState();
+    if (activeTableCell) showTableTools(activeTableCell);
+  }
+
+  function tableDeleteRow() {
+    var table = activeTable();
+    if (!table || !activeTableCell) return;
+    var row = activeTableCell.parentNode;
+    if (table.rows.length <= 1) {
+      table.parentNode.removeChild(table);
+      hideTableTools();
+    } else {
+      row.parentNode.removeChild(row);
+      activeTableCell = table.rows[0] && table.rows[0].cells[0] ? table.rows[0].cells[0] : null;
+      sync();
+      refreshState();
+      if (activeTableCell) showTableTools(activeTableCell); else hideTableTools();
+    }
+    sync();
+    refreshState();
+  }
+
+  function tableDeleteCol() {
+    var table = activeTable();
+    if (!table || !activeTableCell) return;
+    var at = activeTableCell.cellIndex;
+    if ((table.rows[0] ? table.rows[0].cells.length : 0) <= 1) {
+      table.parentNode.removeChild(table);
+      hideTableTools();
+      sync();
+      refreshState();
+      return;
+    }
+    Array.prototype.slice.call(table.rows).forEach(function (row) {
+      if (row.cells[at]) row.removeChild(row.cells[at]);
+    });
+    activeTableCell = table.rows[0] && table.rows[0].cells[Math.min(at, table.rows[0].cells.length - 1)] || null;
+    sync();
+    refreshState();
+    if (activeTableCell) showTableTools(activeTableCell); else hideTableTools();
+  }
+
+  if (tableTools) {
+    tableTools.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    tableTools.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-table-act]');
+      if (!b) return;
+      var act = b.getAttribute('data-table-act');
+      if (act === 'row-above') tableAddRow(false);
+      else if (act === 'row-below') tableAddRow(true);
+      else if (act === 'col-left') tableAddCol(false);
+      else if (act === 'col-right') tableAddCol(true);
+      else if (act === 'row-del') tableDeleteRow();
+      else if (act === 'col-del') tableDeleteCol();
+      else if (act === 'head') tableToggleHead();
+      else if (act === 'align-left' || act === 'align-center' || act === 'align-right') {
+        var table = activeTable();
+        if (table) {
+          table.style.textAlign = act.replace('align-', '');
+          sync();
+          refreshState();
+        }
+      } else if (act === 'table-del') {
+        var table2 = activeTable();
+        if (table2 && table2.parentNode) {
+          table2.parentNode.removeChild(table2);
+          hideTableTools();
+          sync();
+          refreshState();
+        }
+      }
+    });
+  }
+
+  area.addEventListener('click', function (e) {
+    var cell = cellFromNode(e.target);
+    if (cell) showTableTools(cell);
+    else hideTableTools();
+  });
+  document.addEventListener('click', function (e) {
+    if (!tableTools || tableTools.hidden) return;
+    if (e.target.closest && (e.target.closest('#edTableTools') || e.target.closest('table'))) return;
+    hideTableTools();
+  });
+  // 页面滚动后工具条会悬在旧位置，直接收起，下一次点单元格再出现
+  window.addEventListener('scroll', function () {
+    if (tableTools && !tableTools.hidden) hideTableTools();
+  }, true);
 
   function insertVideo() {
     var vurl = prompt('输入视频地址：支持 mp4/webm 直链，或 B 站 / YouTube / 腾讯视频 / 优酷的播放页或嵌入地址', 'https://');
@@ -761,7 +1049,10 @@
     document.body.classList.toggle('editor-lock', box.classList.contains('fullscreen'));
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && box.classList.contains('fullscreen')) toggleFull();
+    if (e.key === 'Escape') {
+      if (tableModal && !tableModal.hidden) { closeTableModal(); return; }
+      if (box.classList.contains('fullscreen')) toggleFull();
+    }
   });
 
   /* ---------- 可视化 / 源码切换 ---------- */

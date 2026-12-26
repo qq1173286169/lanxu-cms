@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.9.0');
+define('APP_VERSION', '2.0.0');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -355,6 +355,10 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             }
             if (!has_col('users', 'login_lock_minutes')) {
                 DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `login_lock_minutes` int(11) NOT NULL DEFAULT 0");
+            }
+            // v2.0.0：用户可自行关闭站内私信提醒（消息仍保留在消息中心，只是不再弹通知）
+            if (!has_col('users', 'notify_message')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `notify_message` tinyint(1) NOT NULL DEFAULT 1");
             }
             DB::pdo()->exec("UPDATE " . DB::raw('users') . " SET `role`='subscriber' WHERE `role`='user' OR `role`=''");
             // v1.5.0 默认开启 HTML 极致压缩与 CSS/JS 压缩混淆（后台仍可关）

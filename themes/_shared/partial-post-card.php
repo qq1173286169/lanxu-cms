@@ -21,7 +21,6 @@ $__hl = isset($hl) ? $hl : '';
     </h3>
     <p class="excerpt"><?php echo $__hl !== '' ? highlight(excerpt($p, 110), $__hl) : e(excerpt($p, 110)); ?></p>
     <div class="meta">
-      <?php if (!empty($p['category_name'])): ?><a class="cat" href="<?php echo e(category_url(array('slug' => $p['category_slug']))); ?>"><?php echo e($p['category_name']); ?></a><?php endif; ?>
       <span><?php echo date_fmt($p['published_at']); ?></span>
       <span><?php echo t('%s 阅读', array(reading_time($p['content']))); ?></span>
       <span>👁 <?php echo int_compact($p['views']); ?></span>

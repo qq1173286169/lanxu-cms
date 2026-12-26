@@ -27,8 +27,6 @@ return array(
     'footer_show_quicknav' => '0',
     'footer_quicknav_title' => '快速导航',
     'footer_quick_links' => '',
-    'footer_show_categories' => '0',
-    'footer_categories_title' => '分类',
     'footer_show_language' => '1',
     // 语言包缺失词条时可选调用 Google 官方翻译；可为官方域名指定 IP，不做全局 hosts/代理
     'translate_google_enable' => '0',
@@ -337,7 +335,6 @@ return array(
     'home_hero_on' => '1',
     'home_latest_on' => '1',
     'home_products_on' => '0',
-    'home_cats_on' => '0',
     'home_tags_on' => '0',
     'home_html_on' => '0',
     'home_html_block' => '',

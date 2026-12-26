@@ -87,9 +87,6 @@ if ($__lcp !== '') {
   <div class="cat-nav">
     <div class="container cat-nav-inner">
       <a href="<?php echo e(site_url('/')); ?>" class="cat-nav-home"><?php echo t('首页'); ?></a>
-      <?php foreach (get_categories() as $__c): ?>
-        <a href="<?php echo e(category_url($__c)); ?>"><?php echo e($__c['name']); ?></a>
-      <?php endforeach; ?>
       <a href="<?php echo e(site_url('/products')); ?>"><?php echo t('产品'); ?></a>
     </div>
   </div>

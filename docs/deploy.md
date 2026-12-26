@@ -350,7 +350,7 @@ chmod +x /usr/local/bin/moyu-backup.sh
 
 - [ ] 已删除 `/install` 目录，`config/config.php` 权限 640
 - [ ] 后台「站点地址」为 https 正式域名，末尾无斜杠
-- [ ] 内页、分类、标签、搜索、sitemap.xml、sitemap.html、rss.xml 均可访问
+- [ ] 内页、标签、搜索、sitemap.xml、sitemap.html、rss.xml 均可访问
 - [ ] 后台开启强制 HTTPS、登录失败锁定、IP 白名单（可选）
 - [ ] 上传一张图片，确认 `/uploads/` 可访问且无法执行 PHP
 - [ ] 开启缓存后响应头出现 `X-Cache: HIT`，发文后自动失效

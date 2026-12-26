@@ -57,7 +57,6 @@ if (get_val('action') === 'delete') {
 
 $kw = get_val('keyword');
 $status = get_val('status');
-$cat = (int)get_val('cat');
 $page = max(1, (int)get_val('page', 1));
 $per = 20;
 $where = array('p.type=?');
@@ -71,14 +70,9 @@ if ($status !== '') {
     $where[] = 'p.status=?';
     $params[] = $status;
 }
-if ($cat > 0) {
-    $where[] = 'p.category_id=?';
-    $params[] = $cat;
-}
 $w = implode(' AND ', $where);
 $total = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE ' . $w, $params);
-$rows = DB::all('SELECT p.*, c.name AS category_name FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id WHERE ' . $w . ' ORDER BY p.is_top DESC, p.published_at DESC, p.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
-$cats = get_categories();
+$rows = DB::all('SELECT p.* FROM ' . DB::table('posts') . ' p WHERE ' . $w . ' ORDER BY p.is_top DESC, p.published_at DESC, p.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
 // 产品列表额外显示价格、库存、已售（一次分组查询，不按行查）
 $sales = array();
 if ($type === 'product' && $rows) {
@@ -88,7 +82,7 @@ if ($type === 'product' && $rows) {
     $rs = DB::all('SELECT post_id, SUM(qty) AS q FROM ' . DB::table('orders') . " WHERE post_id IN (" . $in . ") AND status IN ('paid','shipped','done') GROUP BY post_id");
     foreach ($rs as $x) { $sales[(int)$x['post_id']] = (int)$x['q']; }
 }
-$baseUrl = admin_url('p=posts&type=' . $type . ($kw ? '&keyword=' . urlencode($kw) : '') . ($status ? '&status=' . $status : '') . ($cat ? '&cat=' . $cat : ''));
+$baseUrl = admin_url('p=posts&type=' . $type . ($kw ? '&keyword=' . urlencode($kw) : '') . ($status ? '&status=' . $status : ''));
 $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面') : t('文章'));
 ?>
 <div class="card">
@@ -113,14 +107,8 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
         <option value="draft" <?php echo $status === 'draft' ? 'selected' : ''; ?>><?php echo t('草稿'); ?></option>
         <option value="private" <?php echo $status === 'private' ? 'selected' : ''; ?>><?php echo t('私密'); ?></option>
       </select>
-      <select name="cat">
-        <option value="0"><?php echo t('全部分类'); ?></option>
-        <?php foreach ($cats as $c): ?>
-          <option value="<?php echo (int)$c['id']; ?>" <?php echo $cat === (int)$c['id'] ? 'selected' : ''; ?>><?php echo e($c['name']); ?></option>
-        <?php endforeach; ?>
-      </select>
       <button class="btn" type="submit"><?php echo t('筛选'); ?></button>
-      <?php if ($kw || $status || $cat): ?><a class="btn" href="<?php echo e(admin_url('p=posts&type=' . $type)); ?>"><?php echo t('重置'); ?></a><?php endif; ?>
+      <?php if ($kw || $status): ?><a class="btn" href="<?php echo e(admin_url('p=posts&type=' . $type)); ?>"><?php echo t('重置'); ?></a><?php endif; ?>
     </form>
   </div>
 
@@ -145,7 +133,6 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
           <tr>
             <th style="width:32px"><input type="checkbox" onclick="document.querySelectorAll('.rowck').forEach(c=>c.checked=this.checked)"></th>
             <th><?php echo t('标题'); ?></th>
-            <th><?php echo t('分类'); ?></th>
             <?php if ($type === 'product'): ?><th><?php echo t('价格 / 库存 / 已售'); ?></th><?php endif; ?>
             <th><?php echo t('状态'); ?></th>
             <th><?php echo t('浏览'); ?></th>
@@ -155,7 +142,7 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
         </thead>
         <tbody>
         <?php if (!$rows): ?>
-          <tr><td colspan="<?php echo $type === 'product' ? 8 : 7; ?>" class="empty"><?php echo t('暂无内容，点击右上角新增。'); ?></td></tr>
+          <tr><td colspan="<?php echo $type === 'product' ? 7 : 6; ?>" class="empty"><?php echo t('暂无内容，点击右上角新增。'); ?></td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
           <tr>
@@ -169,7 +156,6 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
                 </div>
               </div>
             </td>
-            <td><?php echo e($r['category_name'] ? $r['category_name'] : '—'); ?></td>
             <?php if ($type === 'product'): ?>
             <td>
               <strong>¥<?php echo number_format((float)(isset($r['price']) ? $r['price'] : 0), 2); ?></strong>

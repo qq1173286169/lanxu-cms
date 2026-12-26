@@ -316,6 +316,7 @@ class AppBuilder
             $root . '/app/src/main/res/values',
             $root . '/app/src/main/res/xml',
             $root . '/app/src/main/res/drawable',
+            $root . '/app/src/main/res/raw',
             $root . '/app/src/main/res/mipmap-xxxhdpi',
             $root . '/gradle/wrapper',
         );
@@ -335,6 +336,13 @@ class AppBuilder
         $icon = self::iconBytes($cfg);
         if (file_put_contents($root . '/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png', $icon) === false) {
             throw new Exception(t('写入 App 图标失败'));
+        }
+
+        // v2.0.0：内置 3 条自研提示音，用户可在 App 内选择；不引入第三方音频或推送 SDK
+        foreach (self::notificationSounds() as $soundName => $soundBytes) {
+            if (file_put_contents($root . '/app/src/main/res/raw/' . $soundName, $soundBytes) === false) {
+                throw new Exception(t('写入 App 提示音失败'));
+            }
         }
 
         $javaMain = self::mainActivityJava($cfg);
@@ -608,7 +616,13 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
@@ -674,8 +688,27 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
         }
+        // 仅暴露“打开消息提醒设置”一个方法；不暴露文件、账号或任意 URL 能力
+        webView.addJavascriptInterface(new NativeBridge(), "LanxuApp");
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (url == null) {
+                    return;
+                }
+                // 只在消息/个人中心页注入一个轻量小铃铛，避免每页都出现悬浮按钮
+                if (url.contains("/messages") || url.contains("/profile")) {
+                    String js = "(function(){if(document.getElementById('lanxuNotifyBell'))return;"
+                            + "var b=document.createElement('button');b.id='lanxuNotifyBell';b.type='button';"
+                            + "b.innerHTML='🔔';b.title='消息提醒设置';"
+                            + "b.style.cssText='position:fixed;right:18px;bottom:22px;z-index:99999;width:46px;height:46px;border:0;border-radius:50%;background:#2563eb;color:#fff;font-size:20px;line-height:46px;text-align:center;box-shadow:0 8px 24px rgba(37,99,235,.35);cursor:pointer';"
+                            + "b.onclick=function(){try{LanxuApp.openNotificationSettings()}catch(e){}};"
+                            + "document.body.appendChild(b);})();";
+                    view.evaluateJavascript(js, null);
+                }
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return handleUrl(request.getUrl().toString());
@@ -816,14 +849,99 @@ public class MainActivity extends Activity {
     }
 
     private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            NotificationChannel ch = new NotificationChannel(
-                    AppNotify.CHANNEL_ID, "站内消息", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("好友私信与站内留言提醒");
-            ch.enableVibration(true);
-            nm.createNotificationChannel(ch);
+        AppNotify.ensureChannel(this, AppNotify.channelKey(this));
+    }
+
+    /** 网页只可通过 LanxuApp.openNotificationSettings() 打开原生设置，不暴露其他能力 */
+    public class NativeBridge {
+        @android.webkit.JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    showNotificationSettings();
+                }
+            });
         }
+    }
+
+    private void showNotificationSettings() {
+        final SharedPreferences sp = getSharedPreferences("lanxu_app", MODE_PRIVATE);
+        final boolean[] soundOn = {sp.getBoolean("notify_sound", true)};
+        final String[] soundKey = {sp.getString("notify_sound_key", "default")};
+        final String[] keys = AppNotify.SOUND_KEYS;
+        final String[] labels = AppNotify.SOUND_LABELS;
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(getResources().getDisplayMetrics().density * 18);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView tip = new TextView(this);
+        tip.setText("声音只用于站内私信提醒；关闭后仍会收到通知，但不会响铃。\n选择声音时会自动试听。");
+        tip.setTextSize(13);
+        tip.setTextColor(Color.parseColor("#64748b"));
+        box.addView(tip);
+
+        final CheckBox sound = new CheckBox(this);
+        sound.setText("声音提醒");
+        sound.setChecked(soundOn[0]);
+        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cbLp.topMargin = (int)(getResources().getDisplayMetrics().density * 12);
+        box.addView(sound, cbLp);
+
+        TextView label = new TextView(this);
+        label.setText("提示音");
+        label.setTextSize(13);
+        label.setTextColor(Color.parseColor("#334155"));
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelLp.topMargin = (int)(getResources().getDisplayMetrics().density * 12);
+        box.addView(label, labelLp);
+
+        final RadioGroup group = new RadioGroup(this);
+        group.setOrientation(RadioGroup.VERTICAL);
+        int checked = 0;
+        for (int i = 0; i < keys.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(labels[i]);
+            rb.setId(1000 + i);
+            group.addView(rb);
+            if (keys[i].equals(soundKey[0])) {
+                checked = i;
+            }
+        }
+        group.check(1000 + checked);
+        group.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(RadioGroup g, int id) {
+                int idx = id - 1000;
+                if (idx >= 0 && idx < keys.length) {
+                    soundKey[0] = keys[idx];
+                    if (sound.isChecked()) {
+                        AppNotify.preview(MainActivity.this, keys[idx]);
+                    }
+                }
+            }
+        });
+        box.addView(group);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("消息提醒设置");
+        b.setView(scroll);
+        b.setPositiveButton("保存", new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface dialog, int which) {
+                soundOn[0] = sound.isChecked();
+                sp.edit().putBoolean("notify_sound", soundOn[0])
+                        .putString("notify_sound_key", soundKey[0]).apply();
+                AppNotify.ensureChannel(MainActivity.this, AppNotify.channelKey(MainActivity.this));
+                Toast.makeText(MainActivity.this, "提醒设置已保存", Toast.LENGTH_SHORT).show();
+            }
+        });
+        b.setNegativeButton("取消", null);
+        b.show();
     }
 
     private void requestNotificationPermission() {
@@ -916,6 +1034,7 @@ JAVA;
 package {{PACKAGE}};
 
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -923,6 +1042,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.webkit.CookieManager;
 
@@ -934,10 +1058,97 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public final class AppNotify {
-    public static final String CHANNEL_ID = "lanxu_messages";
+    public static final String[] SOUND_KEYS = {"default", "chime", "ding", "soft", "silent"};
+    public static final String[] SOUND_LABELS = {"默认提示音", "清脆", "叮咚", "轻柔", "静音"};
     private static final int NOTIFY_ID = 7301;
 
     private AppNotify() {
+    }
+
+    public static String channelKey(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences("lanxu_app", Context.MODE_PRIVATE);
+        if (!sp.getBoolean("notify_sound", true)) {
+            return "silent";
+        }
+        String key = sp.getString("notify_sound_key", "default");
+        for (String k : SOUND_KEYS) {
+            if (k.equals(key)) {
+                return key;
+            }
+        }
+        return "default";
+    }
+
+    private static String channelId(String key) {
+        return "lanxu_messages_" + key;
+    }
+
+    private static String soundLabel(String key) {
+        for (int i = 0; i < SOUND_KEYS.length; i++) {
+            if (SOUND_KEYS[i].equals(key)) {
+                return SOUND_LABELS[i];
+            }
+        }
+        return SOUND_LABELS[0];
+    }
+
+    public static Uri soundUri(Context ctx, String key) {
+        if ("silent".equals(key)) {
+            return null;
+        }
+        if ("chime".equals(key)) {
+            return Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.lanxu_chime);
+        }
+        if ("ding".equals(key)) {
+            return Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.lanxu_ding);
+        }
+        if ("soft".equals(key)) {
+            return Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.lanxu_soft);
+        }
+        Uri def = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        return def != null ? def : android.provider.Settings.System.DEFAULT_NOTIFICATION_URI;
+    }
+
+    public static void ensureChannel(Context ctx, String key) {
+        if (Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            String id = channelId(key);
+            if (nm.getNotificationChannel(id) != null) {
+                return;
+            }
+            NotificationChannel ch = new NotificationChannel(
+                    id, "站内消息 · " + soundLabel(key), NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("好友私信与站内留言提醒");
+            if ("silent".equals(key)) {
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+            } else {
+                ch.setSound(soundUri(ctx, key), new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build());
+                ch.enableVibration(true);
+            }
+            nm.createNotificationChannel(ch);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void preview(Context ctx, String key) {
+        if ("silent".equals(key)) {
+            return;
+        }
+        try {
+            Ringtone r = RingtoneManager.getRingtone(ctx, soundUri(ctx, key));
+            if (r != null) {
+                r.setStreamType(AudioManager.STREAM_NOTIFICATION);
+                r.play();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public static void schedule(Context ctx) {
@@ -985,7 +1196,7 @@ public final class AppNotify {
             }
             reader.close();
             JSONObject root = new JSONObject(sb.toString());
-            if (!root.optBoolean("ok", false)) {
+            if (!root.optBoolean("ok", false) || !root.optBoolean("notify", true)) {
                 return;
             }
             JSONObject latest = root.optJSONObject("latest");
@@ -1022,11 +1233,19 @@ public final class AppNotify {
             PendingIntent pending = PendingIntent.getActivity(ctx, id, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
+            String key = channelKey(ctx);
+            ensureChannel(ctx, key);
             Notification.Builder b;
             if (Build.VERSION.SDK_INT >= 26) {
-                b = new Notification.Builder(ctx, CHANNEL_ID);
+                b = new Notification.Builder(ctx, channelId(key));
             } else {
                 b = new Notification.Builder(ctx);
+                Uri sound = soundUri(ctx, key);
+                if (sound != null) {
+                    b.setSound(sound);
+                } else {
+                    b.setSound(null);
+                }
             }
             b.setSmallIcon(R.drawable.ic_stat_notify)
                     .setContentTitle(title)
@@ -1079,6 +1298,60 @@ public class NotifyJobService extends JobService {
 }
 JAVA;
         return strtr($tpl, array('{{PACKAGE}}' => $cfg['package']));
+    }
+
+    /**
+     * 生成 3 条轻量 WAV 提示音（16-bit / 22.05kHz / 单声道），直接打进 APK 的 res/raw。
+     * 不依赖外网音频、不增加第三方 SDK，安装包体积增加很小。
+     */
+    public static function notificationSounds()
+    {
+        return array(
+            'lanxu_chime.wav' => self::makeToneWav(array(
+                array(880.0, 0.16, 0.55),
+                array(1318.5, 0.22, 0.48),
+            )),
+            'lanxu_ding.wav' => self::makeToneWav(array(
+                array(1046.5, 0.12, 0.62),
+                array(1568.0, 0.20, 0.52),
+                array(1046.5, 0.10, 0.34),
+            )),
+            'lanxu_soft.wav' => self::makeToneWav(array(
+                array(523.25, 0.32, 0.34),
+                array(659.25, 0.36, 0.30),
+                array(783.99, 0.42, 0.26),
+            )),
+        );
+    }
+
+    private static function makeToneWav($notes, $rate = 22050)
+    {
+        $samples = '';
+        $fade = (int)($rate * 0.012);
+        foreach ($notes as $note) {
+            $freq = (float)$note[0];
+            $seconds = (float)$note[1];
+            $amp = (float)$note[2];
+            $count = max(1, (int)($rate * $seconds));
+            for ($i = 0; $i < $count; $i++) {
+                $env = 1.0;
+                if ($i < $fade) {
+                    $env = $i / max(1, $fade);
+                } elseif ($i > $count - $fade) {
+                    $env = max(0.0, ($count - $i) / max(1, $fade));
+                }
+                $value = sin(2 * M_PI * $freq * $i / $rate) * $amp * $env;
+                // 轻微二次谐波，听起来更饱满，但保持低音量不刺耳
+                $value += sin(2 * M_PI * $freq * 2 * $i / $rate) * $amp * $env * 0.12;
+                $value = max(-1.0, min(1.0, $value));
+                $samples .= pack('v', (int)round($value * 32767));
+            }
+            // 音符之间留 18ms 静音，形成清晰的“叮—咚”分隔
+            $samples .= str_repeat(pack('v', 0), (int)($rate * 0.018));
+        }
+        $fmt = pack('vvVVvv', 1, 1, $rate, $rate * 2, 2, 16);
+        $data = 'WAVE' . 'fmt ' . pack('V', 16) . $fmt . 'data' . pack('V', strlen($samples));
+        return 'RIFF' . pack('V', strlen($data) + strlen($samples)) . $data . $samples;
     }
 
     private static function iconBytes($cfg)

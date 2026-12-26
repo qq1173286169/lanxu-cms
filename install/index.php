@@ -280,10 +280,8 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $st->execute(array($data['admin']['username'], $data['admin']['email'], $hash, $data['admin']['username'], 'admin', date('Y-m-d H:i:s')));
             $uid = (int)$pdo->lastInsertId();
 
-            // 3. 默认分类
-            $st = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'categories` (`name`,`slug`,`description`,`sort`) VALUES (?,?,?,?)');
-            $st->execute(array(L('默认分类', 'Default'), 'default', L('站点的默认分类', 'Default category'), 1));
-            $catId = (int)$pdo->lastInsertId();
+            // 3. v2.0.0 起分类功能永久移除，不再创建默认分类
+            $catId = 0;
 
             // 4. 示例数据
             if ($site['demo']) {

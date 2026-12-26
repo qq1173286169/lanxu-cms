@@ -159,9 +159,6 @@ class Sitemap
                 'pri' => $p['type'] === 'post' ? '0.8' : '0.6',
             );
         }
-        foreach (get_categories() as $c) {
-            $rows[] = array('loc' => category_url($c), 'lastmod' => date('c'), 'freq' => 'weekly', 'pri' => '0.6');
-        }
         // 有已发布文章的作者主页；空主页不进 sitemap，避免薄内容
         $authors = DB::all('SELECT u.id, MAX(p.updated_at) AS lastmod FROM ' . DB::table('users') . ' u INNER JOIN ' . DB::table('posts') . ' p ON p.user_id=u.id WHERE u.status=1 AND p.status=? AND p.type=? GROUP BY u.id ORDER BY u.id DESC LIMIT 1000', array('publish', 'post'));
         foreach ($authors as $a) {
@@ -203,13 +200,7 @@ class Sitemap
         $posts = DB::all('SELECT * FROM ' . DB::table('posts') . ' WHERE status=\'publish\' AND type=\'post\' ORDER BY published_at DESC LIMIT 500');
         $products = DB::all('SELECT * FROM ' . DB::table('posts') . ' WHERE status=\'publish\' AND type=\'product\' ORDER BY id DESC LIMIT 200');
         $pages = DB::all('SELECT * FROM ' . DB::table('posts') . ' WHERE status=\'publish\' AND type=\'page\' LIMIT 100');
-        $cats = get_categories();
         $html = '<h1>' . e(t('网站地图')) . '</h1>';
-        $html .= '<h2>' . e(t('栏目分类')) . '</h2><ul>';
-        foreach ($cats as $c) {
-            $html .= '<li><a href="' . e(category_url($c)) . '">' . e($c['name']) . '</a></li>';
-        }
-        $html .= '</ul>';
         if ($pages) {
             $html .= '<h2>' . e(t('独立页面')) . '</h2><ul>';
             foreach ($pages as $p) {

@@ -35,7 +35,7 @@ foreach ($groups as $__m) { $__years++; }
         <?php endforeach; ?>
       </div>
       <?php if ((int)$total >= 500): ?>
-        <p class="field-tip" style="margin-top:18px"><?php echo t('仅展示最近 500 篇，更多请使用搜索或分类浏览。'); ?></p>
+        <p class="field-tip" style="margin-top:18px"><?php echo t('仅展示最近 500 篇，更多请使用搜索或标签浏览。'); ?></p>
       <?php endif; ?>
     <?php endif; ?>
   </div>

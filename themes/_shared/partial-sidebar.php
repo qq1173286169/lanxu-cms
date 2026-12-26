@@ -3,7 +3,6 @@
 $__hot = Cache::remember('sidebar_hot_' . locale(), 600, function () {
     return DB::all('SELECT id,title,slug,views,cover,published_at FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' ORDER BY views DESC, id DESC LIMIT 5');
 });
-$__cats = get_categories(true);
 $__tags = get_tags(24);
 $__lw = 'status=1';
 if (opt_bool('links_require_backlink') && has_col('links', 'backlink')) {
@@ -43,18 +42,6 @@ $__stats = array(
             <a href="<?php echo e(post_url($__hp)); ?>"><?php echo e($__hp['title']); ?></a>
           </li>
         <?php endforeach; ?>
-      </ul>
-    </div>
-  </div>
-
-  <div class="widget">
-    <h3><?php echo t('分类目录'); ?></h3>
-    <div class="body">
-      <ul class="cat-list-simple">
-        <?php foreach ($__cats as $__c): ?>
-          <li><a href="<?php echo e(category_url($__c)); ?>"><?php echo e($__c['name']); ?><span><?php echo (int)$__c['post_count']; ?></span></a></li>
-        <?php endforeach; ?>
-        <?php if (!$__cats): ?><li class="muted"><?php echo t('暂无分类'); ?></li><?php endif; ?>
       </ul>
     </div>
   </div>

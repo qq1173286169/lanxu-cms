@@ -10,7 +10,6 @@ $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decod
 $__content = image_fallback_html($__content);
 $__content = add_heading_anchors($__content);
 $__content = highlight_code_blocks($__content);
-$__cat = $post['category_name'] ? array('name' => $post['category_name'], 'slug' => $post['category_slug']) : null;
 $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE post_id=? AND status=\'approved\'', array($post['id']));
 ?>
 <?php if (!empty($preview)): ?>
@@ -20,7 +19,6 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
 <div class="breadcrumb">
   <a href="<?php echo e(site_url('/')); ?>"><?php echo t('首页'); ?></a>
   <span>/</span>
-  <?php if ($__cat): ?><a href="<?php echo e(category_url($__cat)); ?>"><?php echo e($__cat['name']); ?></a><span>/</span><?php endif; ?>
   <span><?php echo e($post['title']); ?></span>
 </div>
 

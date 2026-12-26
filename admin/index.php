@@ -203,7 +203,7 @@ try {
 }
 $titleMap = array(
     'dashboard' => t('控制台'), 'posts' => t('文章管理'), 'post-edit' => t('编辑内容'),
-    'categories' => t('分类管理'), 'comments' => t('评论审核'), 'attachments' => t('附件管理'),
+    'comments' => t('评论审核'), 'attachments' => t('附件管理'),
     'ads' => t('广告位管理'), 'links' => t('友情链接'), 'users' => t('用户管理'),
     'logs' => t('安全审计日志'), 'login-alert' => t('登录提醒'), 'settings' => t('系统设置'), 'optimize' => t('数据库优化'), 'app' => t('App 封装'), 'orders' => t('订单管理'), 'chat-settings' => t('客服设置'), 'nav' => t('导航菜单'),
     'profile' => t('个人资料'), 'chat' => t('在线客服'),
@@ -222,10 +222,15 @@ if (in_array($p, array('settings', 'optimize', 'app', 'users', 'logs', 'login-al
     $p = 'dashboard';
     $pageTitle = t('控制台');
 }
+// v2.0.0：分类功能已永久移除；即使手输 p=categories 也回控制台，不保留入口
+if ($p === 'categories') {
+    $p = 'dashboard';
+    $pageTitle = t('控制台');
+}
 // 按身份能力再拦一层：订单/友链/广告只给网站团队，内容类给编辑及以上
 $__capPages = array(
     'orders' => 'orders.manage', 'links' => 'links.manage', 'ads' => 'ads.manage',
-    'chat' => 'chat.manage', 'categories' => 'category.manage', 'comments' => 'comment.moderate',
+    'chat' => 'chat.manage', 'comments' => 'comment.moderate',
     'attachments' => 'media.manage', 'posts' => 'content.manage', 'post-edit' => 'content.manage',
     'seo-check' => 'admin.access',
 );
@@ -264,7 +269,6 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
     <?php if (Auth::can('orders.manage')): ?>
       <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><i class="ico">🧾</i><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
     <?php endif; ?>
-    <a class="nav-link <?php echo $p === 'categories' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=categories')); ?>"><i class="ico">☰</i><?php echo t('分类管理'); ?></a>
     <?php if (Auth::isSuper()): ?>
       <a class="nav-link <?php echo $p === 'nav' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=nav')); ?>"><i class="ico">☷</i><?php echo t('导航菜单'); ?></a>
     <?php endif; ?>

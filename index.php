@@ -614,6 +614,10 @@ if ($uri === '/api/app/notify') {
         json_out(array('ok' => false, 'msg' => t('请先登录')), 401);
     }
     $__me = (int)Auth::user()['id'];
+    $__notify = !isset(Auth::user()['notify_message']) || (int)Auth::user()['notify_message'] === 1;
+    if (!$__notify) {
+        json_out(array('ok' => true, 'notify' => false, 'unread' => 0, 'latest' => null));
+    }
     $__unread = Social::unread($__me);
     $__latest = DB::one(
         'SELECT m.id,m.body,m.created_at,u.nickname,u.username FROM ' . DB::table('messages') . ' m
@@ -622,7 +626,7 @@ if ($uri === '/api/app/notify') {
         array($__me)
     );
     if (!$__latest) {
-        json_out(array('ok' => true, 'unread' => 0, 'latest' => null));
+        json_out(array('ok' => true, 'notify' => true, 'unread' => 0, 'latest' => null));
     }
     $__from = trim((string)($__latest['nickname'] ?: $__latest['username']));
     if ($__from === '') {
@@ -630,6 +634,7 @@ if ($uri === '/api/app/notify') {
     }
     json_out(array(
         'ok' => true,
+        'notify' => true,
         'unread' => $__unread,
         'latest' => array(
             'id' => (int)$__latest['id'],
@@ -865,7 +870,6 @@ if ($uri === '/write') {
                 'summary' => mb_substr(trim(post_val('summary')), 0, 500),
                 'content' => $content,
                 'cover' => trim(post_val('cover')),
-                'category_id' => (int)post_val('category_id'),
                 'status' => $status,
                 'updated_at' => date('Y-m-d H:i:s'),
             );
@@ -920,11 +924,10 @@ if ($uri === '/write') {
         // 校验失败：回填到表单
         $post = array(
             'id' => $id, 'title' => $title, 'slug' => post_val('slug'), 'summary' => post_val('summary'),
-            'content' => $content, 'cover' => post_val('cover'), 'category_id' => (int)post_val('category_id'),
+            'content' => $content, 'cover' => post_val('cover'),
             'status' => $status,
         );
     }
-    $cats = get_categories();
     $tagNames = array();
     if (!empty($post['id'])) {
         foreach (post_tags((int)$post['id']) as $tg) {
@@ -934,7 +937,7 @@ if ($uri === '/write') {
     Seo::title(!empty($post['id']) ? t('编辑文章') : t('写文章'));
     Seo::$noindex = true;
     theme_view('write', array(
-        'post' => $post, 'cats' => $cats, 'tagNames' => $tagNames,
+        'post' => $post, 'tagNames' => $tagNames,
         'audit' => opt_bool('user_write_audit', true) && !Auth::can('publish'),
     ));
     exit;
@@ -1046,7 +1049,7 @@ if ($uri === '/messages') {
 if ($uri === '/profile') {
     Auth::requireLogin();
     $u = Auth::user();
-    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'addresses', 'security', 'accounts'), true) ? get_val('tab') : 'overview';
+    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'addresses', 'security', 'accounts', 'notify'), true) ? get_val('tab') : 'overview';
 
     if (is_post()) {
         if (!Security::csrfCheck()) {
@@ -1113,6 +1116,12 @@ if ($uri === '/profile') {
             } else {
                 $err = t('地址不存在，或不属于当前账号');
             }
+        } elseif ($act === 'notify') {
+            // 用户可自行关闭站内私信提醒；消息本身仍保留，不会被删除
+            $on = post_val('notify_message') === '1' ? 1 : 0;
+            DB::update('users', array('notify_message' => $on), 'id=:w_id', array('w_id' => $u['id']));
+            audit($on ? '开启消息提醒' : '关闭消息提醒', '用户 ' . $u['username'] . ' ' . ($on ? '开启' : '关闭') . '了站内私信提醒', 'user#' . $u['id']);
+            $okMsg = $on ? t('已开启站内私信提醒') : t('已关闭站内私信提醒，消息仍会保留在消息中心');
         } elseif ($act === 'profile') {
             $website = trim((string)post_val('website'));
             if ($website !== '' && (!preg_match('#^https?://#i', $website) || !filter_var($website, FILTER_VALIDATE_URL))) {
@@ -1219,8 +1228,8 @@ if ($uri === '/profile') {
         'likes' => (int)DB::val('SELECT COALESCE(SUM(likes),0) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=?', array($u['id'], 'post')),
         'comments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE user_id=?', array($u['id'])),
     );
-    $myPosts = DB::all('SELECT p.*, c.name AS cat_name, (SELECT COUNT(*) FROM ' . DB::table('comments') . ' cm WHERE cm.post_id=p.id) AS cmt
-                        FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id
+    $myPosts = DB::all('SELECT p.*, (SELECT COUNT(*) FROM ' . DB::table('comments') . ' cm WHERE cm.post_id=p.id) AS cmt
+                        FROM ' . DB::table('posts') . ' p
                         WHERE p.user_id=? AND p.type=? ORDER BY p.id DESC LIMIT 100', array($u['id'], 'post'));
     $comments = DB::all('SELECT c.*, p.title, p.slug FROM ' . DB::table('comments') . ' c LEFT JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id WHERE c.user_id=? ORDER BY c.id DESC LIMIT 50', array($u['id']));
     $bindings = DB::all('SELECT * FROM ' . DB::table('oauth_users') . ' WHERE user_id=?', array($u['id']));
@@ -1742,15 +1751,8 @@ if ($__permMatched) {
     exit;
 }
 
-/* ---------------- 归档 / 分类 / 标签 / 搜索 / 产品 ---------------- */
+/* ---------------- 归档 / 标签 / 搜索 / 产品 ---------------- */
 /* ---------------- 归档 / 标签 / 友链 ---------------- */
-if ($uri === '/categories') {
-    Seo::title(t('全部分类'));
-    Seo::$desc = t('按分类浏览 %s 的全部内容', array(opt('site_name')));
-    theme_view('categories');
-    exit;
-}
-
 if ($uri === '/archives' && opt_bool('archives_enable', true)) {
     $rows = DB::all('SELECT id, title, slug, type, published_at FROM ' . DB::table('posts') . "
         WHERE status='publish' AND type='post' AND published_at IS NOT NULL ORDER BY published_at DESC LIMIT 500");
@@ -1800,39 +1802,6 @@ if ($uri === '/products') {
     Seo::title(t('产品中心'));
     Seo::$desc = opt('site_name') . ' ' . t('产品展示与解决方案');
     theme_view('product-list', array('posts' => $list, 'total' => $total, 'page' => $page, 'per' => $per, 'base' => site_url('/products')));
-    exit;
-}
-if (preg_match('#^/category/([^/]+)(?:/([^/]+))?$#', $uri, $m)) {
-    if (!empty($m[2])) {
-        // 二级分类：/category/父别名/子别名，父级必须匹配，避免同名子分类串行
-        $cat = DB::one('SELECT c.* FROM ' . DB::table('categories') . ' c
-                        LEFT JOIN ' . DB::table('categories') . ' p ON p.id=c.parent_id
-                        WHERE c.slug=? AND p.slug=? LIMIT 1', array($m[2], $m[1]));
-    } else {
-        $cat = DB::one('SELECT * FROM ' . DB::table('categories') . ' WHERE slug=? LIMIT 1', array($m[1]));
-    }
-    if (!$cat) {
-        http_response_code(404);
-        Seo::title(t('分类不存在'));
-        Seo::$noindex = true;
-        theme_view('404', array());
-        exit;
-    }
-    $per = (int)opt('posts_per_page', 10);
-    // 父分类页把子分类文章也带出来，访客点大分类不会看到空列表
-    $catIds = category_ids($cat);
-    $total = count_posts(array('category' => $catIds));
-    $list = get_posts(array('category' => $catIds, 'limit' => $per, 'offset' => ($page - 1) * $per));
-    Seo::title(Seo::pick($cat['seo_title'], $cat['name']));
-    Seo::$desc = (string)$cat['seo_description'] !== '' ? $cat['seo_description'] : ($cat['description'] ? $cat['description'] : opt('site_description'));
-    Seo::$keywords = $cat['seo_keywords'];
-    Seo::$canonical = category_url($cat);
-    if ($page > 1) {
-        Seo::$canonical = '';
-        Seo::$noindex = false;
-    }
-    theme_view('archive', array('posts' => $list, 'title' => $cat['name'], 'desc' => $cat['description'], 'total' => $total, 'page' => $page, 'per' => $per, 'base' => category_url($cat), 'kind' => 'category',
-        'cat' => $cat, 'parent' => category_parent($cat), 'children' => category_children($cat['id'])));
     exit;
 }
 if (preg_match('#^/tag/([^/]+)$#', $uri, $m)) {
@@ -1890,7 +1859,6 @@ if (preg_match('#^/(?:author|user|u)/(\d+)$#', $uri, $m)) {
         'views' => (int)DB::val('SELECT COALESCE(SUM(views),0) FROM ' . DB::table('posts') . ' WHERE user_id=? AND type=? AND status=?', array($author['id'], 'post', 'publish')),
         'comments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' c INNER JOIN ' . DB::table('posts') . ' p ON p.id=c.post_id WHERE p.user_id=? AND c.status=?', array($author['id'], 'approved')),
     );
-    $authorCats = DB::all('SELECT c.id,c.name,c.slug,COUNT(*) AS cnt FROM ' . DB::table('posts') . ' p INNER JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id WHERE p.user_id=? AND p.type=? AND p.status=? GROUP BY c.id,c.name,c.slug ORDER BY cnt DESC,c.id ASC LIMIT 6', array($author['id'], 'post', 'publish'));
     $authorTags = DB::all('SELECT t.id,t.name,t.slug,COUNT(*) AS cnt FROM ' . DB::table('post_tags') . ' pt INNER JOIN ' . DB::table('tags') . ' t ON t.id=pt.tag_id INNER JOIN ' . DB::table('posts') . ' p ON p.id=pt.post_id WHERE p.user_id=? AND p.type=? AND p.status=? GROUP BY t.id,t.name,t.slug ORDER BY cnt DESC,t.id ASC LIMIT 12', array($author['id'], 'post', 'publish'));
     Seo::title(t('%s 的个人主页', array($author['nickname'] ? $author['nickname'] : $author['username'])));
     Seo::$desc = trim((string)$author['bio']) !== '' ? $author['bio'] : t('%s 在 %s 发布的文章、阅读与评论数据', array($author['nickname'] ? $author['nickname'] : $author['username'], opt('site_name')));
@@ -1899,7 +1867,7 @@ if (preg_match('#^/(?:author|user|u)/(\d+)$#', $uri, $m)) {
     theme_view('author', array(
         'posts' => $list, 'author' => $author, 'stats' => $stats, 'total' => $total,
         'page' => $page, 'per' => $per, 'kind' => 'author',
-        'authorCats' => $authorCats, 'authorTags' => $authorTags,
+        'authorTags' => $authorTags,
         'isSelf' => Auth::check() && (int)Auth::user()['id'] === (int)$author['id'],
     ));
     exit;

@@ -8,7 +8,7 @@ class Home
     /** 支持的区块 */
     public static function known()
     {
-        return array('hero', 'latest', 'products', 'cats', 'tags', 'html');
+        return array('hero', 'latest', 'products', 'tags', 'html');
     }
 
     /** 读取后台配置：顺序来自 home_order，开关来自 home_<k>_on */
@@ -45,7 +45,6 @@ class Home
             'hero' => t('首屏焦点（大图 + 推荐）'),
             'latest' => t('最新文章列表'),
             'products' => t('产品推荐'),
-            'cats' => t('分类导航卡片'),
             'tags' => t('标签云'),
             'html' => t('自定义 HTML 区块'),
         );
@@ -67,8 +66,6 @@ class Home
                 return self::latest($posts, $total, $page, $per);
             case 'products':
                 return self::products();
-            case 'cats':
-                return self::cats();
             case 'tags':
                 return self::tags();
             case 'html':
@@ -107,7 +104,7 @@ class Home
         if ($main['cover'] && !lite_active()) {
             $html .= image_fallback_html('<img src="' . e(upload_url($main['cover'])) . '" alt="' . e($main['title']) . '" fetchpriority="high" decoding="async">');
         }
-        $html .= '<span class="mask"><span class="tagline">' . e($main['category_name'] ? $main['category_name'] : t('推荐阅读')) . '</span>';
+        $html .= '<span class="mask"><span class="tagline">' . e(t('推荐阅读')) . '</span>';
         $html .= '<h2>' . e($main['title']) . '</h2><p>' . e(excerpt($main, 80)) . '</p></span></a>';
         $html .= '<div class="hero-side">';
         foreach (array_slice($hero, 1, 2) as $m) {
@@ -144,7 +141,7 @@ class Home
 
     private static function products()
     {
-        $rows = DB::all('SELECT p.*, c.name AS category_name FROM ' . DB::table('posts') . ' p LEFT JOIN ' . DB::table('categories') . ' c ON c.id=p.category_id WHERE p.type=? AND p.status=? ORDER BY p.is_top DESC, p.id DESC LIMIT 4', array('product', 'publish'));
+        $rows = DB::all('SELECT p.* FROM ' . DB::table('posts') . ' p WHERE p.type=? AND p.status=? ORDER BY p.is_top DESC, p.id DESC LIMIT 4', array('product', 'publish'));
         if (!$rows) {
             return '';
         }
@@ -157,23 +154,6 @@ class Home
                 : '<img src="' . e($p['cover'] ? upload_url($p['cover']) : asset('/assets/img/placeholder.png')) . '" alt="' . e($p['title']) . '" loading="lazy">') . '</div>';
             $html .= '<h3>' . e($p['title']) . '</h3>';
             $html .= '<div class="price">' . ($p['price'] !== null && $p['price'] !== '' ? '¥' . number_format((float)$p['price'], 2) : t('价格面议')) . '</div>';
-            $html .= '</a>';
-        }
-        $html .= '</div>';
-        return $html;
-    }
-
-    private static function cats()
-    {
-        $cats = get_categories();
-        if (!$cats) {
-            return '';
-        }
-        $html = '<div class="section-head"><h2>' . t('分类导航') . '</h2></div><div class="cat-cards">';
-        foreach (array_slice($cats, 0, 8) as $c) {
-            $html .= '<a class="cat-card" href="' . e(category_url($c)) . '">';
-            $html .= '<strong>' . e($c['name']) . '</strong>';
-            $html .= '<span>' . (int)$c['post_count'] . ' ' . t('篇') . '</span>';
             $html .= '</a>';
         }
         $html .= '</div>';

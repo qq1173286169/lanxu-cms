@@ -55,7 +55,6 @@ $__defaultAddress = $__defaultAddr ? Shop::addressLine($__defaultAddr) : '';
     <div class="article-meta" style="border:0;padding:0 0 8px">
       <span>👁 <?php echo int_compact($post['views']); ?></span>
       <span>📅 <?php echo date_fmt($post['published_at']); ?></span>
-      <?php if ($post['category_name']): ?><span class="pill" style="background:var(--brand-soft);color:var(--brand);padding:2px 9px;border-radius:20px"><?php echo e($post['category_name']); ?></span><?php endif; ?>
     </div>
     <div class="price"><?php echo $post['price'] !== null && $post['price'] !== '' ? '¥' . number_format((float)$post['price'], 2) : t('价格面议'); ?><small> <?php echo t('含税 / 支持定制'); ?></small></div>
     <div class="desc"><?php echo e(excerpt($post, 160)); ?></div>

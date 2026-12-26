@@ -1,11 +1,9 @@
 <?php
 /** 全站统一页脚：每一项都由后台「站点与外观 → 页脚显示项」控制，不再硬编码栏目和统计 */
 $__quick = footer_quick_links();
-$__cats = opt_bool('footer_show_categories', false) ? array_slice(get_categories(), 0, 6) : array();
 $__cols = 0;
 if (opt_bool('footer_show_brand', true)) { $__cols++; }
 if (opt_bool('footer_show_quicknav', false) && $__quick) { $__cols++; }
-if ($__cats) { $__cols++; }
 $__cols = max(1, $__cols);
 ?>
 <footer class="site-footer">
@@ -31,16 +29,6 @@ $__cols = max(1, $__cols);
       </div>
       <?php endif; ?>
 
-      <?php if ($__cats): ?>
-      <div>
-        <h4><?php echo e(trim((string)opt('footer_categories_title', '')) !== '' ? opt('footer_categories_title') : t('分类')); ?></h4>
-        <ul class="footer-links">
-          <?php foreach ($__cats as $__fc): ?>
-            <li><a href="<?php echo e(category_url($__fc)); ?>"><?php echo e($__fc['name']); ?></a></li>
-          <?php endforeach; ?>
-        </ul>
-      </div>
-      <?php endif; ?>
     </div>
 
     <div class="footer-bottom">

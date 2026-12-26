@@ -5,7 +5,6 @@ if (!Auth::isSuper()) {
     return;
 }
 
-$cats = DB::all('SELECT id, name, parent_id FROM ' . DB::table('categories') . ' ORDER BY sort ASC, id ASC');
 $pages = DB::all('SELECT id, title FROM ' . DB::table('posts') . ' WHERE type=\'page\' AND status=\'publish\' ORDER BY id ASC');
 
 /** 读取提交上来的行（保持顺序） */
@@ -41,7 +40,7 @@ if (is_post()) {
             $type = post_val('new_type');
             $ref = $type === 'custom' ? trim((string)post_val('new_ref_custom')) : post_val('new_ref');
             $label = mb_substr(trim((string)post_val('new_label')), 0, 30);
-            $allow = array('home', 'category', 'page', 'products', 'archives', 'tags', 'links', 'custom');
+            $allow = array('home', 'page', 'products', 'archives', 'tags', 'links', 'custom');
             if (!in_array($type, $allow, true)) {
                 flash('error', t('请选择要添加的菜单类型'));
                 redirect(admin_url('p=nav'));
@@ -87,7 +86,6 @@ $items = nav_items();
 $isCustom = trim((string)opt('nav_items', '')) !== '';
 $typeNames = array(
     'home' => t('首页'),
-    'category' => t('分类'),
     'page' => t('独立页面'),
     'products' => t('产品中心'),
     'archives' => t('归档'),
@@ -99,7 +97,7 @@ $typeNames = array(
 <div class="page-head">
   <div>
     <h1><?php echo t('导航菜单'); ?></h1>
-    <p class="muted"><?php echo t('这里决定前台顶部显示哪些入口、叫什么名字、什么顺序；关掉的项前台不再出现，但页面本身还能访问。'); ?><br><?php echo t('分类如果下面还有子分类，前台会自动变成下拉的二级菜单，手机端在汉堡菜单里缩进显示，不用单独设置。'); ?></p>
+    <p class="muted"><?php echo t('这里决定前台顶部显示哪些入口、叫什么名字、什么顺序；关掉的项前台不再出现，但页面本身还能访问。'); ?><br><?php echo t('每个菜单项都可自定义名称，前台按这里的顺序显示。'); ?></p>
   </div>
   <div style="display:flex;gap:8px">
     <a class="btn" href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('前台看效果'); ?></a>
@@ -112,7 +110,7 @@ $typeNames = array(
 </div>
 
 <?php if (!$isCustom): ?>
-  <div class="notice" style="margin-bottom:14px"><?php echo t('当前用的是默认菜单（按分类自动生成）。修改并保存后，就改为下面的自定义菜单。'); ?></div>
+  <div class="notice" style="margin-bottom:14px"><?php echo t('当前用的是默认菜单（首页、产品、归档、标签、友链和第一个独立页面）。修改并保存后，就改为下面的自定义菜单。'); ?></div>
 <?php endif; ?>
 
 <form method="post" class="card">
@@ -140,7 +138,7 @@ $typeNames = array(
           </td>
           <td>
             <?php echo e(isset($typeNames[$it['type']]) ? $typeNames[$it['type']] : $it['type']); ?>
-            <?php if ($it['type'] === 'category' || $it['type'] === 'page' || $it['type'] === 'custom'): ?>
+            <?php if ($it['type'] === 'page' || $it['type'] === 'custom'): ?>
               <div class="muted" style="font-size:11px"><?php echo e($it['type'] === 'custom' ? $it['ref'] : ($r[1] !== '' ? $r[1] : t('目标不存在，前台会跳过'))); ?></div>
             <?php endif; ?>
             <input type="hidden" name="rows[<?php echo $i; ?>][type]" value="<?php echo e($it['type']); ?>">
@@ -148,7 +146,7 @@ $typeNames = array(
           </td>
           <td>
             <input type="text" name="rows[<?php echo $i; ?>][label]" value="<?php echo e($it['label']); ?>" placeholder="<?php echo e($r[0]); ?>" maxlength="30" style="width:100%">
-            <div class="hint"><?php echo t('留空则自动用页面/分类名称'); ?></div>
+            <div class="hint"><?php echo t('留空则自动用页面名称'); ?></div>
           </td>
           <td>
             <select name="rows[<?php echo $i; ?>][visible]" style="width:100%">
@@ -188,9 +186,6 @@ $typeNames = array(
       <label class="f" id="refWrap"><?php echo t('目标'); ?>
         <select name="new_ref" id="newRef" style="width:100%;margin-top:5px">
           <option value=""><?php echo t('（不需要选择）'); ?></option>
-          <?php foreach ($cats as $c): ?>
-            <option value="<?php echo (int)$c['id']; ?>" data-for="category"><?php echo e($c['name']); ?><?php echo (int)$c['parent_id'] ? ' · ' . t('子分类') : ''; ?></option>
-          <?php endforeach; ?>
           <?php foreach ($pages as $pg): ?>
             <option value="<?php echo (int)$pg['id']; ?>" data-for="page"><?php echo e($pg['title']); ?></option>
           <?php endforeach; ?>
@@ -198,7 +193,7 @@ $typeNames = array(
         <input type="text" name="new_ref_custom" id="newRefCustom" placeholder="https://example.com 或 /about" style="width:100%;margin-top:6px;display:none">
       </label>
       <label class="f"><?php echo t('显示名称（选填）'); ?>
-        <input type="text" name="new_label" maxlength="30" placeholder="<?php echo t('留空自动取页面/分类名'); ?>" style="width:100%;margin-top:5px">
+        <input type="text" name="new_label" maxlength="30" placeholder="<?php echo t('留空自动取页面名'); ?>" style="width:100%;margin-top:5px">
       </label>
     </div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:6px">
@@ -219,7 +214,7 @@ $typeNames = array(
     custom.style.display = isCustom ? 'block' : 'none';
     if (isCustom) { sel.style.display = 'none'; return; }
     sel.style.display = 'block';
-    var show = (v === 'category' || v === 'page') ? v : '';
+    var show = (v === 'page') ? v : '';
     var first = '';
     for (var i = 0; i < sel.options.length; i++) {
       var o = sel.options[i];

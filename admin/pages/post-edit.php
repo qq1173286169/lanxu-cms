@@ -10,7 +10,7 @@ if ($id && !$post) {
 if (!$post) {
     $post = array(
         'id' => 0, 'type' => in_array($type, array('product', 'page'), true) ? $type : 'post',
-        'title' => '', 'slug' => '', 'summary' => '', 'content' => '', 'cover' => '', 'category_id' => 0,
+        'title' => '', 'slug' => '', 'summary' => '', 'content' => '', 'cover' => '',
         'status' => 'publish', 'is_top' => 0, 'allow_comment' => 1, 'views' => 0, 'likes' => 0,
         'price' => '', 'product_url' => '', 'gallery' => '', 'stock' => -1, 'sku' => '', 'seo_title' => '', 'seo_keywords' => '',
         'seo_description' => '', 'canonical' => '', 'published_at' => date('Y-m-d H:i:s'), 'created_at' => '', 'updated_at' => '',
@@ -33,7 +33,6 @@ if (is_post()) {
         'summary' => mb_substr(post_val('summary'), 0, 500),
         'content' => Security::cleanHtml(isset($_POST['content']) ? $_POST['content'] : ''),
         'cover' => post_val('cover'),
-        'category_id' => (int)post_val('category_id'),
         'status' => in_array(post_val('status'), array('publish', 'draft', 'private'), true) ? post_val('status') : 'publish',
         'is_top' => post_val('is_top') !== '' ? 1 : 0,
         'allow_comment' => post_val('allow_comment') !== '' ? 1 : 0,
@@ -77,9 +76,6 @@ if (is_post()) {
             $data['created_at'] = date('Y-m-d H:i:s');
             $id = DB::insert('posts', $data);
             audit('发布内容', '《' . $data['title'] . '》类型：' . $data['type'] . '，状态：' . $data['status'], 'post#' . $id);
-        }
-        if ($data['category_id'] > 0) {
-            DB::run('UPDATE ' . DB::table('posts') . ' SET category_id=? WHERE id=?', array($data['category_id'], $id));
         }
         save_post_tags($id, post_val('tags'));
         // 外链图片本地化：默认勾选，发布 / 保存时把正文、封面、图集里的外链图抓回本站
@@ -131,7 +127,6 @@ if (is_post()) {
     }
 }
 
-$cats = get_categories();
 $tags = $id ? post_tags($id) : array();
 $tagNames = array();
 foreach ($tags as $tg) {
@@ -312,6 +307,68 @@ foreach ($__mediaRows as $__m) {
             <span class="ed-keys">Ctrl+B <?php echo t('加粗'); ?> · Ctrl+K <?php echo t('链接'); ?> · Ctrl+S <?php echo t('保存'); ?></span>
           </div>
         </div>
+        <div class="ed-table-tools" id="edTableTools" hidden>
+          <span class="ed-tt-label">表格</span>
+          <button type="button" data-table-act="row-above">上方插行</button>
+          <button type="button" data-table-act="row-below">下方插行</button>
+          <button type="button" data-table-act="col-left">左侧插列</button>
+          <button type="button" data-table-act="col-right">右侧插列</button>
+          <button type="button" data-table-act="row-del">删除行</button>
+          <button type="button" data-table-act="col-del">删除列</button>
+          <button type="button" data-table-act="head">表头</button>
+          <button type="button" data-table-act="align-left">左</button>
+          <button type="button" data-table-act="align-center">中</button>
+          <button type="button" data-table-act="align-right">右</button>
+          <button type="button" class="danger" data-table-act="table-del">删表</button>
+        </div>
+
+        <div class="ed-table-modal" id="edTableModal" hidden>
+          <div class="ed-table-backdrop" data-table-close></div>
+          <div class="ed-table-card" role="dialog" aria-modal="true" aria-labelledby="edTableTitle">
+            <div class="ed-table-head">
+              <h3 id="edTableTitle"><?php echo t('插入表格'); ?></h3>
+              <button type="button" class="ed-table-x" data-table-close aria-label="<?php echo t('关闭'); ?>">×</button>
+            </div>
+            <div class="ed-table-body">
+              <div class="ed-table-preview-wrap">
+                <div class="ed-table-preview" id="edTablePreview"></div>
+                <p class="hint"><?php echo t('这是插入后的效果。行列、表头和对齐方式都可以在这里先选好。'); ?></p>
+              </div>
+              <div class="ed-table-fields">
+                <div class="ed-table-two">
+                  <label><?php echo t('行数（含表头）'); ?>
+                    <input type="number" id="edTableRows" min="2" max="20" value="3" inputmode="numeric">
+                  </label>
+                  <label><?php echo t('列数'); ?>
+                    <input type="number" id="edTableCols" min="1" max="10" value="3" inputmode="numeric">
+                  </label>
+                </div>
+                <label class="ed-table-check"><input type="checkbox" id="edTableHeader" checked> <?php echo t('第一行作为表头（加粗、浅色底）'); ?></label>
+                <label><?php echo t('对齐方式'); ?>
+                  <select id="edTableAlign">
+                    <option value="left">左对齐（推荐）</option>
+                    <option value="center">居中</option>
+                    <option value="right">右对齐</option>
+                  </select>
+                </label>
+                <label><?php echo t('表格样式'); ?>
+                  <select id="edTableStyle">
+                    <option value="grid">网格线（推荐）</option>
+                    <option value="zebra">斑马纹</option>
+                    <option value="simple">极简横向</option>
+                  </select>
+                </label>
+                <div class="ed-table-tip"><?php echo t('插入后点击表格任意单元格，会出现浮动工具条，可继续增删行列、切换表头。手机上横向滑动可查看宽表格。'); ?></div>
+              </div>
+            </div>
+            <div class="ed-table-foot">
+              <span><?php echo t('适合参数表、对比表、价格表'); ?></span>
+              <button type="button" class="btn small" data-table-close><?php echo t('取消'); ?></button>
+              <button type="button" class="btn primary" id="edTableInsert"><?php echo t('插入表格'); ?></button>
+            </div>
+          </div>
+        </div>
+
         <div class="ed-code-modal" id="edCodeModal" hidden>
           <div class="ed-code-backdrop" data-code-close></div>
           <div class="ed-code-card" role="dialog" aria-modal="true" aria-labelledby="edCodeTitle">
@@ -398,21 +455,6 @@ foreach ($__mediaRows as $__m) {
         <div class="field">
           <label class="f"><?php echo t('发布时间'); ?></label>
           <input type="datetime-local" name="published_at" value="<?php echo $post['published_at'] ? date('Y-m-d\TH:i', strtotime($post['published_at'])) : ''; ?>">
-        </div>
-        <div class="field">
-          <label class="f"><?php echo t('分类'); ?></label>
-          <select name="category_id">
-            <option value="0"><?php echo t('未分类'); ?></option>
-            <?php
-            // 二级分类缩进显示，父分类加粗，选起来不会搞混
-            foreach ($cats as $c) { if ((int)$c['parent_id'] !== 0) continue;
-                $kids = category_children($c['id']); ?>
-              <option value="<?php echo (int)$c['id']; ?>" <?php echo (int)$post['category_id'] === (int)$c['id'] ? 'selected' : ''; ?>>▸ <?php echo e($c['name']); ?></option>
-              <?php foreach ($kids as $k): ?>
-                <option value="<?php echo (int)$k['id']; ?>" <?php echo (int)$post['category_id'] === (int)$k['id'] ? 'selected' : ''; ?>>　　└ <?php echo e($k['name']); ?></option>
-              <?php endforeach; ?>
-            <?php } ?>
-          </select>
         </div>
         <div class="field">
           <label class="f"><?php echo t('标签'); ?></label>
