@@ -49,6 +49,23 @@ if (opt_bool('report_enable', true)):
 if (opt_bool('chat_enable', true)):
     $__online = class_exists('Chat') ? Chat::adminOnline() : false;
     $__me = Auth::check() ? Auth::user() : null;
+    $__imgLimit = Chat::USER_IMG_LIMIT;
+    $__imgLeft = 0;
+    if ($__me && opt_bool('chat_img', true)) {
+        $__chatConv = Chat::conv(false);
+        $__imgLeft = $__chatConv ? Chat::imageLeft((int)$__chatConv['id']) : $__imgLimit;
+    }
+    $__imgOn = $__me && opt_bool('chat_img', true) && $__imgLeft > 0;
+    if (!$__me) {
+        $__imgTitle = t('登录后才能发送图片，每个会话最多 %d 张', array($__imgLimit));
+        $__imgNote = t('登录后可发送图片，每个会话最多 %d 张', array($__imgLimit));
+    } elseif ($__imgLeft > 0) {
+        $__imgTitle = t('发送图片，每个会话最多 %d 张', array($__imgLimit));
+        $__imgNote = '';
+    } else {
+        $__imgTitle = t('图片已发满，每个会话最多 %d 张', array($__imgLimit));
+        $__imgNote = t('图片已发满（%d/%d）', array($__imgLimit, $__imgLimit));
+    }
 ?>
 <div class="chat-widget<?php echo opt_bool('chat_mobile', true) ? ' chat-mobile' : ''; ?>" id="chatWidget"
      data-online="<?php echo $__online ? '1' : '0'; ?>" data-autopopup="<?php echo opt_bool('chat_autopopup') ? '1' : '0'; ?>"
@@ -99,7 +116,9 @@ if (opt_bool('chat_enable', true)):
       </div>
       <div class="chat-input">
         <?php if (opt_bool('chat_img', true)): ?>
-          <button type="button" class="chat-img-btn" id="chatImgBtn" title="<?php echo t('发送图片'); ?>" aria-label="<?php echo t('发送图片'); ?>">
+          <button type="button" class="chat-img-btn" id="chatImgBtn"
+                  data-login="<?php echo $__me ? '1' : '0'; ?>" data-img-left="<?php echo (int)$__imgLeft; ?>"
+                  <?php echo $__imgOn ? '' : 'disabled'; ?> title="<?php echo e($__imgTitle); ?>" aria-label="<?php echo e($__imgTitle); ?>">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 4.5-4.5a2 2 0 0 1 2.8 0L20 20"/></svg>
           </button>
           <input type="file" id="chatImgFile" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
@@ -109,6 +128,9 @@ if (opt_bool('chat_enable', true)):
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5"/><path d="M21 3l-6.8 18-3.7-7.5L3 9.8 21 3Z"/></svg>
         </button>
       </div>
+      <?php if (opt_bool('chat_img', true)): ?>
+      <div class="chat-media-note" id="chatImgNote"<?php echo $__imgOn ? ' hidden' : ''; ?>><?php echo e($__imgNote); ?></div>
+      <?php endif; ?>
       <div class="chat-tip" id="chatTip"></div>
     </form>
   </section>
@@ -120,6 +142,8 @@ if (opt_bool('chat_enable', true)):
     'online' => t('在线，马上回复'), 'offline' => t('当前不在线，可留言'),
     'sending' => t('发送中…'), 'fail' => t('发送失败，请稍后再试'),
     'neterr' => t('网络错误，请稍后再试'), 'img' => t('图片'),
+    'imgLogin' => t('登录后可发送图片，每个会话最多 %d 张', array(Chat::USER_IMG_LIMIT)),
+    'imgFull' => t('图片已发满（%d/%d）', array(Chat::USER_IMG_LIMIT, Chat::USER_IMG_LIMIT)),
   ),
 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
 <script src="<?php echo e(asset('/assets/js/chat-widget.js')); ?>" defer></script>

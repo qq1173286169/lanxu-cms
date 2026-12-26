@@ -225,7 +225,7 @@ $files = array_slice($files, 0, 300);
 
     <div class="card-head" style="margin-top:6px"><h2><?php echo t('图片与离线留言'); ?></h2></div>
     <?php
-    cs_check('chat_img', t('允许访客发图片'), t('开启后输入框左侧出现图片按钮，仅支持 jpg / png / gif / webp'));
+    cs_check('chat_img', t('允许登录用户发图片'), t('未登录访客不能发图；登录用户每个会话最多 2 张，支持 jpg / png / gif / webp'));
     cs_text('chat_img_max', t('单张图片大小上限（MB）'), t('建议 2 MB，太大访客上传慢、也占空间'), 'number', '2');
     cs_check('chat_offline_email', t('站长离线时把留言发到邮箱'), t('需要先在「系统设置 → 邮件」里配置好 SMTP，否则只写库不发信'));
     cs_text('chat_email', t('接收留言的邮箱'), t('留空则用站点管理员邮箱'), 'email');

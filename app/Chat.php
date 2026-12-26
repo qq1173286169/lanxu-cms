@@ -10,6 +10,9 @@
  */
 class Chat
 {
+    /** 登录用户每个会话最多可发图片数（防止把客服当图床） */
+    const USER_IMG_LIMIT = 2;
+
     private static $ready = false;
 
     /** 建表（懒加载，只跑一次；已存在就跳过，不影响老站） */
@@ -163,6 +166,61 @@ class Chat
             return $m[1];
         }
         return '';
+    }
+
+    /** 统计某个会话里用户已发图片数（只算 user，不把站长回复的图算进去） */
+    public static function imageCount($convId)
+    {
+        if (!self::ensure()) {
+            return 0;
+        }
+        return (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('chat_messages') . '
+                             WHERE conv_id=? AND sender=? AND content LIKE ?', array((int)$convId, 'user', '[img]%[/img]'));
+    }
+
+    /** 当前会话还剩几张图片额度 */
+    public static function imageLeft($convId)
+    {
+        return max(0, self::USER_IMG_LIMIT - self::imageCount($convId));
+    }
+
+    /**
+     * 写入一条图片消息。锁住会话行后再数一次，避免两个请求同时上传时都以为还剩额度，
+     * 最终发出第 3、4 张。失败时调用方负责删除已经落盘的文件。
+     */
+    public static function addImageMessage($convId, $url)
+    {
+        $convId = (int)$convId;
+        if ($convId <= 0) {
+            return array(false, t('会话创建失败，请刷新页面重试'));
+        }
+        $pdo = DB::pdo();
+        if (!$pdo) {
+            return array(false, t('客服功能暂时不可用，请稍后再试'));
+        }
+        try {
+            $pdo->beginTransaction();
+            $lock = DB::one('SELECT id FROM ' . DB::table('chat_conversations') . ' WHERE id=? FOR UPDATE', array($convId));
+            if (!$lock) {
+                DB::rollback();
+                return array(false, t('会话创建失败，请刷新页面重试'));
+            }
+            if (self::imageCount($convId) >= self::USER_IMG_LIMIT) {
+                DB::rollback();
+                return array(false, t('每个会话最多发送 %d 张图片', array(self::USER_IMG_LIMIT)));
+            }
+            $id = self::addMessage($convId, 'user', '[img]' . $url . '[/img]');
+            if (!$id) {
+                DB::rollback();
+                return array(false, t('图片发送失败，请稍后再试'));
+            }
+            DB::commit();
+            return array(true, $id);
+        } catch (Exception $e) {
+            DB::rollback();
+            self::log('客服图片写入失败：' . $e->getMessage());
+            return array(false, t('图片发送失败，请稍后再试'));
+        }
     }
 
     public static function messages($convId, $since = 0)

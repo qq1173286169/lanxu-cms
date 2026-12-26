@@ -54,6 +54,7 @@
         if (!res || !res.ok) return;
         online = !!res.online;
         state.textContent = online ? T.online : T.offline;
+        if (typeof res.img_left !== 'undefined') setImgLeft(res.img_left);
         (res.messages || []).forEach(function (m) {
           bubble(m.sender, m.content, m.id);
         });
@@ -69,6 +70,7 @@
         if (res && res.ok) {
           online = !!res.online;
           state.textContent = online ? T.online : T.offline;
+          if (typeof res.img_left !== 'undefined') setImgLeft(res.img_left);
           (res.messages || []).forEach(function (m) {
             bubble(m.sender, m.content, m.id);
           });
@@ -129,8 +131,30 @@
   // 发图片：先上传，再以图片消息写入会话
   var imgBtn = document.getElementById('chatImgBtn');
   var imgFile = document.getElementById('chatImgFile');
+  var imgNote = document.getElementById('chatImgNote');
+  var imgLogin = imgBtn ? imgBtn.getAttribute('data-login') === '1' : false;
+  function setImgLeft(left) {
+    if (!imgBtn) return;
+    var n = parseInt(left, 10);
+    if (isNaN(n)) return;
+    imgBtn.setAttribute('data-img-left', String(n));
+    var can = imgLogin && n > 0;
+    imgBtn.disabled = !can;
+    if (imgNote) {
+      if (!imgLogin) {
+        imgNote.hidden = false;
+        imgNote.textContent = T.imgLogin || '';
+      } else if (n <= 0) {
+        imgNote.hidden = false;
+        imgNote.textContent = T.imgFull || '';
+      } else {
+        imgNote.hidden = true;
+        imgNote.textContent = '';
+      }
+    }
+  }
   if (imgBtn && imgFile) {
-    imgBtn.addEventListener('click', function () { imgFile.click(); });
+    imgBtn.addEventListener('click', function () { if (!imgBtn.disabled) imgFile.click(); });
     imgFile.addEventListener('change', function () {
       var f = imgFile.files && imgFile.files[0];
       if (!f) return;
@@ -143,14 +167,23 @@
       fetch(api, { method: 'POST', body: fd, credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (res) {
-          imgBtn.disabled = false;
           imgFile.value = '';
-          if (!res || !res.ok) { setTip((res && res.msg) || T.fail, true); return; }
+          if (!res || !res.ok) {
+            if (res && typeof res.img_left !== 'undefined') setImgLeft(res.img_left);
+            else setImgLeft(imgBtn.getAttribute('data-img-left'));
+            setTip((res && res.msg) || T.fail, true);
+            return;
+          }
+          setImgLeft(res.img_left);
           bubble('user', '[img]' + res.url + '[/img]', res.id);
           setTip('');
           if (online) poll();
         })
-        .catch(function () { imgBtn.disabled = false; imgFile.value = ''; setTip(T.neterr, true); });
+        .catch(function () {
+          imgFile.value = '';
+          setImgLeft(imgBtn.getAttribute('data-img-left'));
+          setTip(T.neterr, true);
+        });
     });
   }
 

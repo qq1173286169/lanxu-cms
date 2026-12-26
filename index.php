@@ -653,32 +653,43 @@ if ($uri === '/api/chat') {
     if ($act === 'open' || $act === 'poll') {
         $conv = Chat::conv($act === 'open');
         if (!$conv) {
-            json_out(array('ok' => true, 'online' => $online, 'messages' => array(), 'id' => 0));
+            json_out(array('ok' => true, 'online' => $online, 'messages' => array(), 'id' => 0, 'img_left' => Auth::check() ? Chat::USER_IMG_LIMIT : 0));
         }
         $since = (int)get_val('since', 0);
         $msgs = Chat::messages((int)$conv['id'], $since);
         Chat::markRead((int)$conv['id'], 'user');
-        json_out(array('ok' => true, 'online' => $online, 'id' => (int)$conv['id'], 'messages' => $msgs));
+        json_out(array('ok' => true, 'online' => $online, 'id' => (int)$conv['id'], 'messages' => $msgs, 'img_left' => Chat::imageLeft((int)$conv['id'])));
     }
 
-    // 客服里发图片：先上传拿到地址，再以 [img]...[/img] 的形式作为一条消息发出
+    // 客服里发图片：未登录不能发；登录用户每个会话最多 2 张
     if ($act === 'upload') {
         if (!opt_bool('chat_img', true)) {
             json_out(array('ok' => false, 'msg' => t('本站未开启图片发送')));
         }
+        if (!Auth::check()) {
+            json_out(array('ok' => false, 'msg' => t('登录后才能发送图片，每个会话最多 %d 张', array(Chat::USER_IMG_LIMIT)), 'img_left' => 0), 401);
+        }
         if (empty($_FILES['file'])) {
             json_out(array('ok' => false, 'msg' => t('没有收到文件')));
-        }
-        $up = Chat::saveImage($_FILES['file']);
-        if (!$up[0]) {
-            json_out(array('ok' => false, 'msg' => $up[2]));
         }
         $conv = Chat::conv(true);
         if (!$conv) {
             json_out(array('ok' => false, 'msg' => t('会话创建失败，请刷新页面重试')));
         }
-        $__msgId = Chat::addMessage((int)$conv['id'], 'user', '[img]' . $up[1] . '[/img]');
-        json_out(array('ok' => true, 'url' => $up[1], 'id' => (int)$__msgId));
+        if (Chat::imageLeft((int)$conv['id']) <= 0) {
+            json_out(array('ok' => false, 'msg' => t('每个会话最多发送 %d 张图片', array(Chat::USER_IMG_LIMIT)), 'img_left' => 0));
+        }
+        $up = Chat::saveImage($_FILES['file']);
+        if (!$up[0]) {
+            json_out(array('ok' => false, 'msg' => $up[2], 'img_left' => Chat::imageLeft((int)$conv['id'])));
+        }
+        $__imgRes = Chat::addImageMessage((int)$conv['id'], $up[1]);
+        if (empty($__imgRes[0])) {
+            // 并发上传时可能刚被别人占满额度，落盘的文件要删掉，避免留下孤儿图
+            @unlink(ROOT . $up[1]);
+            json_out(array('ok' => false, 'msg' => $__imgRes[1], 'img_left' => Chat::imageLeft((int)$conv['id'])));
+        }
+        json_out(array('ok' => true, 'url' => $up[1], 'id' => (int)$__imgRes[1], 'img_left' => Chat::imageLeft((int)$conv['id'])));
     }
 
     if ($act === 'send') {
@@ -688,6 +699,9 @@ if ($uri === '/api/chat') {
         }
         if (!mb_check_encoding($content, 'UTF-8')) {
             json_out(array('ok' => false, 'msg' => t('内容编码异常，请重新输入')));
+        }
+        if (Chat::imageOf($content) !== '') {
+            json_out(array('ok' => false, 'msg' => t('请使用图片按钮发送图片')));
         }
         if (!Auth::check() && trim((string)opt('chat_captcha', '')) === '') {
             // 访客无需验证码，但有频率限制与长度限制，避免被刷
@@ -722,6 +736,9 @@ if ($uri === '/api/chat') {
     $content = trim((string)post_val('content'));
     if ($content === '') {
         json_out(array('ok' => false, 'msg' => t('请填写留言内容')));
+    }
+    if (Chat::imageOf($content) !== '') {
+        json_out(array('ok' => false, 'msg' => t('登录后才能发送图片，请使用图片按钮')));
     }
     $conv = Chat::conv(true);
     $__mailMsgId = 0;
