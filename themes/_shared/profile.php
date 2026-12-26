@@ -67,7 +67,7 @@ foreach ($protectPresets as $__pk => $__pv) {
   <div>
     <nav class="ptabs">
       <?php
-      $tabs = array('overview' => t('概览'), 'posts' => t('我的文章'), 'comments' => t('我的评论'), 'addresses' => t('收货地址'), 'security' => t('安全设置'), 'accounts' => t('第三方账号'));
+      $tabs = array('overview' => t('概览'), 'posts' => t('我的文章'), 'comments' => t('我的评论'), 'addresses' => t('收货地址'), 'notify' => t('消息提醒'), 'security' => t('安全设置'), 'accounts' => t('第三方账号'));
       foreach ($tabs as $k => $label):
           ?>
         <a class="<?php echo $tab === $k ? 'on' : ''; ?>" href="<?php echo e(site_url('/profile?tab=' . $k)); ?>"><?php echo e($label); ?></a>
@@ -113,6 +113,7 @@ foreach ($protectPresets as $__pk => $__pv) {
           <a href="<?php echo e(site_url('/profile?tab=posts')); ?>">▤ <?php echo t('管理我的文章'); ?></a>
           <?php if (opt('friend_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/friends')); ?>">👥 <?php echo t('我的好友'); ?></a><?php endif; ?>
           <?php if (opt('message_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/messages')); ?>">💬 <?php echo t('消息中心'); ?><?php $__um = Social::unread((int)$user['id']); if ($__um > 0): ?> <em class="pill"><?php echo (int)$__um; ?></em><?php endif; ?></a><?php endif; ?>
+          <a href="<?php echo e(site_url('/profile?tab=notify')); ?>">🔔 <?php echo t('消息提醒设置'); ?></a>
           <a href="<?php echo e(site_url('/profile?tab=security')); ?>">🔒 <?php echo t('修改密码'); ?></a>
           <a href="<?php echo e(site_url('/profile?tab=accounts')); ?>">🔗 <?php echo t('绑定第三方账号'); ?></a>
         </div>
@@ -259,6 +260,21 @@ foreach ($protectPresets as $__pk => $__pv) {
             <div class="foot"><span class="hint"><?php echo t('当前已保存 %d / %d 个', array(count($addresses), Shop::addressLimit())); ?></span><button class="btn-primary" type="submit"><?php echo $editAddress ? t('保存修改') : t('添加地址'); ?></button></div>
           </form>
         </div>
+      </div>
+
+    <?php elseif ($tab === 'notify'): ?>
+      <div class="card pad">
+        <div class="section-head"><h2><?php echo t('消息提醒'); ?></h2></div>
+        <p class="hint" style="margin-top:0"><?php echo t('这里控制别人给你发私信时，是否显示提醒。关闭后私信仍会完整保存在消息中心，不会丢失。'); ?></p>
+        <form method="post" action="<?php echo e(site_url('/profile?tab=notify')); ?>">
+          <?php echo Security::csrfField(); ?>
+          <input type="hidden" name="act" value="notify">
+          <label class="check" style="display:flex;align-items:flex-start;gap:10px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+            <input type="checkbox" name="notify_message" value="1" <?php echo (!isset($user['notify_message']) || (int)$user['notify_message'] === 1) ? 'checked' : ''; ?> style="width:auto;margin-top:3px">
+            <span><b><?php echo t('接收站内私信提醒'); ?></b><br><span class="hint"><?php echo t('关闭后不再主动提醒新的私信；消息中心里的未读消息仍然保留。'); ?></span></span>
+          </label>
+          <div class="foot" style="margin-top:16px"><button class="btn-primary" type="submit"><?php echo t('保存提醒设置'); ?></button></div>
+        </form>
       </div>
 
     <?php elseif ($tab === 'security'): ?>

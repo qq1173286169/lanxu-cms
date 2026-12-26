@@ -1011,7 +1011,7 @@ if ($uri === '/messages') {
 if ($uri === '/profile') {
     Auth::requireLogin();
     $u = Auth::user();
-    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'addresses', 'security', 'accounts'), true) ? get_val('tab') : 'overview';
+    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'addresses', 'security', 'accounts', 'notify'), true) ? get_val('tab') : 'overview';
 
     if (is_post()) {
         if (!Security::csrfCheck()) {
@@ -1078,6 +1078,12 @@ if ($uri === '/profile') {
             } else {
                 $err = t('地址不存在，或不属于当前账号');
             }
+        } elseif ($act === 'notify') {
+            // 站内私信提醒开关：只影响提醒，不影响消息本身
+            $on = post_val('notify_message') === '1' ? 1 : 0;
+            DB::update('users', array('notify_message' => $on), 'id=:w_id', array('w_id' => $u['id']));
+            audit($on ? '开启消息提醒' : '关闭消息提醒', '用户 ' . $u['username'] . ' ' . ($on ? '开启' : '关闭') . '了站内私信提醒', 'user#' . $u['id']);
+            $okMsg = $on ? t('已开启站内私信提醒') : t('已关闭站内私信提醒，消息仍会保留在消息中心');
         } elseif ($act === 'profile') {
             $website = trim((string)post_val('website'));
             if ($website !== '' && (!preg_match('#^https?://#i', $website) || !filter_var($website, FILTER_VALIDATE_URL))) {
