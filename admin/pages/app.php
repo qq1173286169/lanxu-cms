@@ -169,10 +169,22 @@ $certSha256 = !empty($__buildResult['cert']['sha256']) ? $__buildResult['cert'][
     </div>
   </div>
 <?php else: ?>
+  <?php
+  $__appWhy = '';
+  if (empty($status['exec_enabled'])) {
+      $__appWhy = t('PHP 已禁用 exec 函数，网页端无法调用 Android SDK 编译 APK；工程 ZIP 仍会正常生成。');
+  } elseif (trim((string)$status['sdk']) === '' && trim((string)$cfg['jdk_path']) === '') {
+      $__appWhy = t('还没有填写 Android SDK / JDK 路径。留空时会自动探测常见目录，但当前没有找到可用工具。');
+  } else {
+      $__appWhy = t('已填写路径，但没有同时找到 aapt2、android.jar、d8、zipalign、apksigner 与 JDK javac/keytool。请核对下方路径是否指到 SDK 根目录和 JDK 根目录。');
+  }
+  ?>
   <div class="app-status warn">
     <span>⚠️</span>
-    <div><b><?php echo t('当前服务器未检测到 Android SDK / JDK，点击封装会生成完整 Android Studio 工程 ZIP。'); ?></b><br>
-      <?php echo t('这不是失败：工程 ZIP 可以在本地 Android Studio 直接编译 APK。若希望服务器直接出 APK，请填写下方 SDK 与 JDK 路径。'); ?>
+    <div><b><?php echo t('当前服务器不能直接编译 APK，点击封装会生成完整 Android Studio 工程 ZIP。'); ?></b><br>
+      <?php echo e($__appWhy); ?><br>
+      <?php echo t('工程 ZIP 可以在本地 Android Studio 直接编译 APK，不影响使用。'); ?>
+      <?php if (empty($status['zip_ext']) && !$status['zip_cmd']): ?><br><?php echo t('另外服务器没有 PHP zip 扩展和 zip 命令，工程 ZIP 将使用内置纯 PHP 打包，速度稍慢但可用。'); ?><?php endif; ?>
     </div>
   </div>
 <?php endif; ?>

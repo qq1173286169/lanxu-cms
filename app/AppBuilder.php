@@ -214,6 +214,10 @@ class AppBuilder
             'aapt2' => $tools ? $tools['aapt2'] : '',
             'android_jar' => $tools ? $tools['android_jar'] : '',
             'javac' => $tools ? $tools['javac'] : '',
+            // 用来在后台说清楚“为什么没出 APK”，而不是一律提示未检测到 SDK
+            'exec_enabled' => function_exists('exec'),
+            'zip_ext' => class_exists('ZipArchive'),
+            'zip_cmd' => self::hasZipCommand(),
             'keystore' => is_file(ROOT . self::KEY_DIR . '/release.jks'),
         );
     }
@@ -1561,12 +1565,11 @@ JAVA;
         if (!is_file($dex)) {
             return array('ok' => false, 'msg' => t('D8 未生成 classes.dex'));
         }
-        $zip = new ZipArchive();
-        if ($zip->open($baseApk) !== true) {
-            return array('ok' => false, 'msg' => t('无法打开资源 APK'));
+        // 部分虚拟主机没有 PHP zip 扩展；优先 ZipArchive，其次系统 zip，最后明确报错，
+        // 不让 “Class "ZipArchive" not found” 直接冒到页面上。
+        if (!self::addFileToZip($baseApk, $dex, 'classes.dex')) {
+            return array('ok' => false, 'msg' => t('无法把 classes.dex 写入 APK：服务器缺少 PHP zip 扩展，也没有可用的 zip 命令。可先下载工程 ZIP 到本地 Android Studio 编译。'));
         }
-        $zip->addFile($dex, 'classes.dex');
-        $zip->close();
 
         if (!self::run(self::q($tools['zipalign']) . ' -f 4 ' . self::q($baseApk) . ' ' . self::q($aligned), $out)) {
             return array('ok' => false, 'msg' => t('zipalign 失败：%s', array(self::tail($out))));
@@ -1739,21 +1742,138 @@ JAVA;
         }
     }
 
-    private static function zipDir($src, $zipPath)
+    private static function hasZipCommand()
     {
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        static $has = null;
+        if ($has !== null) {
+            return $has;
+        }
+        $has = false;
+        if (!function_exists('exec')) {
+            return $has;
+        }
+        $out = array();
+        @exec('command -v zip 2>/dev/null', $out, $code);
+        $has = ($code === 0 && !empty($out[0]) && is_file(trim($out[0])));
+        return $has;
+    }
+
+    /** 把单个文件写入已有 ZIP（APK）：ZipArchive → 系统 zip 命令 */
+    private static function addFileToZip($zipPath, $file, $entry)
+    {
+        if (class_exists('ZipArchive')) {
+            try {
+                $zip = new ZipArchive();
+                if ($zip->open($zipPath) === true) {
+                    $ok = $zip->addFile($file, $entry);
+                    $zip->close();
+                    if ($ok) {
+                        return true;
+                    }
+                }
+            } catch (Throwable $e) {
+                // 继续尝试系统 zip
+            }
+        }
+        if (!function_exists('exec')) {
             return false;
         }
+        $out = array();
+        $cmd = 'zip -q -j ' . self::q($zipPath) . ' ' . self::q($file);
+        @exec($cmd, $out, $code);
+        return $code === 0 && is_file($zipPath);
+    }
+
+    private static function zipDir($src, $zipPath)
+    {
+        // 1) PHP zip 扩展：最快，保留目录结构
+        if (class_exists('ZipArchive')) {
+            try {
+                $zip = new ZipArchive();
+                if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+                    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS));
+                    foreach ($it as $f) {
+                        if (!$f->isFile()) {
+                            continue;
+                        }
+                        $rel = substr($f->getPathname(), strlen($src) + 1);
+                        $zip->addFile($f->getPathname(), str_replace('\\', '/', $rel));
+                    }
+                    if ($zip->close()) {
+                        return true;
+                    }
+                }
+            } catch (Throwable $e) {
+                // 继续尝试系统 zip / 纯 PHP 兜底
+            }
+        }
+
+        // 2) 系统 zip 命令：很多主机装了 zip 但没装 PHP zip 扩展
+        if (function_exists('exec')) {
+            @unlink($zipPath);
+            $out = array();
+            $cmd = 'cd ' . self::q($src) . ' && zip -q -r ' . self::q($zipPath) . ' .';
+            @exec($cmd, $out, $code);
+            if ($code === 0 && is_file($zipPath) && filesize($zipPath) > 0) {
+                return true;
+            }
+        }
+
+        // 3) 纯 PHP ZIP（Store/Deflate）：没有 zip 扩展、没有 exec 也能出工程包
+        return self::zipDirPure($src, $zipPath);
+    }
+
+    /** 纯 PHP 生成 ZIP，避免虚拟主机缺少 ZipArchive 时整个封装失败 */
+    private static function zipDirPure($src, $zipPath)
+    {
+        $files = array();
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS));
         foreach ($it as $f) {
-            if (!$f->isFile()) {
+            if ($f->isFile()) {
+                $files[] = $f->getPathname();
+            }
+        }
+        sort($files);
+        if (!$files) {
+            return false;
+        }
+        $ts = time();
+        $dosTime = ((int)date('H', $ts) << 11) | ((int)date('i', $ts) << 5) | ((int)date('s', $ts) >> 1);
+        $dosDate = ((((int)date('Y', $ts) - 1980) & 0x7F) << 9) | (((int)date('n', $ts) & 0x0F) << 5) | ((int)date('j', $ts) & 0x1F);
+        $local = '';
+        $central = '';
+        $offset = 0;
+        $count = 0;
+        foreach ($files as $file) {
+            $data = @file_get_contents($file);
+            if ($data === false) {
                 continue;
             }
-            $rel = substr($f->getPathname(), strlen($src) + 1);
-            $zip->addFile($f->getPathname(), str_replace('\\', '/', $rel));
+            $name = str_replace('\\', '/', substr($file, strlen($src) + 1));
+            $crc = crc32($data);
+            $method = 0;
+            $body = $data;
+            if (function_exists('gzdeflate')) {
+                $deflated = @gzdeflate($data, 6);
+                if ($deflated !== false && strlen($deflated) < strlen($data)) {
+                    $method = 8;
+                    $body = $deflated;
+                }
+            }
+            $size = strlen($data);
+            $csize = strlen($body);
+            $nameLen = strlen($name);
+            $localHeader = pack('VvvvvvVVVvv', 0x04034b50, 20, 0x0800, $method, $dosTime, $dosDate, $crc, $csize, $size, $nameLen, 0) . $name . $body;
+            $central .= pack('VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 20, 0x0800, $method, $dosTime, $dosDate, $crc, $csize, $size, $nameLen, 0, 0, 0, 0, 0100644 << 16, $offset) . $name;
+            $local .= $localHeader;
+            $offset += strlen($localHeader);
+            $count++;
         }
-        return $zip->close();
+        if ($count === 0) {
+            return false;
+        }
+        $eocd = pack('VvvvvVVv', 0x06054b50, 0, 0, $count, $count, strlen($central), strlen($local), 0);
+        return @file_put_contents($zipPath, $local . $central . $eocd) !== false;
     }
 
     private static function cleanup($dir)
