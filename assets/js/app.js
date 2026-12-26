@@ -313,6 +313,51 @@
     }
   });
 
+  // 5.3) 文章分享：微信/复制链接统一复制当前地址
+  function shareToast(msg) {
+    var el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el.__shareT);
+    el.__shareT = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+  function copyShareUrl(msg) {
+    var url = location.href;
+    var done = function () { shareToast(msg || '链接已复制'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (err) {}
+      document.body.removeChild(ta);
+      done();
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var wechat = e.target.closest ? e.target.closest('[data-share-wechat]') : null;
+    if (wechat) {
+      copyShareUrl('链接已复制，打开微信粘贴给好友或群');
+      return;
+    }
+    var copy = e.target.closest ? e.target.closest('[data-share-copy]') : null;
+    if (copy) {
+      copyShareUrl();
+    }
+  });
+
   // 6) 头像加载失败兜底（外链头像被墙/失效时）
   var fallbackAvatar = document.body.getAttribute('data-avatar-fallback');
   if (fallbackAvatar) {

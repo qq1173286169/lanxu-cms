@@ -38,7 +38,8 @@ $fieldsMap = array(
     'general' => array('site_name', 'site_subtitle', 'site_url', 'site_description', 'site_keywords', 'site_logo', 'site_logo_dark', 'site_favicon',
         'site_icp', 'site_icp_link', 'site_police', 'site_police_link', 'footer_text', 'contact_email', 'default_locale', 'timezone',
         'footer_show_brand', 'footer_brand_title', 'footer_show_brand_text', 'footer_brand_text',
-        'footer_show_copyright', 'footer_copyright', 'footer_show_quicknav', 'footer_quicknav_title', 'footer_quick_links',
+        'footer_show_copyright', 'footer_copyright', 'footer_html', 'footer_compact', 'footer_show_links', 'footer_links_title', 'footer_links_limit',
+        'footer_show_quicknav', 'footer_quicknav_title', 'footer_quick_links',
         'footer_show_language', 'footer_show_privacy', 'footer_show_cookie',
         'posts_per_page', 'excerpt_length', 'theme', 'theme_color', 'dark_mode', 'html_minify', 'maintenance', 'allow_register', 'admin_path',
         'ui_width', 'ui_radius', 'ui_font_size', 'ui_font', 'ui_sidebar', 'ui_sticky_header',
@@ -50,7 +51,8 @@ $fieldsMap = array(
         'cookie_more', 'cookie_more_enable', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content',
         'privacy_enable', 'privacy_title', 'privacy_footer_label', 'privacy_content'),
     'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
-    'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable',
+    'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'share_platforms',
+        'sidebar_widgets', 'sidebar_custom_title', 'sidebar_custom_html',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
         'pwa_update_tip', 'pwa_pull_refresh',
@@ -97,7 +99,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'oauth_qq_enable', 'oauth_wechat_enable', 'oauth_weibo_enable', 'oauth_gitee_enable', 'oauth_github_enable', 'oauth_auto_register',
     'review_enable', 'report_enable', 'mail_enable', 'mail_fallback', 'notify_comment',
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
-    'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_language', 'footer_show_privacy', 'footer_show_cookie',
+    'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_language', 'footer_show_privacy', 'footer_show_cookie', 'footer_compact', 'footer_show_links',
     'pwa_update_tip', 'pwa_pull_refresh',
     'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'cookie_more_enable', 'asset_minify_css', 'asset_minify_js',
@@ -210,6 +212,26 @@ if (is_post() && post_val('act') === 'save') {
         }
         $__captchaRemoved = array_values(array_diff($__oldBgs, $__newBgs));
     }
+    // 多选字段（分享平台 / 侧栏模块）统一转成逗号分隔，并按白名单去重
+    $__multiAllowed = array(
+        'share_platforms' => array_keys(share_platform_options()),
+        'sidebar_widgets' => array_keys(sidebar_widget_options()),
+    );
+    foreach ($__multiAllowed as $__mk => $__allow) {
+        if (!array_key_exists($__mk, $_POST)) {
+            continue;
+        }
+        $__vals = is_array($_POST[$__mk]) ? $_POST[$__mk] : explode(',', (string)$_POST[$__mk]);
+        $__clean = array();
+        foreach ($__allow as $__av) {
+            if (in_array($__av, $__vals, true)) {
+                $__clean[] = $__av;
+            }
+        }
+        $_POST[$__mk] = implode(',', $__clean);
+    }
+    unset($__multiAllowed, $__mk, $__allow, $__vals, $__clean, $__av);
+
     foreach ($fieldsMap[$postTab] as $k) {
         $old = opt($k, '');
         // 非开关字段如果本次表单里根本没提交（控件被隐藏/禁用），保持原值不动，
@@ -244,6 +266,18 @@ if (is_post() && post_val('act') === 'save') {
             }
             if ($k === 'cookie_expire_days') {
                 $new = (string)max(1, min(3650, (int)$new));
+            }
+            if ($k === 'footer_links_limit') {
+                $new = (string)max(1, min(30, (int)$new));
+            }
+            if ($k === 'footer_links_title') {
+                $new = mb_substr($new, 0, 30);
+            }
+            if ($k === 'sidebar_custom_title') {
+                $new = mb_substr($new, 0, 40);
+            }
+            if ($k === 'sidebar_custom_html') {
+                $new = mb_substr($new, 0, 20000);
             }
             if ($k === 'cookie_position' && !in_array($new, array('bottom', 'center'), true)) {
                 $new = 'bottom';
@@ -382,6 +416,21 @@ function sf_check($key, $label, $hint = '')
     }
     echo '</span></label>';
 }
+function sf_checks($key, $label, $options, $hint = '')
+{
+    $selected = array_filter(array_map('trim', explode(',', (string)opt($key))));
+    echo '<div class="field"><label class="f">' . e($label) . '</label>';
+    echo '<input type="hidden" name="' . e($key) . '[]" value="">';
+    echo '<div class="form-row" style="gap:8px 18px">';
+    foreach ($options as $v => $n) {
+        echo '<label class="check" style="margin:0"><input type="checkbox" name="' . e($key) . '[]" value="' . e($v) . '" ' . (in_array((string)$v, $selected, true) ? 'checked' : '') . '><span>' . e($n) . '</span></label>';
+    }
+    echo '</div>';
+    if ($hint !== '') {
+        echo '<div class="hint">' . $hint . '</div>';
+    }
+    echo '</div>';
+}
 function sf_select($key, $label, $options, $hint = '', $cls = '', $attrs = '')
 {
     echo '<div class="field"><label class="f">' . e($label) . '</label><select name="' . e($key) . '"' . ($cls !== '' ? ' class="' . e($cls) . '"' : '') . ($attrs !== '' ? ' ' . $attrs : '') . '>';
@@ -458,6 +507,15 @@ function sf_upload($key, $label, $hint = '')
           </div>
           <?php sf_check('footer_show_copyright', t('显示版权行'), t('页脚底部的 © 版权信息，可单独改文案')); ?>
           <?php sf_text('footer_copyright', t('版权文案'), t('支持 {year} 年份、{site} 站点名占位符；例如 © {year} {site}. 保留所有权利'), 'text', '© {year} {site}. 保留所有权利'); ?>
+          <?php sf_area('footer_html', t('页脚自定义 HTML（可选）'), t('填写后会整段替代上面的版权行，适合放站长平台验证、开源徽章、腾讯博客等自定义代码；留空则使用版权文案。ICP / 公安备案仍会自动保留在右侧。'), 4); ?>
+          <hr style="border:0;border-top:1px dashed #e5eaf2;margin:14px 0">
+          <?php sf_check('footer_compact', t('页脚精简模式'), t('推荐开启：隐藏快速导航、品牌介绍、语言切换和 RSS，保留品牌、友情链接、版权/自定义 HTML、备案、站点地图、隐私与 Cookie、违法举报，避免页脚太长')); ?>
+          <div class="form-row">
+            <?php sf_check('footer_show_links', t('页脚显示友情链接'), t('从「友链管理」读取已启用站点，手动展示位，不受回链检测影响；关闭状态仍会隐藏')); ?>
+            <?php sf_text('footer_links_limit', t('页脚友链最多显示'), t('建议 8-20 条，最多 30 条'), 'number', '16'); ?>
+          </div>
+          <?php sf_text('footer_links_title', t('页脚友链标题'), t('例如「友情链接」「伙伴站点」'), 'text', '友情链接'); ?>
+          <div class="hint"><?php echo t('友情链接页面 /links 的总开关在「③ 前台功能」；导航里是否出现友链入口在「导航菜单」单独控制。违法和不良信息举报入口在「⑱ 审查举报」里开关。'); ?></div>
           <hr style="border:0;border-top:1px dashed #e5eaf2;margin:14px 0">
           <?php sf_check('footer_show_quicknav', t('显示快速导航栏'), t('默认关闭。开启后在下方填写自己的链接；留空则不显示，不会自动塞「首页 / 产品中心」')); ?>
           <?php sf_text('footer_quicknav_title', t('快速导航标题'), t('例如「快速导航」「站内入口」'), 'text', '快速导航'); ?>
@@ -1059,16 +1117,27 @@ FLUSH PRIVILEGES;</pre>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('互动与推荐'); ?></h2></div>
           <?php sf_check('likes_enable', t('点赞按钮'), t('访客可对文章点赞，同一浏览器 24 小时内只计一次')); ?>
-          <?php sf_check('share_enable', t('分享按钮'), t('提供复制链接、分享到微博 / QQ 的入口')); ?>
+          <?php sf_check('share_enable', t('分享按钮'), t('总开关。具体显示哪些平台在下方「文章分享按钮」里勾选')); ?>
           <?php sf_check('related_enable', t('文末相关推荐'), t('按标签自动推荐 4 篇相关文章，提升站内停留时长')); ?>
           <?php sf_check('pwa_bar', t('底部「安装到桌面」提示条'), t('支持安装的浏览器首次访问时提示安装，访客关闭后不再弹出')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('文章分享按钮'); ?><span class="hint"><?php echo t('勾选后按顺序显示在文章底部'); ?></span></div>
+          <?php sf_checks('share_platforms', t('分享平台'), share_platform_options(), t('微博 / QQ / QQ空间 / 豆瓣为跳转分享；微信和复制链接会复制当前文章地址，微信需粘贴到聊天里发送。全部取消则不显示分享按钮（总开关仍然保留）。')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('侧栏模块'); ?><span class="hint"><?php echo t('文章页 / 首页右侧栏'); ?></span></div>
+          <?php sf_checks('sidebar_widgets', t('显示的侧栏模块'), sidebar_widget_options(), t('按固定顺序输出。全部取消后整个侧栏不输出，正文会自动占满宽度；站点介绍和热门文章会查询数据库，不需要时可关掉。')); ?>
+          <?php sf_text('sidebar_custom_title', t('自定义模块标题'), t('只有勾选「自定义 HTML」时才显示，例如「腾讯博客」'), 'text', '自定义模块'); ?>
+          <?php sf_area('sidebar_custom_html', t('自定义侧栏 HTML'), t('可粘贴腾讯博客、统计、徽章等第三方代码；只允许管理员在这里保存，前台原样输出。留空则不显示该模块。'), 5); ?>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('独立页面'); ?></h2><span class="hint"><?php echo t('关闭后前台入口与页面同时隐藏'); ?></span></div>
           <?php sf_check('archives_enable', t('文章归档页 /archives'), t('按年份、月份整理全部文章，方便老读者翻旧文，也有利于搜索引擎抓取')); ?>
           <?php sf_check('tags_enable', t('标签云页 /tags'), t('展示全部标签与文章数量，点击进入标签列表')); ?>
           <?php sf_check('links_enable', t('友情链接页 /links'), t('展示后台「友链管理」中的站点，可用于交换友链')); ?>
-          <?php sf_check('links_sidebar_enable', t('侧栏显示友情链接'), t('关闭后文章页 / 首页侧栏不再出现友链模块，/links 页面仍可单独控制')); ?>
+          <?php sf_check('links_sidebar_enable', t('侧栏显示友情链接'), t('关闭后文章页 / 首页侧栏不再出现友链模块，/links 页面仍可单独控制；页脚友链在「① 站点与外观」里单独开关')); ?>
+          <div class="hint"><?php echo t('这里的归档 / 标签 / 友链是页面总开关；导航栏是否显示对应入口，请到'); ?> <a href="<?php echo e(admin_url('p=nav')); ?>"><?php echo t('导航菜单'); ?></a> <?php echo t('里逐项设置。页脚友链不再自动占用导航。'); ?></div>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('搜索防刷'); ?></h2><span class="hint"><?php echo t('按访客 IP 统计，超限只暂停搜索，不影响阅读'); ?></span></div>

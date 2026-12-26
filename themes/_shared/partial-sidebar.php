@@ -1,21 +1,37 @@
 <?php
-/** 侧边栏（通用） */
-$__hot = Cache::remember('sidebar_hot_' . locale(), 600, function () {
-    return DB::all('SELECT id,title,slug,views,cover,published_at FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' ORDER BY views DESC, id DESC LIMIT 5');
-});
-$__tags = get_tags(24);
-$__lw = 'status=1';
-if (opt_bool('links_require_backlink') && has_col('links', 'backlink')) {
-    $__lw .= ' AND backlink=1';
+/** 侧边栏（通用）：模块由后台「侧栏模块」勾选，顺序固定，留空则整个侧栏不输出 */
+$__widgets = sidebar_widgets();
+if (!$__widgets) {
+    return;
 }
-$__links = DB::all('SELECT * FROM ' . DB::table('links') . ' WHERE ' . $__lw . ' ORDER BY sort ASC, id DESC LIMIT 12');
-$__stats = array(
+$__showAbout = in_array('about', $__widgets, true);
+$__showAd = in_array('ad', $__widgets, true);
+$__showHot = in_array('hot', $__widgets, true);
+$__showTags = in_array('tags', $__widgets, true);
+$__showLinks = in_array('links', $__widgets, true) && opt_bool('links_sidebar_enable', true);
+$__showSiteinfo = in_array('siteinfo', $__widgets, true);
+$__customHtml = in_array('custom', $__widgets, true) ? trim((string)opt('sidebar_custom_html', '')) : '';
+
+$__hot = $__showHot ? Cache::remember('sidebar_hot_' . locale(), 600, function () {
+    return DB::all('SELECT id,title,slug,views,cover,published_at FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' ORDER BY views DESC, id DESC LIMIT 5');
+}) : array();
+$__tags = $__showTags ? get_tags(24) : array();
+$__links = array();
+if ($__showLinks && has_table('links')) {
+    $__lw = 'status=1';
+    if (opt_bool('links_require_backlink') && has_col('links', 'backlink')) {
+        $__lw .= ' AND backlink=1';
+    }
+    $__links = DB::all('SELECT * FROM ' . DB::table('links') . ' WHERE ' . $__lw . ' ORDER BY sort ASC, id DESC LIMIT 12');
+}
+$__stats = $__showAbout ? array(
     'posts' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\''),
     'comments' => (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') . ' WHERE status=\'approved\''),
     'views' => (int)DB::val('SELECT SUM(views) FROM ' . DB::table('posts')),
-);
+) : array();
 ?>
 <aside class="sidebar">
+  <?php if ($__showAbout): ?>
   <div class="widget">
     <div class="about-widget">
       <img class="avatar" src="<?php echo e(opt('site_logo') ? upload_url(opt('site_logo')) : asset('/assets/img/avatar.svg')); ?>" alt="<?php echo e(opt('site_name')); ?>">
@@ -28,9 +44,11 @@ $__stats = array(
       </div>
     </div>
   </div>
+  <?php endif; ?>
 
-  <?php echo ad_slot('sidebar'); ?>
+  <?php if ($__showAd) { echo ad_slot('sidebar'); } ?>
 
+  <?php if ($__showHot): ?>
   <div class="widget">
     <h3><?php echo t('热门文章'); ?></h3>
     <div class="body">
@@ -45,7 +63,9 @@ $__stats = array(
       </ul>
     </div>
   </div>
+  <?php endif; ?>
 
+  <?php if ($__showTags): ?>
   <div class="widget">
     <h3><?php echo t('标签云'); ?></h3>
     <div class="body">
@@ -57,8 +77,9 @@ $__stats = array(
       </div>
     </div>
   </div>
+  <?php endif; ?>
 
-  <?php if ($__links && opt_bool('links_sidebar_enable', true)): ?>
+  <?php if ($__showLinks && $__links): ?>
   <div class="widget">
     <h3><?php echo t('友情链接'); ?></h3>
     <div class="body">
@@ -71,6 +92,7 @@ $__stats = array(
   </div>
   <?php endif; ?>
 
+  <?php if ($__showSiteinfo): ?>
   <div class="widget">
     <h3><?php echo t('站点信息'); ?></h3>
     <div class="body" style="font-size:12.5px;color:var(--muted);line-height:2">
@@ -79,4 +101,12 @@ $__stats = array(
       <?php if (opt('site_icp')): ?><div><?php echo t('备案号'); ?>：<?php echo icp_link(); ?></div><?php endif; ?>
     </div>
   </div>
+  <?php endif; ?>
+
+  <?php if ($__customHtml !== ''): ?>
+  <div class="widget">
+    <h3><?php echo e(trim((string)opt('sidebar_custom_title', '')) !== '' ? opt('sidebar_custom_title') : t('自定义模块')); ?></h3>
+    <div class="body sidebar-custom"><?php echo $__customHtml; ?></div>
+  </div>
+  <?php endif; ?>
 </aside>

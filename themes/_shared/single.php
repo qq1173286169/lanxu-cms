@@ -78,11 +78,24 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
+        <?php $__share = opt_bool('share_enable', true) ? share_platforms() : array(); ?>
+        <?php if ($__share): ?>
+        <div class="article-share">
+          <span class="share-label"><?php echo t('分享到'); ?></span>
+          <?php foreach ($__share as $__sp): ?>
+            <?php $__spLabel = share_platform_options(); $__spLabel = isset($__spLabel[$__sp]) ? $__spLabel[$__sp] : $__sp; ?>
+            <?php if ($__sp === 'wechat'): ?>
+              <button type="button" class="share-btn share-wechat" data-share-wechat title="<?php echo e($__spLabel); ?>" aria-label="<?php echo e($__spLabel); ?>"><?php echo share_icon($__sp); ?><span><?php echo e($__spLabel); ?></span></button>
+            <?php elseif ($__sp === 'copy'): ?>
+              <button type="button" class="share-btn share-copy" data-share-copy title="<?php echo e($__spLabel); ?>" aria-label="<?php echo e($__spLabel); ?>"><?php echo share_icon($__sp); ?><span><?php echo e($__spLabel); ?></span></button>
+            <?php else: ?>
+              <a class="share-btn share-<?php echo e($__sp); ?>" href="<?php echo e(share_url($__sp, current_url(), $post['title'])); ?>" target="_blank" rel="nofollow noopener" title="<?php echo e($__spLabel); ?>" aria-label="<?php echo e($__spLabel); ?>"><?php echo share_icon($__sp); ?><span><?php echo e($__spLabel); ?></span></a>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
         <div class="article-actions">
-          <button class="action-btn <?php echo (int)$post['likes'] > 0 ? '' : ''; ?>" id="likeBtn" type="button" data-id="<?php echo (int)$post['id']; ?>" data-token="<?php echo e(Security::csrfToken()); ?>">♥ <span><?php echo (int)$post['likes']; ?></span></button>
-          <button class="action-btn" type="button" onclick="navigator.clipboard.writeText(location.href);this.textContent='<?php echo t('链接已复制'); ?>'">🔗 <?php echo t('复制链接'); ?></button>
-          <a class="action-btn" href="https://service.weibo.com/share/share.php?url=<?php echo urlencode(current_url()); ?>&title=<?php echo urlencode($post['title']); ?>" target="_blank" rel="nofollow noopener"><?php echo t('分享到微博'); ?></a>
-          <a class="action-btn" href="https://connect.qq.com/widget/shareqq/index.html?url=<?php echo urlencode(current_url()); ?>&title=<?php echo urlencode($post['title']); ?>" target="_blank" rel="nofollow noopener">QQ</a>
+          <button class="action-btn" id="likeBtn" type="button" data-id="<?php echo (int)$post['id']; ?>" data-token="<?php echo e(Security::csrfToken()); ?>">♥ <span><?php echo (int)$post['likes']; ?></span></button>
           <?php if (opt('site_icp')): ?><span style="margin-left:auto;font-size:11.5px;color:var(--muted)"><?php echo icp_link(); ?></span><?php endif; ?>
         </div>
       </footer>

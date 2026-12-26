@@ -110,7 +110,7 @@ $typeNames = array(
 </div>
 
 <?php if (!$isCustom): ?>
-  <div class="notice" style="margin-bottom:14px"><?php echo t('当前用的是默认菜单（首页、产品、归档、标签、友链和第一个独立页面）。修改并保存后，就改为下面的自定义菜单。'); ?></div>
+  <div class="notice" style="margin-bottom:14px"><?php echo t('当前用的是默认菜单（首页、产品、归档、标签和第一个独立页面）。友情链接已改为在页脚展示，不再默认占用导航；确实需要 /links 入口时可在下方手动添加。修改并保存后，就改为下面的自定义菜单。'); ?></div>
 <?php endif; ?>
 
 <form method="post" class="card">

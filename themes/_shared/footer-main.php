@@ -1,24 +1,26 @@
 <?php
-/** 全站统一页脚：每一项都由后台「站点与外观 → 页脚显示项」控制，不再硬编码栏目和统计 */
+/** 全站统一页脚：每一项都由后台「站点与外观 → 页脚显示项」控制；精简模式只收起快速导航、品牌介绍、语言和 RSS */
 $__quick = footer_quick_links();
-$__cols = 0;
-if (opt_bool('footer_show_brand', true)) { $__cols++; }
-if (opt_bool('footer_show_quicknav', false) && $__quick) { $__cols++; }
-$__cols = max(1, $__cols);
+$__compact = opt_bool('footer_compact');
+$__links = opt_bool('footer_show_links', true) ? footer_friend_links((int)opt('footer_links_limit', 16)) : array();
+$__showBrand = opt_bool('footer_show_brand', true);
+$__showQuick = !$__compact && opt_bool('footer_show_quicknav', false) && $__quick;
+$__cols = ($__showBrand ? 1 : 0) + ($__showQuick ? 1 : 0);
 ?>
 <footer class="site-footer">
   <div class="container">
+    <?php if ($__cols > 0): ?>
     <div class="footer-grid footer-cols-<?php echo (int)$__cols; ?>">
-      <?php if (opt_bool('footer_show_brand', true)): ?>
+      <?php if ($__showBrand): ?>
       <div class="footer-brand">
         <h4><?php echo e(trim((string)opt('footer_brand_title', '')) !== '' ? opt('footer_brand_title') : opt('site_name')); ?></h4>
-        <?php if (opt_bool('footer_show_brand_text', true)): ?>
+        <?php if (!$__compact && opt_bool('footer_show_brand_text', true)): ?>
           <p><?php echo e(trim((string)opt('footer_brand_text', '')) !== '' ? opt('footer_brand_text') : opt('site_description')); ?></p>
         <?php endif; ?>
       </div>
       <?php endif; ?>
 
-      <?php if (opt_bool('footer_show_quicknav', false) && $__quick): ?>
+      <?php if ($__showQuick): ?>
       <div>
         <h4><?php echo e(trim((string)opt('footer_quicknav_title', '')) !== '' ? opt('footer_quicknav_title') : t('快速导航')); ?></h4>
         <ul class="footer-links">
@@ -30,6 +32,21 @@ $__cols = max(1, $__cols);
       <?php endif; ?>
 
     </div>
+    <?php endif; ?>
+
+    <?php if ($__links): ?>
+    <div class="footer-friend-links">
+      <span class="footer-friend-title"><?php echo e(trim((string)opt('footer_links_title', '')) !== '' ? opt('footer_links_title') : t('友情链接')); ?></span>
+      <div class="footer-friend-list">
+        <?php foreach ($__links as $__l): ?>
+          <a href="<?php echo e($__l['url']); ?>" target="_blank" rel="nofollow noopener" title="<?php echo e($__l['name']); ?>">
+            <?php if (!empty($__l['logo'])): ?><img src="<?php echo e(upload_url($__l['logo'])); ?>" alt="" loading="lazy" width="16" height="16"><?php endif; ?>
+            <?php echo e($__l['name']); ?>
+          </a>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
 
     <?php echo ad_slot('footer'); ?>
 
@@ -46,7 +63,7 @@ $__cols = max(1, $__cols);
           <a href="<?php echo e(site_url('/sitemap.html')); ?>" target="_blank" rel="noopener"><?php echo e(footer_sitemap_label()); ?></a>
           <a href="<?php echo e(site_url('/sitemap.xml')); ?>" target="_blank" rel="noopener">XML</a>
         <?php endif; ?>
-        <?php if (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?>
+        <?php if (!$__compact && opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true)): ?>
           <a href="<?php echo e(site_url('/rss.xml')); ?>" target="_blank" rel="noopener"><?php echo e(footer_rss_label()); ?></a>
         <?php endif; ?>
         <?php if (opt_bool('privacy_enable', true) && opt_bool('footer_show_privacy', true)): ?>
@@ -59,12 +76,12 @@ $__cols = max(1, $__cols);
         ?>
           <a href="<?php echo e($__ckFooterUrl); ?>"><?php echo e(opt('cookie_more', t('Cookie 政策'))); ?></a>
         <?php endif; ?>
-        <?php if (opt_bool('footer_show_language', true)): ?>
+        <?php if (!$__compact && opt_bool('footer_show_language', true)): ?>
           <a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
         <?php endif; ?>
       </div>
     </div>
-    <?php echo redis_footer_status(); ?>
+    <?php if (!$__compact) { echo redis_footer_status(); } ?>
   </div>
   <div class="container"><?php theme_include('footer-meta'); ?></div>
 </footer>

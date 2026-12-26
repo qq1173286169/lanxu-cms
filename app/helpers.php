@@ -172,6 +172,133 @@ function footer_quick_links()
     return $out;
 }
 
+/** 页脚友链：取已启用站点（手动展示位，不参与回链过滤），最多显示 limit 条 */
+function footer_friend_links($limit = 16)
+{
+    static $memo = array();
+    $limit = max(1, min(50, (int)$limit));
+    if (isset($memo[$limit])) {
+        return $memo[$limit];
+    }
+    if (!has_table('links')) {
+        return $memo[$limit] = array();
+    }
+    // 页脚友链是站长手动挑选的展示位，不受「回链检测」影响；关闭状态仍会隐藏
+    $where = 'status=1';
+    try {
+        $memo[$limit] = DB::all('SELECT id,name,url,logo FROM ' . DB::table('links') . ' WHERE ' . $where . ' ORDER BY sort ASC, id DESC LIMIT ' . $limit);
+    } catch (Exception $e) {
+        $memo[$limit] = array();
+    }
+    return $memo[$limit];
+}
+
+/** 分享平台可选项（后台勾选、前台按顺序显示） */
+function share_platform_options()
+{
+    return array(
+        'weibo' => t('微博'),
+        'qq' => t('QQ'),
+        'wechat' => t('微信'),
+        'qzone' => t('QQ空间'),
+        'douban' => t('豆瓣'),
+        'copy' => t('复制链接'),
+    );
+}
+
+/** 当前启用的分享平台；显式留空表示一个都不显示 */
+function share_platforms()
+{
+    $allow = array_keys(share_platform_options());
+    $raw = trim((string)opt('share_platforms', 'weibo,qq,wechat,qzone,copy'));
+    if ($raw === '') {
+        return array();
+    }
+    $out = array();
+    foreach (explode(',', $raw) as $p) {
+        $p = trim($p);
+        if ($p !== '' && in_array($p, $allow, true) && !in_array($p, $out, true)) {
+            $out[] = $p;
+        }
+    }
+    return $out;
+}
+
+function share_url($platform, $url, $title = '')
+{
+    $u = rawurlencode($url);
+    $t = rawurlencode($title);
+    switch ($platform) {
+        case 'weibo':
+            return 'https://service.weibo.com/share/share.php?url=' . $u . '&title=' . $t;
+        case 'qq':
+            return 'https://connect.qq.com/widget/shareqq/index.html?url=' . $u . '&title=' . $t;
+        case 'qzone':
+            return 'https://sns.qzone.qq.com/cgi-bin/qzshare/cgi_qzshare_onekey?url=' . $u . '&title=' . $t;
+        case 'douban':
+            return 'https://sharet.douban.com/share?url=' . $u . '&title=' . $t;
+    }
+    return '';
+}
+
+/** 分享图标：内联 SVG，不依赖外部图标库或字体 */
+function share_icon($platform)
+{
+    $open = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">';
+    switch ($platform) {
+        case 'weibo':
+            return $open . '<path fill="currentColor" d="M12 5c-4.7 0-8.4 2.7-8.4 6 0 2.9 3.2 5.2 7.3 5.8l-1.1 2.3 2.8-1.3c1.6.4 3.4.2 5-.4 2.9-1 4.8-3.3 4.8-5.9C22.4 8 17.8 5 12 5Zm-3.4 9.2c-2 0-3.6-.9-3.6-2.4 0-1.6 1.9-3.2 4.2-3.2 2 0 3.4 1 3.4 2.4 0 1.6-1.8 3.2-4 3.2Z"/><circle cx="10.2" cy="11.8" r="1.1" fill="#fff"/><path stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M17.6 9.3a4.7 4.7 0 0 0-3.2-1.6M18.7 6.6a7.5 7.5 0 0 0-5.2-2.3"/>' . '</svg>';
+        case 'qq':
+            return $open . '<path fill="currentColor" d="M12 3.8c-2.4 0-4.2 1.9-4.2 4.4 0 .8.1 1.5.4 2.1-1.5 1.8-2.6 3.7-2.6 5.2 0 1.4 1.3 1.8 2.3 1.8.5 0 1.1-.1 1.6-.3.7.7 1.5 1.1 2.5 1.1s1.8-.4 2.5-1.1c.5.2 1 .3 1.6.3 1 0 2.3-.4 2.3-1.8 0-1.5-1.1-3.4-2.6-5.2.3-.6.4-1.3.4-2.1 0-2.5-1.8-4.4-4.2-4.4Z"/><circle cx="10.2" cy="8.2" r=".9" fill="#fff"/><circle cx="13.8" cy="8.2" r=".9" fill="#fff"/><path d="M10.4 10.4c.9.6 2.3.6 3.2 0" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>' . '</svg>';
+        case 'wechat':
+            return $open . '<path fill="currentColor" d="M10.4 4.3c-3.8 0-6.8 2.4-6.8 5.4 0 1.7 1 3.2 2.6 4.2l-.7 2.1 2.5-1.2c.7.2 1.5.3 2.4.3.2 0 .4 0 .7-.1-.2-.5-.3-1.1-.3-1.7 0-2.8 2.6-5 5.9-5 .3 0 .6 0 .9.1-.8-2.4-3.5-4.1-6.7-4.1Z"/><path fill="currentColor" d="M20.4 10.7c0-2.4-2.2-4.3-4.9-4.3s-4.9 1.9-4.9 4.3 2.2 4.3 4.9 4.3c.6 0 1.2-.1 1.8-.3l1.9.9-.5-1.6c1.1-.8 1.7-2 1.7-3.3Z"/><circle cx="8.3" cy="8.3" r=".8" fill="#fff"/><circle cx="12.3" cy="8.3" r=".8" fill="#fff"/><circle cx="14.1" cy="10.3" r=".6" fill="#fff"/><circle cx="18.1" cy="10.3" r=".6" fill="#fff"/>' . '</svg>';
+        case 'qzone':
+            return $open . '<path fill="currentColor" d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4-4.6-4.5 6.4-.9L12 2.8Z"/>' . '</svg>';
+        case 'douban':
+            return $open . '<rect x="4" y="4" width="16" height="4" rx="1" fill="currentColor"/><rect x="4" y="10" width="16" height="4" rx="1" fill="currentColor"/><rect x="4" y="16" width="16" height="4" rx="1" fill="currentColor"/>' . '</svg>';
+        case 'copy':
+            return $open . '<path d="M9.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 8.5V7a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1" fill="none" stroke="currentColor" stroke-width="1.8"/>' . '</svg>';
+    }
+    return '';
+}
+
+/** 侧栏模块可选项 */
+function sidebar_widget_options()
+{
+    return array(
+        'about' => t('站点介绍 / 作者卡'),
+        'ad' => t('侧栏广告位'),
+        'hot' => t('热门文章'),
+        'tags' => t('标签云'),
+        'links' => t('友情链接'),
+        'siteinfo' => t('站点信息'),
+        'custom' => t('自定义 HTML'),
+    );
+}
+
+/** 当前启用的侧栏模块；留空表示整个侧栏不输出 */
+function sidebar_widgets()
+{
+    $raw = trim((string)opt('sidebar_widgets', 'about,ad,hot,tags,links,siteinfo'));
+    if ($raw === '') {
+        return array();
+    }
+    $allow = array_keys(sidebar_widget_options());
+    $out = array();
+    foreach (explode(',', $raw) as $k) {
+        $k = trim($k);
+        if ($k !== '' && in_array($k, $allow, true) && !in_array($k, $out, true)) {
+            $out[] = $k;
+        }
+    }
+    return $out;
+}
+
+function sidebar_widget_on($key)
+{
+    return in_array($key, sidebar_widgets(), true);
+}
+
 /** 已上传的滑动验证背景路径（新图库优先，兼容旧 5 个槽位；自动去重） */
 function captcha_bg_paths()
 {
@@ -1186,7 +1313,8 @@ function body_class($extra = '')
     $style = opt('theme', 'dux');
     $dark = opt('dark_mode', 'auto');
     $gray = grayscale_active() ? ' is-grayscale' : '';
-    return trim('theme-' . $style . ' dark-' . $dark . ' locale-' . locale() . $gray . ' ' . $extra);
+    $noSidebar = (opt('ui_sidebar', 'right') === 'none' || !sidebar_widgets()) ? ' no-sidebar' : '';
+    return trim('theme-' . $style . ' dark-' . $dark . ' locale-' . locale() . $gray . $noSidebar . ' ' . $extra);
 }
 
 /**
@@ -1280,7 +1408,8 @@ function police_link()
 
 /**
  * 导航菜单：默认项（后台没保存自定义菜单时使用）
- * 顺序：首页 → 产品中心 → 归档 → 标签 → 友链 → 第一个独立页面
+ * 顺序：首页 → 产品中心 → 归档 → 标签 → 第一个独立页面
+ * 友情链接统一显示在页脚，不再默认占用导航；需要时可后台手动添加
  */
 function nav_default_items()
 {
@@ -1289,7 +1418,6 @@ function nav_default_items()
     $items[] = array('type' => 'products', 'ref' => '', 'label' => t('产品中心'), 'visible' => 1);
     $items[] = array('type' => 'archives', 'ref' => '', 'label' => t('归档'), 'visible' => opt_bool('archives_enable', true) ? 1 : 0);
     $items[] = array('type' => 'tags', 'ref' => '', 'label' => t('标签'), 'visible' => opt_bool('tags_enable', true) ? 1 : 0);
-    $items[] = array('type' => 'links', 'ref' => '', 'label' => t('友链'), 'visible' => opt_bool('links_enable', true) ? 1 : 0);
     $page = DB::one('SELECT id, title, slug FROM ' . DB::table('posts') . ' WHERE type=\'page\' AND status=\'publish\' ORDER BY id ASC LIMIT 1');
     if ($page) {
         $items[] = array('type' => 'page', 'ref' => (string)$page['id'], 'label' => $page['title'], 'visible' => 1);
@@ -1334,10 +1462,13 @@ function nav_item_resolve($it)
         case 'products':
             return array($name !== '' ? $name : t('产品中心'), site_url('/products'));
         case 'archives':
+            if (!opt_bool('archives_enable', true)) { return array('', ''); }
             return array($name !== '' ? $name : t('归档'), site_url('/archives'));
         case 'tags':
+            if (!opt_bool('tags_enable', true)) { return array('', ''); }
             return array($name !== '' ? $name : t('标签'), site_url('/tags'));
         case 'links':
+            if (!opt_bool('links_enable', true)) { return array('', ''); }
             return array($name !== '' ? $name : t('友链'), site_url('/links'));
         case 'page':
             $p = DB::one('SELECT id, title, slug, type, status, published_at, created_at FROM ' . DB::table('posts') . ' WHERE id=? LIMIT 1', array((int)$it['ref']));

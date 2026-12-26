@@ -86,9 +86,9 @@ $rows = DB::all('SELECT * FROM ' . DB::table('links') . ' ORDER BY sort ASC, id 
     <form method="post" class="inline-form" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <?php echo Security::csrfField(); ?>
       <input type="hidden" name="act" value="require">
-      <label class="check"><input type="checkbox" name="links_require_backlink" value="1" <?php echo opt_bool('links_require_backlink') ? 'checked' : ''; ?>><span><?php echo t('只在前台展示已回链的友链'); ?></span></label>
+      <label class="check"><input type="checkbox" name="links_require_backlink" value="1" <?php echo opt_bool('links_require_backlink') ? 'checked' : ''; ?>><span><?php echo t('友链页 / 侧栏只展示已回链的友链'); ?></span></label>
       <button class="btn small" type="submit"><?php echo t('保存策略'); ?></button>
-      <span class="hint"><?php echo t('开启后，未检测到本站链接的友链会自动从前台隐藏（后台仍保留，可随时重新检测）。'); ?></span>
+      <span class="hint"><?php echo t('开启后，未检测到本站链接的友链会从 /links 页面和侧栏隐藏（后台仍保留，可随时重新检测）；页脚友链是站长手动展示位，不受此限制。'); ?></span>
     </form>
     <div class="table-wrap">
       <table class="data">

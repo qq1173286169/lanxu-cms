@@ -24,6 +24,10 @@ return array(
     'footer_brand_text' => '',
     'footer_show_copyright' => '1',
     'footer_copyright' => '© {year} {site}. 保留所有权利',
+    'footer_show_links' => '1',
+    'footer_links_title' => '友情链接',
+    'footer_links_limit' => '16',
+    'footer_compact' => '1',
     'footer_show_quicknav' => '0',
     'footer_quicknav_title' => '快速导航',
     'footer_quick_links' => '',
@@ -224,6 +228,7 @@ return array(
     'code_copy_enable' => '1',
     'likes_enable' => '1',
     'share_enable' => '1',
+    'share_platforms' => 'weibo,qq,wechat,qzone,copy',
     'related_enable' => '1',
     'notice_enable' => '0',
     'notice_text' => '',
@@ -235,6 +240,10 @@ return array(
     'links_enable' => '1',
     'links_sidebar_enable' => '1',
     'links_require_backlink' => '1',
+    // 侧栏模块：前台按勾选项显示，留空则整个侧栏不输出
+    'sidebar_widgets' => 'about,ad,hot,tags,links,siteinfo',
+    'sidebar_custom_title' => '自定义模块',
+    'sidebar_custom_html' => '',
 
     // 站长平台收录推送（百度 / IndexNow / Google）
     'push_enable' => '0',

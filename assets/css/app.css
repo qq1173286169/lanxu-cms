@@ -64,6 +64,7 @@ html[data-theme="dark"] .site-header{background:rgba(21,29,40,.88)}
 .page-main{padding:24px 0 46px;min-height:60vh}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
 .layout.full{grid-template-columns:1fr}
+.no-sidebar .layout{grid-template-columns:minmax(0,1fr)!important}.no-sidebar .sidebar{display:none!important}
 .sidebar{display:flex;flex-direction:column;gap:18px;position:sticky;top:84px}
 
 /* ---------- cards & feed ---------- */
@@ -144,6 +145,9 @@ html[data-theme="dark"] .site-header{background:rgba(21,29,40,.88)}
 .about-widget p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.7}
 .about-stats{display:flex;justify-content:center;gap:22px;font-size:12px;color:var(--muted)}
 .about-stats strong{display:block;font-size:16px;color:var(--text)}
+.sidebar-custom{font-size:12.5px;line-height:1.9;color:var(--muted);overflow-wrap:break-word}
+.sidebar-custom img{max-width:100%;height:auto;border-radius:8px}
+.sidebar-custom a{color:var(--brand)}
 .hot-list{margin:0;padding:0;list-style:none;counter-reset:h}
 .hot-list li{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13.5px;line-height:1.55}
 .hot-list li:last-child{border:0;padding-bottom:0}
@@ -208,6 +212,20 @@ html[data-theme="dark"] .site-header{background:rgba(21,29,40,.88)}
 .action-btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 14px;font-size:13px;cursor:pointer;color:var(--text-2);display:inline-flex;gap:6px;align-items:center}
 .action-btn:hover{border-color:var(--brand);color:var(--brand)}
 .action-btn.liked{background:var(--brand);border-color:var(--brand);color:#fff}
+.article-share{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.article-share .share-label{font-size:12.5px;color:var(--muted);margin-right:2px}
+.share-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:22px;font-size:12.5px;line-height:1;border:1px solid transparent;cursor:pointer;text-decoration:none;color:#fff;transition:transform .15s ease,box-shadow .15s ease}
+.share-btn:hover{color:#fff;transform:translateY(-1px);box-shadow:0 5px 14px rgba(17,26,43,.16)}
+.share-btn svg{width:16px;height:16px;flex:0 0 auto}
+.share-weibo{background:#e6162d}
+.share-qq{background:#12b7f5}
+.share-wechat{background:#07c160}
+.share-qzone{background:#f4b400;color:#4a3400}
+.share-qzone:hover{color:#4a3400}
+.share-douban{background:#2e963d}
+.share-copy{background:var(--bg);border-color:var(--line);color:var(--text-2)}
+.share-copy:hover{color:var(--brand)}
+@media (max-width:520px){.article-share{gap:6px}.share-btn{padding:7px 10px}.share-btn span{display:none}.share-btn svg{width:17px;height:17px}}
 .post-nav{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 0}
 .post-nav a{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:13.5px;box-shadow:var(--shadow)}
 .post-nav a span{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px}
@@ -329,6 +347,12 @@ html[data-theme="dark"] .site-footer{background:#0a1019}
 .site-footer a:hover{color:#fff}
 .site-footer p{line-height:1.9;margin:0 0 6px}
 .footer-links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:12.5px}
+.footer-friend-links{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 18px;padding:12px 14px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025)}
+.footer-friend-title{color:#dbe6f5;font-size:12.5px;font-weight:600;flex:0 0 auto;line-height:2}
+.footer-friend-list{display:flex;gap:8px 16px;flex-wrap:wrap;flex:1;min-width:220px}
+.footer-friend-list a{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;line-height:2;color:#9fb0c6;text-decoration:none}
+.footer-friend-list a:hover{color:#fff}
+.footer-friend-list img{width:16px;height:16px;border-radius:3px;object-fit:cover}
 .footer-bottom{border-top:1px solid rgba(255,255,255,.08);padding-top:16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:#7688a0}
 .footer-bottom .beian{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .footer-custom{line-height:1.9;max-width:720px}
