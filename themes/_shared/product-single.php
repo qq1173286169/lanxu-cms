@@ -19,6 +19,7 @@ $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decod
 $__content = image_fallback_html($__content);
 $__content = add_heading_anchors($__content);
 $__content = highlight_code_blocks($__content);
+$__content = wrap_content_tables($__content);
 $__buyer = Auth::user();
 $__addresses = ($__buyer && Shop::enabled()) ? Shop::addresses((int)$__buyer['id']) : array();
 $__defaultAddr = $__addresses ? $__addresses[0] : null;

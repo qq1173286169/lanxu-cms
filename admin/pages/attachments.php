@@ -204,7 +204,7 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
             <div style="display:grid;grid-template-columns:<?php echo $__pair ? '1fr 1fr' : '1fr'; ?>;gap:2px;height:110px;background:#f1f5fb">
               <a href="<?php echo e($__curUrl); ?>" target="_blank" title="<?php echo t('打开当前文件'); ?>" style="position:relative;display:block;min-width:0;background:#f1f5fb">
                 <?php if (in_array($a['ext'], array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), true)): ?>
-                  <img src="<?php echo e($__curUrl); ?>" alt="" style="width:100%;height:100%;object-fit:cover">
+                  <img src="<?php echo e($__curUrl); ?>" alt="" style="width:100%;height:100%;object-fit:contain">
                 <?php else: ?>
                   <div style="display:grid;place-items:center;height:100%;color:#8b97a8;font-size:12px"><?php echo e(strtoupper($a['ext'])); ?></div>
                 <?php endif; ?>
@@ -212,7 +212,7 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
               </a>
               <?php if ($__pair): ?>
                 <a href="<?php echo e($__origUrl); ?>" target="_blank" title="<?php echo t('打开原图'); ?>" style="position:relative;display:block;min-width:0;background:#f1f5fb">
-                  <img src="<?php echo e($__origUrl); ?>" alt="" style="width:100%;height:100%;object-fit:cover">
+                  <img src="<?php echo e($__origUrl); ?>" alt="" style="width:100%;height:100%;object-fit:contain">
                   <span style="position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:8px;background:rgba(15,23,42,.72);color:#fff;font-size:10px"><?php echo t('原图'); ?></span>
                 </a>
               <?php endif; ?>
@@ -234,7 +234,7 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
                 <?php if ($__pair): ?><button class="btn small" type="button" onclick="navigator.clipboard.writeText('<?php echo e($__origUrl); ?>');this.textContent='已复制'"><?php echo t('复制原图'); ?></button><?php endif; ?>
                 <button class="btn small" type="button" data-copy-text="<?php echo e($__tempUrl); ?>" title="<?php echo t('有效期 %d 小时，过期后自动失效', array($__tempHours)); ?>" style="border-color:#bfdbfe;color:#1d4ed8"><?php echo t('复制临时链接'); ?></button>
                 <a class="btn small" href="<?php echo e(admin_url('p=attachments&action=compare&id=' . $a['id'])); ?>"><?php echo t('对比'); ?></a>
-                <a class="btn small danger" href="<?php echo e(admin_url('p=attachments&action=delete&id=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" data-confirm="<?php echo $__pair ? t('删除会同时删除原图和 WebP，确定？') : t('删除后文件不可恢复，确定？'); ?>">×</a>
+                <a class="btn small danger" href="<?php echo e(admin_url('p=attachments&action=delete&id=' . $a['id'] . '&_token=' . urlencode(Security::csrfToken()))); ?>" title="<?php echo $__pair ? t('删除会同时删除原图和 WebP') : t('删除后文件不可恢复'); ?>" aria-label="<?php echo t('删除附件'); ?>" data-confirm="<?php echo $__pair ? t('删除会同时删除原图和 WebP，确定？') : t('删除后文件不可恢复，确定？'); ?>"><?php echo t('删除'); ?></a>
               </div>
             </div>
           </div>

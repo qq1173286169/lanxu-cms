@@ -16,7 +16,7 @@ $__left = max(0, $__limit - (int)$guestUsed);
     <div class="notice <?php echo e($__f['type'] === 'error' ? 'notice error' : 'notice success'); ?>"><?php echo e($__f['msg']); ?></div>
   <?php endforeach; ?>
 
-  <div class="msg-layout">
+  <div class="msg-layout <?php echo $withUser ? 'has-thread' : 'no-thread'; ?>">
     <aside class="msg-side">
       <div class="msg-side-head">
         <h1><?php echo t('消息'); ?></h1>
@@ -41,6 +41,7 @@ $__left = max(0, $__limit - (int)$guestUsed);
         <div class="empty-state msg-empty"><div class="big">💬</div><p><?php echo t('选择左侧的对话，或者去用户主页发起聊天。'); ?></p></div>
       <?php else: ?>
         <header class="msg-head">
+          <a class="msg-back" href="<?php echo e(site_url('/messages')); ?>">← <?php echo t('消息'); ?></a>
           <a class="msg-head-user" href="<?php echo e(author_url($withUser)); ?>">
             <img src="<?php echo e(avatar_url($withUser, 64)); ?>" alt="" loading="lazy">
             <span><b><?php echo e($__title); ?></b><small><?php echo $status === 'friends' ? t('好友 · 可无限聊天') : t('非好友 · 留言 %d 条', array($__limit)); ?></small></span>

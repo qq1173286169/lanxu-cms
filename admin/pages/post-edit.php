@@ -413,6 +413,67 @@ foreach ($__mediaRows as $__m) {
             </div>
           </div>
         </div>
+
+        <div class="ed-code-modal" id="edLinkModal" hidden>
+          <div class="ed-code-backdrop" data-link-close></div>
+          <div class="ed-code-card ed-url-card" role="dialog" aria-modal="true" aria-labelledby="edLinkTitle">
+            <div class="ed-code-head">
+              <h3 id="edLinkTitle"><?php echo t('插入链接'); ?></h3>
+              <button type="button" class="ed-code-x" data-link-close aria-label="<?php echo t('关闭'); ?>">×</button>
+            </div>
+            <div class="ed-url-body">
+              <label for="edLinkInput"><?php echo t('链接地址'); ?> <span><?php echo t('站内可写 /archives，站外需以 https:// 开头'); ?></span></label>
+              <input type="text" id="edLinkInput" spellcheck="false" autocomplete="off" placeholder="https://">
+              <label for="edLinkText"><?php echo t('显示文字'); ?> <span><?php echo t('留空则直接显示链接地址'); ?></span></label>
+              <input type="text" id="edLinkText" maxlength="160" placeholder="<?php echo t('例如：查看全部归档'); ?>">
+              <label class="ed-link-new"><input type="checkbox" id="edLinkBlank" checked> <?php echo t('在新标签页打开（推荐站外链接）'); ?></label>
+              <p class="ed-url-error" id="edLinkError" hidden></p>
+            </div>
+            <div class="ed-code-foot">
+              <button type="button" class="btn small" data-link-close><?php echo t('取消'); ?></button>
+              <button type="button" class="btn primary" id="edLinkInsert"><?php echo t('插入链接'); ?></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ed-code-modal" id="edMediaModal" hidden>
+          <div class="ed-code-backdrop" data-media-close></div>
+          <div class="ed-code-card ed-url-card" role="dialog" aria-modal="true" aria-labelledby="edMediaTitle">
+            <div class="ed-code-head">
+              <h3 id="edMediaTitle"><?php echo t('从媒体库插入'); ?></h3>
+              <button type="button" class="ed-code-x" data-media-close aria-label="<?php echo t('关闭'); ?>">×</button>
+            </div>
+            <div class="ed-url-body">
+              <div class="ed-media-grid" id="edMediaGrid"></div>
+            </div>
+            <div class="ed-code-foot">
+              <button type="button" class="btn small" data-media-close><?php echo t('取消'); ?></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ed-code-modal" id="edUrlModal" hidden>
+          <div class="ed-code-backdrop" data-url-close></div>
+          <div class="ed-code-card ed-url-card" role="dialog" aria-modal="true" aria-labelledby="edUrlTitle">
+            <div class="ed-code-head">
+              <h3 id="edUrlTitle"><?php echo t('插入外链图片'); ?></h3>
+              <button type="button" class="ed-code-x" data-url-close aria-label="<?php echo t('关闭'); ?>">×</button>
+            </div>
+            <div class="ed-url-body">
+              <label for="edUrlInput"><?php echo t('外部地址'); ?> <span id="edUrlHint"><?php echo t('图片直链需以 http:// 或 https:// 开头'); ?></span></label>
+              <input type="url" id="edUrlInput" spellcheck="false" autocomplete="off" placeholder="https://">
+              <label for="edUrlAlt" id="edUrlAltWrap"><?php echo t('图片说明'); ?> <span><?php echo t('可选，利于 SEO 与无障碍阅读'); ?></span></label>
+              <input type="text" id="edUrlAlt" maxlength="160" placeholder="<?php echo t('例如：岚序后台控制台截图'); ?>">
+              <div class="ed-url-preview" id="edUrlPreview"><span class="ed-url-empty"><?php echo t('粘贴地址后，这里会显示预览'); ?></span></div>
+              <p class="ed-url-note" id="edUrlNote"><?php echo t('发布保存时，系统会按「远程图片本地化」设置自动下载到本站；同域名图片不会重复下载。'); ?></p>
+              <p class="ed-url-error" id="edUrlError" hidden></p>
+            </div>
+            <div class="ed-code-foot">
+              <button type="button" class="btn small" data-url-close><?php echo t('取消'); ?></button>
+              <button type="button" class="btn primary" id="edUrlInsert"><?php echo t('插入'); ?></button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="card">

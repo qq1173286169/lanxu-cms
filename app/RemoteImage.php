@@ -120,17 +120,26 @@ class RemoteImage
         if (!$parts || empty($parts['host'])) {
             return array('ok' => false, 'msg' => t('图片地址不完整'));
         }
-        // 同一源 URL 已经下载过：直接复用附件库里的文件，不再访问远端
+        // 同一源 URL 已经下载过：不再请求远端。若旧附件属于别的文章，
+        // 复制一份并登记到当前文章，避免“正文有图、本文章附件里却看不到”。
         $source = self::sourceKey($url);
         $existing = self::existingBySource($source);
         if ($existing) {
-            return array(
-                'ok' => true,
-                'url' => $existing['url'] !== '' ? $existing['url'] : upload_url($existing['path']),
-                'path' => $existing['path'],
-                'id' => (int)$existing['id'],
-                'msg' => t('源图已下载过，直接复用'),
-            );
+            $samePost = $postId <= 0 || (int)$existing['post_id'] === (int)$postId;
+            if ($samePost) {
+                return array(
+                    'ok' => true,
+                    'url' => $existing['url'] !== '' ? $existing['url'] : upload_url($existing['path']),
+                    'path' => $existing['path'],
+                    'id' => (int)$existing['id'],
+                    'msg' => t('源图已下载过，直接复用'),
+                );
+            }
+            $copy = self::copyExistingToPost($existing, $postId, $userId, $source);
+            if (!empty($copy['ok'])) {
+                return $copy;
+            }
+            // 复制失败（旧文件被清理等）继续走远端重新抓取
         }
         $host = $parts['host'];
         if (!self::isPublicHost($host)) {
@@ -240,6 +249,78 @@ class RemoteImage
     }
 
     /**
+     * 同一张源图已经被别的文章用过：复制文件并在附件库登记到当前文章。
+     * 这样既不会重复访问远端，也不会把附件关联留在旧文章上。
+     * @return array{ok:bool,url?:string,path?:string,id?:int,msg:string}
+     */
+    private static function copyExistingToPost($existing, $postId, $userId, $source)
+    {
+        $rel = (string)$existing['path'];
+        $abs = ROOT . '/' . ltrim($rel, '/');
+        if ($rel === '' || !is_file($abs)) {
+            return array('ok' => false, 'msg' => t('旧附件文件不存在'));
+        }
+        $tmpDir = ROOT . '/storage/tmp';
+        if (!is_dir($tmpDir) && !@mkdir($tmpDir, 0755, true)) {
+            return array('ok' => false, 'msg' => t('临时目录不可写'));
+        }
+        $tmp = @tempnam($tmpDir, 'reuse_');
+        if (!$tmp || !@copy($abs, $tmp)) {
+            if ($tmp) {
+                @unlink($tmp);
+            }
+            return array('ok' => false, 'msg' => t('复制附件失败'));
+        }
+        $name = basename($rel);
+        $size = (int)@filesize($tmp);
+        $mime = (string)(isset($existing['mime']) ? $existing['mime'] : '');
+        $saved = Uploader::save(array(
+            'name' => $name,
+            'type' => $mime,
+            'tmp_name' => $tmp,
+            'error' => UPLOAD_ERR_OK,
+            'size' => $size,
+        ), $postId, $userId);
+        @unlink($tmp);
+        if (empty($saved['ok'])) {
+            return array('ok' => false, 'msg' => isset($saved['msg']) ? $saved['msg'] : t('复制到附件库失败'));
+        }
+        if (has_col('attachments', 'source_url')) {
+            try {
+                DB::run('UPDATE ' . DB::table('attachments') . ' SET source_url=? WHERE id=?', array(mb_substr($source, 0, 1000, 'UTF-8'), (int)$saved['id']));
+            } catch (Exception $e) {
+                // 去重索引写入失败不影响图片使用
+            }
+        }
+        // 复用旧图时把旧附件的原图备份也复制过来，保证本篇附件同样是「原图 + WebP」，
+        // 而不是只有一个 WebP，后台看不到可回退的原图。
+        if (!empty($existing['backup'])) {
+            $oldBackupRel = ltrim((string)$existing['backup'], '/');
+            $oldBackupAbs = ROOT . '/' . $oldBackupRel;
+            if ($oldBackupRel !== '' && is_file($oldBackupAbs)) {
+                $newBase = preg_replace('/\.[A-Za-z0-9]+$/', '', (string)$saved['path']);
+                $oldExt = strtolower(pathinfo($oldBackupRel, PATHINFO_EXTENSION));
+                $newBackupRel = $newBase . '.orig.' . ($oldExt !== '' ? $oldExt : 'png');
+                $newBackupAbs = ROOT . '/' . ltrim($newBackupRel, '/');
+                if (@copy($oldBackupAbs, $newBackupAbs)) {
+                    try {
+                        $row = DB::one('SELECT backup FROM ' . DB::table('attachments') . ' WHERE id=?', array((int)$saved['id']));
+                        if (!empty($row['backup']) && $row['backup'] !== $newBackupRel) {
+                            @unlink(ROOT . '/' . ltrim((string)$row['backup'], '/'));
+                        }
+                        DB::run('UPDATE ' . DB::table('attachments') . ' SET backup=?, backup_url=?, orig_size=? WHERE id=?', array(
+                            $newBackupRel, upload_url($newBackupRel), (int)@filesize($newBackupAbs), (int)$saved['id']
+                        ));
+                    } catch (Exception $e) {
+                        // 备份登记失败不影响图片使用
+                    }
+                }
+            }
+        }
+        return array('ok' => true, 'url' => $saved['url'], 'path' => $saved['path'], 'id' => (int)$saved['id'], 'msg' => t('源图已下载过，已复制到本篇附件'));
+    }
+
+    /**
      * 本地化一篇文章的正文、封面、产品图集。
      * @return array{content:string,cover:string,gallery:string,localized:int,failed:array,skipped:int,changed:bool}
      */
@@ -315,7 +396,10 @@ class RemoteImage
             return null;
         }
         try {
-            $row = DB::one('SELECT * FROM ' . DB::table('attachments') . ' WHERE source_url=? ORDER BY id DESC LIMIT 1', array($source));
+            // 优先复用仍保留真正原图（.orig.png/.jpg）的那一条；早期复用记录可能只有 .orig.webp，
+            // 不能再拿它当原图传播，否则每复用一次就离原始画质更远。
+            $sql = "SELECT * FROM " . DB::table('attachments') . " WHERE source_url=? ORDER BY (CASE WHEN backup<>'' AND backup NOT LIKE '%.webp' THEN 0 ELSE 1 END), id ASC LIMIT 1";
+            $row = DB::one($sql, array($source));
         } catch (Exception $e) {
             return null;
         }

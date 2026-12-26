@@ -1601,6 +1601,17 @@ function highlight_code_text($code, $lang = '')
     return $esc;
 }
 
+/** 给正文表格套一层横向滚动容器：桌面铺满，手机可左右滑动，不把页面撑开 */
+function wrap_content_tables($html)
+{
+    if ($html === '' || stripos($html, '<table') === false) {
+        return $html;
+    }
+    return preg_replace_callback('#<table\b[^>]*>.*?</table>#is', function ($m) {
+        return '<div class="table-wrap">' . $m[0] . '</div>';
+    }, $html);
+}
+
 /** 把正文里的 <pre><code> 统一渲染成带语言标识与高亮的代码块 */
 function highlight_code_blocks($html)
 {

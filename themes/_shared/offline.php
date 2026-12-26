@@ -21,7 +21,11 @@ theme_include('header');
     if (tip) { tip.textContent = '网络已恢复，正在刷新…'; }
     setTimeout(function () { location.reload(); }, 500);
   }
-  if (navigator.onLine) { refresh(); }
+  // 直接打开 /offline.html 时 navigator.onLine 往往为 true，不能立刻 reload，否则会无限刷新。
+  // 只有真正从离线恢复（online 事件）时才自动刷新；在线打开时提示手动重新加载。
+  if (navigator.onLine) {
+    if (tip) { tip.textContent = '网络正常，点击「重新加载」获取最新内容。'; }
+  }
   window.addEventListener('online', refresh);
   var btnReload = document.getElementById('offlineReload');
   if (btnReload) { btnReload.addEventListener('click', function () { location.reload(); }); }

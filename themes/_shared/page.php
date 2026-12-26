@@ -6,6 +6,7 @@ $__content = preg_replace('/<img(?![^>]*loading=)/i', '<img loading="lazy" decod
 $__content = image_fallback_html($__content);
 $__content = add_heading_anchors($__content);
 $__content = highlight_code_blocks($__content);
+$__content = wrap_content_tables($__content);
 ?>
 <?php if (!empty($preview)): ?>
 <div class="preview-banner" role="status"><b><?php echo t('草稿预览'); ?></b><span><?php echo t('仅自己可见；发布前不会出现在前台、搜索结果或 RSS 中。'); ?></span></div>

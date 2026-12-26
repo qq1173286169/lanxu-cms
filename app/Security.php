@@ -27,6 +27,10 @@ class Security
 
     public static function csrfToken()
     {
+        // 正常情况 bootstrap 已经 boot；安装页 / 异常入口若提前调用，也不会因 $_SESSION 未初始化而报错
+        if (empty($_SESSION['csrf_seed'])) {
+            self::boot();
+        }
         return hash_hmac('sha256', 'csrf', $_SESSION['csrf_seed'] . date('Ymd'));
     }
 
@@ -115,7 +119,10 @@ class Security
 
     public static function plain($text, $len = 0)
     {
-        $text = strip_tags((string)$text);
+        $text = (string)$text;
+        // 摘要里不展示代码块与表格内容，否则列表会出现整段 <?php / 表头 1 这类噪音
+        $text = preg_replace('~<(script|style|pre|table)\b[^>]*>.*?</\1>~is', ' ', $text);
+        $text = strip_tags($text);
         $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
         $text = preg_replace('/\s+/u', ' ', $text);
         $text = trim($text);
