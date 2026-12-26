@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '2.1.2');
+define('APP_VERSION', '2.1.3');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -93,15 +93,13 @@ foreach (DB::all('SELECT k,v FROM ' . DB::table('options')) as $r) {
 /**
  * 轻量升级迁移：
  * 版本号变化时，把 app/defaults.php 里新增、但数据库 options 表还没有的配置项补进去。
- * 用 INSERT IGNORE 保证并发安全、老数据不被覆盖；迁移完成后写入 db_schema，后续请求不再重复检查。
+ * 用 INSERT IGNORE 保证并发安全、老数据不被覆盖；迁移完成后写入 db_schema / db_schema_check，后续请求不再重复检查。
  */
 $__schema = isset($OPTIONS['db_schema']) ? $OPTIONS['db_schema'] : '';
-if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_table('addresses') || !has_table('sms_codes')
-    || !has_col('posts', 'stock') || !has_col('posts', 'sku') || !has_col('posts', 'password')
-    || !has_col('users', 'phone') || !has_col('orders', 'post_id') || !has_col('orders', 'pay_method')
-    || !has_col('orders', 'email') || !has_col('orders', 'shipping_company') || !has_col('orders', 'tracking_no') || !has_col('orders', 'shipped_at')
-    || !has_col('attachments', 'orig_size') || !has_col('attachments', 'backup') || !has_col('attachments', 'backup_url') || !has_col('attachments', 'source_url') || !has_index('attachments', 'idx_source')
-    || !has_col('links', 'backlink'))) {
+// 迁移检查只在版本变化或上次未完成时执行，避免每个请求都跑十几次 SHOW COLUMNS / SHOW INDEX
+$__schemaCheck = isset($OPTIONS['db_schema_check']) ? (string)$OPTIONS['db_schema_check'] : '';
+$__needsMigration = ($__schema !== APP_VERSION) || $__schemaCheck !== APP_VERSION;
+if (DB::pdo() && $__needsMigration) {
     try {
         $__defaults = include ROOT . '/app/defaults.php';
         $__ins = DB::pdo()->prepare('INSERT IGNORE INTO ' . DB::table('options') . ' (`k`,`v`) VALUES (?,?)');
@@ -345,6 +343,13 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
                 DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `phone` varchar(20) DEFAULT NULL");
                 DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD INDEX `idx_phone` (`phone`)");
             }
+            // 草稿 / 投稿计数与后台列表的复合索引：避免 articles 变多后全表扫
+            if (!has_index('posts', 'idx_user_type_status')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('posts') . " ADD INDEX `idx_user_type_status` (`user_id`,`type`,`status`)");
+            }
+            if (!has_index('posts', 'idx_type_top_published')) {
+                DB::pdo()->exec('ALTER TABLE ' . DB::raw('posts') . " ADD INDEX `idx_type_top_published` (`type`,`is_top`,`published_at`)");
+            }
             // v1.5.0：用户身份 / 个人站点 / 个人登录保护
             if (!has_col('users', 'website')) {
                 DB::pdo()->exec('ALTER TABLE ' . DB::raw('users') . " ADD COLUMN `website` varchar(255) DEFAULT NULL");
@@ -374,8 +379,10 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
             // 老站没有示例文章或字段不一致时忽略
         }
 
-        $__ins->execute(array('db_schema', APP_VERSION));
-        $OPTIONS['db_schema'] = APP_VERSION;
+        // 用 REPLACE 更新，不能只用 INSERT IGNORE，否则老站 db_schema 永远停在旧版本
+        opt_set('db_schema', APP_VERSION);
+        // 新增索引确实存在才标记完成；失败则下次请求继续尝试
+        opt_set('db_schema_check', (has_index('posts', 'idx_user_type_status') && has_index('posts', 'idx_type_top_published')) ? APP_VERSION : '');
     } catch (Exception $e) {
         // 迁移失败不影响站点运行，下次请求会再尝试；把原因写日志，方便排查（权限不足时忽略）
         @file_put_contents(ROOT . '/storage/logs/migrate.log', '[' . date('Y-m-d H:i:s') . '] ' . $e->getMessage() . "\n", FILE_APPEND);

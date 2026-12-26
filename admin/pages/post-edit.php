@@ -63,6 +63,7 @@ if (is_post()) {
     }
     $data['published_at'] = date('Y-m-d H:i:s', strtotime($published));
     if (!$errors) {
+        $__oldStatus = $id ? (string)$post['status'] : '';
         if ($id) {
             if (post_val('post_password') === '' && post_val('clear_password') !== '1') {
                 unset($data['password']); // 不填就不改动原密码
@@ -86,7 +87,8 @@ if (is_post()) {
                 array_merge(array((int)$id, (int)$user['id']), $__pending));
         }
         // 外链图片本地化：默认勾选，发布 / 保存时把正文、封面、图集里的外链图抓回本站
-        if (post_val('localize_remote') === '1') {
+        // 草稿先不抓外链图：草稿不对外，抓图既慢又会占附件/数据库；发布时再统一本地化。
+        if (post_val('localize_remote') === '1' && $data['status'] !== 'draft') {
             $__lr = RemoteImage::localizePost($data['content'], $data['cover'], isset($data['gallery']) ? $data['gallery'] : '', $id, (int)$user['id']);
             $__upd = array();
             if ($__lr['content'] !== $data['content']) {
@@ -118,7 +120,12 @@ if (is_post()) {
                 audit('外链图片本地化', '《' . $data['title'] . '》成功 ' . $__lr['localized'] . ' 张，失败 ' . count($__lr['failed']) . ' 张', 'post#' . $id);
             }
         }
-        Cache::flush();
+        // 草稿 / 私密内容不产生公开页面缓存，没必要每次保存都清空整站缓存；
+        // 只有原本已发布、或这次转为发布时才刷新，避免草稿保存把缓存打穿。
+        $__cacheNeedsFlush = $__oldStatus === 'publish' || $data['status'] === 'publish';
+        if ($__cacheNeedsFlush) {
+            Cache::flush();
+        }
         // 发布/更新后立即向已配置的站长平台推送（去重由 Pusher 负责，失败不影响保存）
         if ($data['status'] === 'publish' && opt_bool('push_on_publish', true) && Pusher::enabled()) {
             $__saved = DB::one('SELECT * FROM ' . DB::table('posts') . ' WHERE id=? LIMIT 1', array($id));
@@ -311,7 +318,7 @@ foreach ($__mediaRows as $__m) {
           <input type="file" id="editorVideoInput" accept="video/*" style="display:none">
 
           <div class="editor-foot">
-            <span id="draftState"><?php echo t('草稿每 15 秒自动保存，误关闭也能恢复'); ?></span>
+            <span id="draftState"><?php echo t('草稿每 15 秒存本机，不写数据库；误关闭也能恢复'); ?></span>
             <span class="ed-keys">Ctrl+B <?php echo t('加粗'); ?> · Ctrl+K <?php echo t('链接'); ?> · Ctrl+S <?php echo t('保存'); ?></span>
           </div>
         </div>

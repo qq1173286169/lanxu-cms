@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS `{{p}}posts` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_slug` (`slug`),
   KEY `idx_type_status` (`type`,`status`),
+  KEY `idx_user_type_status` (`user_id`,`type`,`status`),
+  KEY `idx_type_top_published` (`type`,`is_top`,`published_at`),
   KEY `idx_category` (`category_id`),
   KEY `idx_published` (`published_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -5,7 +5,7 @@
    - 在空行输入 / 唤出「插入区块」菜单（图片、表格、提示框、视频…）
    - 支持粘贴图片、拖拽图片直接上传
    - Ctrl+B / Ctrl+I / Ctrl+U / Ctrl+K / Ctrl+S
-   - 草稿每 15 秒自动存 localStorage，误关可恢复
+   - 草稿每 15 秒自动存 localStorage，不写数据库，误关可恢复
    ============================================================ */
 (function () {
   var box = document.getElementById('editorBox');
@@ -1129,7 +1129,7 @@
       return;
     }
     window.uploadFile(file, function (res) {
-      if (label) label.textContent = '草稿每 15 秒自动保存，误关闭也能恢复';
+      if (label) label.textContent = '草稿每 15 秒存本机，不写数据库；误关闭也能恢复';
       if (!res || !res.ok) { alert((res && res.msg) || '上传失败'); return; }
       if (isImage) {
         insertHtml('<p><img src="' + esc(res.url) + '" alt="' + esc(String(file.name).replace(/\.[^.]+$/, '')) + '" loading="lazy" decoding="async"></p><p><br></p>');
@@ -1156,7 +1156,7 @@
       var label = document.getElementById('draftState');
       if (label) label.textContent = '正在上传视频 ' + f.name + ' …';
       window.uploadFile(f, function (res) {
-        if (label) label.textContent = '草稿每 15 秒自动保存，误关闭也能恢复';
+        if (label) label.textContent = '草稿每 15 秒存本机，不写数据库；误关闭也能恢复';
         if (!res || !res.ok) { alert((res && res.msg) || '上传失败'); return; }
         insertHtml('<p><video src="' + esc(res.url) + '" controls playsinline preload="metadata"></video></p><p><br></p>');
       });
@@ -1426,6 +1426,8 @@
 
 /* ============================================================
    草稿自动保存（localStorage，15 秒一次）
+   - 只写浏览器本机，不发请求、不碰 MySQL；正式保存仍走「保存」按钮
+   - 内容没变化就不重复写，超过 2MB 暂停，避免把 localStorage 配额打满
    ============================================================ */
 (function () {
   var area = document.getElementById('contentArea');
@@ -1435,13 +1437,14 @@
   var pid = (new URLSearchParams(location.search)).get('id') || 'new';
   if (!area || !hidden) return;
   var key = 'moyu_draft_' + pid;
+  var lastKey = '';
   var saved = null;
   try { saved = localStorage.getItem(key); } catch (e) { saved = null; }
   if (saved) {
     try {
       var obj = JSON.parse(saved);
       if (obj.html && obj.html.length > 40 && obj.html !== area.innerHTML) {
-        if (confirm('检测到 ' + obj.time + ' 的未保存草稿，是否恢复？')) {
+        if (confirm('检测到 ' + obj.time + ' 的本机草稿，是否恢复？')) {
           area.innerHTML = obj.html;
           if (title && obj.title) title.value = obj.title;
           hidden.value = obj.html;
@@ -1449,16 +1452,38 @@
       }
     } catch (e) {}
   }
-  setInterval(function () {
-    try {
-      localStorage.setItem(key, JSON.stringify({
-        title: title ? title.value : '', html: area.innerHTML.replace(/\u200b/g, ''), time: new Date().toLocaleString()
-      }));
+  function snapshot() {
+    var t = title ? title.value : '';
+    var h = area.innerHTML.replace(/\u200b/g, '');
+    return { title: t, html: h, key: t + '\n' + h };
+  }
+  function persist(force) {
+    var snap = snapshot();
+    if (!force && snap.key === lastKey) return;
+    var payload = JSON.stringify({ title: snap.title, html: snap.html, time: new Date().toLocaleString() });
+    if (payload.length > 2 * 1024 * 1024) {
       if (state && state.textContent.indexOf('正在上传') < 0) {
-        state.textContent = '草稿已保存 ' + new Date().toLocaleTimeString();
+        state.textContent = '草稿超过 2MB，已暂停本机自动保存；请先正式保存';
       }
-    } catch (e) {}
-  }, 15000);
+      return;
+    }
+    try {
+      localStorage.setItem(key, payload);
+      lastKey = snap.key;
+      if (state && state.textContent.indexOf('正在上传') < 0) {
+        state.textContent = '草稿已存本机 ' + new Date().toLocaleTimeString() + '（不写数据库）';
+      }
+    } catch (e) {
+      if (state && state.textContent.indexOf('正在上传') < 0) {
+        state.textContent = '本机草稿空间不足，请先正式保存';
+      }
+    }
+  }
+  setInterval(persist, 15000);
+  // 切到后台 / 关闭页面前再补一次，减少丢稿；仍然只写 localStorage
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') persist(true);
+  });
   var form = area.closest('form');
   if (form) form.addEventListener('submit', function () { try { localStorage.removeItem(key); } catch (e) {} });
 })();

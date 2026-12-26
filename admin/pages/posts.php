@@ -72,7 +72,7 @@ if ($status !== '') {
 }
 $w = implode(' AND ', $where);
 $total = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('posts') . ' p WHERE ' . $w, $params);
-$rows = DB::all('SELECT p.* FROM ' . DB::table('posts') . ' p WHERE ' . $w . ' ORDER BY p.is_top DESC, p.published_at DESC, p.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
+$rows = DB::all('SELECT p.id,p.type,p.title,p.slug,p.cover,p.is_top,p.seo_title,p.status,p.views,p.published_at,p.price,p.stock FROM ' . DB::table('posts') . ' p WHERE ' . $w . ' ORDER BY p.is_top DESC, p.published_at DESC, p.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
 // 产品列表额外显示价格、库存、已售（一次分组查询，不按行查）
 $sales = array();
 if ($type === 'product' && $rows) {
