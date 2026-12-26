@@ -8,7 +8,8 @@
 !/storage/cache/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep
-/storage/.htaccess
+/storage/tmp/*
+!/storage/tmp/.gitkeep
 
 # 编辑器与系统文件
 .DS_Store
