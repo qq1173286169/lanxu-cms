@@ -13,6 +13,7 @@ class AppBuilder
     const BUILD_DIR = '/storage/app-builds';
     const KEY_DIR = '/storage/app-keystore';
     public static $lastError = '';
+    public static $probe = array();
 
     public static function config()
     {
@@ -207,8 +208,22 @@ class AppBuilder
         $cfg = self::config();
         $tools = self::tools($cfg);
         $jdk = self::jdk($cfg);
+        $aapt2Run = ''; $javacRun = '';
+        if ($tools) {
+            $o = array();
+            @exec(escapeshellarg($tools['aapt2']) . ' version 2>&1', $o, $c);
+            $aapt2Run = trim(implode("\n", $o));
+            self::$probe['aapt2_test'] = $aapt2Run;
+            self::$probe['aapt2_exit'] = $c;
+            $o = array();
+            @exec(escapeshellarg($tools['javac']) . ' -version 2>&1', $o, $c);
+            $javacRun = trim(implode("\n", $o));
+            self::$probe['javac_test'] = $javacRun;
+            self::$probe['javac_exit'] = $c;
+        }
+        $apkReady = $tools !== null && $aapt2Run !== '' && $javacRun !== '';
         return array(
-            'apk_ready' => $tools !== null,
+            'apk_ready' => $apkReady,
             'sdk' => $cfg['sdk_path'],
             'jdk' => $jdk ? $jdk['home'] : '',
             'aapt2' => $tools ? $tools['aapt2'] : '',
@@ -219,6 +234,7 @@ class AppBuilder
             'zip_ext' => class_exists('ZipArchive'),
             'zip_cmd' => self::hasZipCommand(),
             'keystore' => is_file(ROOT . self::KEY_DIR . '/release.jks'),
+            'probe' => self::$probe,
         );
     }
 
@@ -1401,12 +1417,31 @@ JAVA;
 
     private static function tools($cfg)
     {
+        self::$probe = array(
+            'exec' => function_exists('exec'), 'exec_test' => '',
+            'php_sapi' => PHP_SAPI, 'open_basedir' => (string)ini_get('open_basedir'),
+            'sdk_input' => $cfg['sdk_path'], 'sdk_exists' => $cfg['sdk_path'] !== '' && is_dir($cfg['sdk_path']),
+            'jdk_input' => $cfg['jdk_path'], 'jdk_exists' => $cfg['jdk_path'] !== '' && is_dir($cfg['jdk_path']),
+            'sdk_candidates' => array(), 'aapt2' => '', 'android_jar' => '',
+            'd8' => '', 'zipalign' => '', 'apksigner' => '', 'jdk_home' => '', 'javac' => '', 'keytool' => '',
+        );
+        if (function_exists('exec')) {
+            $o = array();
+            @exec('printf lanxu-ok', $o, $c);
+            self::$probe['exec_test'] = ($c === 0 ? implode('', $o) : '');
+        }
         if (!function_exists('exec')) {
             return null;
         }
         $sdkCandidates = array();
         if ($cfg['sdk_path'] !== '') {
-            $sdkCandidates[] = rtrim($cfg['sdk_path'], '/');
+            $cfgSdk = rtrim($cfg['sdk_path'], '/');
+            $sdkCandidates[] = $cfgSdk;
+            // 兼容把路径填成 build-tools/版本目录 或 android-34 平台目录的情况：
+            // 该目录里有 aapt2 时，把它的父目录一起纳入 android.jar 探测。
+            if (is_file($cfgSdk . '/aapt2')) {
+                $sdkCandidates[] = dirname($cfgSdk);
+            }
         }
         foreach (array(getenv('ANDROID_HOME'), getenv('ANDROID_SDK_ROOT'), '/home/user/build/sdk', '/opt/android-sdk', '/usr/local/android-sdk', ROOT . '/storage/android-sdk') as $v) {
             if ($v) {
@@ -1414,6 +1449,7 @@ JAVA;
             }
         }
         $sdkCandidates = array_values(array_unique($sdkCandidates));
+        self::$probe['sdk_candidates'] = $sdkCandidates;
 
         $aapt2 = '';
         $androidJar = '';
@@ -1421,13 +1457,19 @@ JAVA;
             if (!is_dir($sdk)) {
                 continue;
             }
+            if (is_file($sdk . '/aapt2')) {
+                @chmod($sdk . '/aapt2', 0755);
+                $aapt2 = $sdk . '/aapt2';
+                break;
+            }
             $bt = array_merge(
                 (array)glob($sdk . '/build-tools/*/aapt2'),
                 (array)glob($sdk . '/android-*/aapt2')
             );
             rsort($bt);
             foreach ($bt as $f) {
-                if (is_file($f) && is_executable($f)) {
+                if (is_file($f)) {
+                    @chmod($f, 0755);
                     $aapt2 = $f;
                     break 2;
                 }
@@ -1449,6 +1491,8 @@ JAVA;
                 }
             }
         }
+        self::$probe['aapt2'] = $aapt2;
+        self::$probe['android_jar'] = $androidJar;
         if ($aapt2 === '' || $androidJar === '') {
             return null;
         }
@@ -1456,8 +1500,21 @@ JAVA;
         $d8 = is_file($btDir . '/d8') ? $btDir . '/d8' : '';
         $zipalign = is_file($btDir . '/zipalign') ? $btDir . '/zipalign' : '';
         $apksigner = is_file($btDir . '/apksigner') ? $btDir . '/apksigner' : '';
+        foreach (array($d8, $zipalign, $apksigner) as $__bin) {
+            if ($__bin !== '') {
+                @chmod($__bin, 0755);
+            }
+        }
+        self::$probe['d8'] = $d8;
+        self::$probe['zipalign'] = $zipalign;
+        self::$probe['apksigner'] = $apksigner;
 
         $jdk = self::jdk($cfg);
+        if ($jdk) {
+            self::$probe['jdk_home'] = $jdk['home'];
+            self::$probe['javac'] = $jdk['javac'];
+            self::$probe['keytool'] = $jdk['keytool'];
+        }
         if (!$jdk || $d8 === '' || $zipalign === '' || $apksigner === '') {
             return null;
         }
@@ -1492,7 +1549,15 @@ JAVA;
         foreach ($candidates as $home) {
             $javac = $home . '/bin/javac';
             $keytool = $home . '/bin/keytool';
-            if (is_file($javac) && is_executable($javac) && is_file($keytool)) {
+            // 允许直接填 JDK 的 bin 目录
+            if (!is_file($javac) && is_file($home . '/javac')) {
+                $javac = $home . '/javac';
+                $keytool = $home . '/keytool';
+                $home = dirname($home);
+            }
+            if (is_file($javac) && is_file($keytool)) {
+                @chmod($javac, 0755);
+                @chmod($keytool, 0755);
                 return array('home' => $home, 'javac' => $javac, 'keytool' => $keytool);
             }
         }

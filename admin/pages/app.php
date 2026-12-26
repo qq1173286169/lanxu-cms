@@ -170,13 +170,31 @@ $certSha256 = !empty($__buildResult['cert']['sha256']) ? $__buildResult['cert'][
   </div>
 <?php else: ?>
   <?php
+  $__p = isset($status['probe']) && is_array($status['probe']) ? $status['probe'] : array();
+  $__got = function ($k) use ($__p) { return !empty($__p[$k]) ? (string)$__p[$k] : ''; };
   $__appWhy = '';
   if (empty($status['exec_enabled'])) {
       $__appWhy = t('PHP 已禁用 exec 函数，网页端无法调用 Android SDK 编译 APK；工程 ZIP 仍会正常生成。');
-  } elseif (trim((string)$status['sdk']) === '' && trim((string)$cfg['jdk_path']) === '') {
-      $__appWhy = t('还没有填写 Android SDK / JDK 路径。留空时会自动探测常见目录，但当前没有找到可用工具。');
+  } elseif ($__got('exec_test') === '') {
+      $__appWhy = t('exec 函数存在，但实际执行命令失败（常见原因：open_basedir 限制、shell 被主机拦截、www 用户无执行权限）。');
+  } elseif (trim((string)$__p['sdk_input']) !== '' && empty($__p['sdk_exists'])) {
+      $__appWhy = t('填写的 Android SDK 路径不存在或 PHP 无权读取：%s', array($__p['sdk_input']));
+  } elseif (trim((string)$__p['jdk_input']) !== '' && empty($__p['jdk_exists'])) {
+      $__appWhy = t('填写的 JDK 路径不存在或 PHP 无权读取：%s', array($__p['jdk_input']));
+  } elseif ($__got('aapt2') === '') {
+      $__appWhy = t('没有找到 aapt2。请填写 SDK 根目录（里面应有 build-tools 和 platforms），或直接填包含 aapt2 的 build-tools 版本目录。');
+  } elseif ($__got('android_jar') === '') {
+      $__appWhy = t('没有找到 android.jar。请确认 SDK 的 platforms/android-*/android.jar 存在。');
+  } elseif ($__got('d8') === '' || $__got('zipalign') === '' || $__got('apksigner') === '') {
+      $__appWhy = t('aapt2 所在目录缺少 d8 / zipalign / apksigner，请换用完整的 build-tools 版本目录。');
+  } elseif ($__got('jdk_home') === '') {
+      $__appWhy = t('没有找到可用的 JDK。请填 JDK 根目录或它的 bin 目录，且其中要有 javac 与 keytool。');
+  } elseif ($__got('aapt2') !== '' && ($__got('aapt2_test') === '' || (int)(isset($__p['aapt2_exit']) ? $__p['aapt2_exit'] : 0) !== 0)) {
+      $__appWhy = t('aapt2 找到了但无法运行，常见原因是服务器 CPU 架构不匹配（如 ARM 服务器放了 x86_64 SDK）、缺少运行库或没有执行权限。');
+  } elseif ($__got('javac') !== '' && ($__got('javac_test') === '' || (int)(isset($__p['javac_exit']) ? $__p['javac_exit'] : 0) !== 0)) {
+      $__appWhy = t('javac 找到了但无法运行，请换用与服务器架构匹配的 JDK 17。');
   } else {
-      $__appWhy = t('已填写路径，但没有同时找到 aapt2、android.jar、d8、zipalign、apksigner 与 JDK javac/keytool。请核对下方路径是否指到 SDK 根目录和 JDK 根目录。');
+      $__appWhy = t('检测到路径，但仍未满足编译条件，请查看下方检测明细。');
   }
   ?>
   <div class="app-status warn">
@@ -185,6 +203,22 @@ $certSha256 = !empty($__buildResult['cert']['sha256']) ? $__buildResult['cert'][
       <?php echo e($__appWhy); ?><br>
       <?php echo t('工程 ZIP 可以在本地 Android Studio 直接编译 APK，不影响使用。'); ?>
       <?php if (empty($status['zip_ext']) && !$status['zip_cmd']): ?><br><?php echo t('另外服务器没有 PHP zip 扩展和 zip 命令，工程 ZIP 将使用内置纯 PHP 打包，速度稍慢但可用。'); ?><?php endif; ?>
+      <details class="app-probe"><summary><?php echo t('查看环境检测明细'); ?></summary>
+        <div class="muted" style="line-height:1.9;margin-top:6px">
+          exec 函数：<?php echo !empty($status['exec_enabled']) ? '存在' : '已禁用'; ?>；
+          实际执行：<?php echo $__got('exec_test') === 'lanxu-ok' ? '成功' : '失败'; ?>；
+          PHP 模式：<?php echo e(isset($__p['php_sapi']) ? $__p['php_sapi'] : ''); ?><br>
+          open_basedir：<?php echo !empty($__p['open_basedir']) ? e($__p['open_basedir']) : '未限制'; ?><br>
+          SDK 填写：<?php echo $__p['sdk_input'] !== '' ? e($__p['sdk_input']) . (empty($__p['sdk_exists']) ? '（不存在/不可读）' : '（存在）') : '未填写'; ?><br>
+          JDK 填写：<?php echo $__p['jdk_input'] !== '' ? e($__p['jdk_input']) . (empty($__p['jdk_exists']) ? '（不存在/不可读）' : '（存在）') : '未填写'; ?><br>
+          aapt2：<?php echo $__got('aapt2') !== '' ? e($__got('aapt2')) : '未找到'; ?><br>
+          android.jar：<?php echo $__got('android_jar') !== '' ? e($__got('android_jar')) : '未找到'; ?><br>
+          d8 / zipalign / apksigner：<?php echo ($__got('d8') !== '' && $__got('zipalign') !== '' && $__got('apksigner') !== '') ? '齐全' : '缺失'; ?><br>
+          JDK：<?php echo $__got('jdk_home') !== '' ? e($__got('jdk_home')) : '未找到'; ?><br>
+          aapt2 实际运行：<?php echo $__got('aapt2_test') !== '' ? e(mb_substr($__got('aapt2_test'), 0, 120)) : '失败'; ?><br>
+          javac 实际运行：<?php echo $__got('javac_test') !== '' ? e(mb_substr($__got('javac_test'), 0, 120)) : '失败'; ?>
+        </div>
+      </details>
     </div>
   </div>
 <?php endif; ?>
