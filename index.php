@@ -49,7 +49,7 @@ if (preg_match('#^/download/(\d+)$#', $uri, $__dl)) {
 }
 
 /* ---------------- 页面缓存 ---------------- */
-$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/api/app/notify', '/friends', '/messages');
+$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/friends', '/messages');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !in_array($uri, $authPaths, true)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
@@ -608,44 +608,6 @@ if ($uri === '/logout') {
     theme_view('logout', array('error' => $error));
     exit;
 }
-/* ---------------- App 消息提醒接口（仅登录用户，返回未读与最新一条） ---------------- */
-if ($uri === '/api/app/notify') {
-    if (!Auth::check()) {
-        json_out(array('ok' => false, 'msg' => t('请先登录')), 401);
-    }
-    $__me = (int)Auth::user()['id'];
-    $__notify = !isset(Auth::user()['notify_message']) || (int)Auth::user()['notify_message'] === 1;
-    if (!$__notify) {
-        json_out(array('ok' => true, 'notify' => false, 'unread' => 0, 'latest' => null));
-    }
-    $__unread = Social::unread($__me);
-    $__latest = DB::one(
-        'SELECT m.id,m.body,m.created_at,u.nickname,u.username FROM ' . DB::table('messages') . ' m
-         LEFT JOIN ' . DB::table('users') . ' u ON u.id=m.from_id
-         WHERE m.to_id=? AND m.is_read=0 ORDER BY m.id DESC LIMIT 1',
-        array($__me)
-    );
-    if (!$__latest) {
-        json_out(array('ok' => true, 'notify' => true, 'unread' => 0, 'latest' => null));
-    }
-    $__from = trim((string)($__latest['nickname'] ?: $__latest['username']));
-    if ($__from === '') {
-        $__from = t('站内用户');
-    }
-    json_out(array(
-        'ok' => true,
-        'notify' => true,
-        'unread' => $__unread,
-        'latest' => array(
-            'id' => (int)$__latest['id'],
-            'from_name' => $__from,
-            'body' => mb_substr(trim(strip_tags((string)$__latest['body'])), 0, 80, 'UTF-8'),
-            'created_at' => $__latest['created_at'],
-            'url' => site_url('/messages'),
-        ),
-    ));
-}
-
 /* ---------------- 省流模式开关（极速副本） ---------------- */
 if ($uri === '/api/lite') {
     if (!opt_bool('lite_enable', true)) {
@@ -1049,7 +1011,7 @@ if ($uri === '/messages') {
 if ($uri === '/profile') {
     Auth::requireLogin();
     $u = Auth::user();
-    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'addresses', 'security', 'accounts', 'notify'), true) ? get_val('tab') : 'overview';
+    $tab = in_array(get_val('tab'), array('overview', 'posts', 'comments', 'addresses', 'security', 'accounts'), true) ? get_val('tab') : 'overview';
 
     if (is_post()) {
         if (!Security::csrfCheck()) {
@@ -1116,12 +1078,6 @@ if ($uri === '/profile') {
             } else {
                 $err = t('地址不存在，或不属于当前账号');
             }
-        } elseif ($act === 'notify') {
-            // 用户可自行关闭站内私信提醒；消息本身仍保留，不会被删除
-            $on = post_val('notify_message') === '1' ? 1 : 0;
-            DB::update('users', array('notify_message' => $on), 'id=:w_id', array('w_id' => $u['id']));
-            audit($on ? '开启消息提醒' : '关闭消息提醒', '用户 ' . $u['username'] . ' ' . ($on ? '开启' : '关闭') . '了站内私信提醒', 'user#' . $u['id']);
-            $okMsg = $on ? t('已开启站内私信提醒') : t('已关闭站内私信提醒，消息仍会保留在消息中心');
         } elseif ($act === 'profile') {
             $website = trim((string)post_val('website'));
             if ($website !== '' && (!preg_match('#^https?://#i', $website) || !filter_var($website, FILTER_VALIDATE_URL))) {

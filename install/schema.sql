@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS `{{p}}users` (
   `website` varchar(255) DEFAULT NULL,
   `login_max_attempts` int(11) NOT NULL DEFAULT 0,
   `login_lock_minutes` int(11) NOT NULL DEFAULT 0,
-  `notify_message` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime DEFAULT NULL,
   `last_login_at` datetime DEFAULT NULL,
   `last_login_ip` varchar(64) DEFAULT NULL,

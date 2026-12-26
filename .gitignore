@@ -8,11 +8,6 @@
 !/storage/cache/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep
-/storage/app-builds/*
-!/storage/app-builds/.gitkeep
-/storage/app-keystore/*
-!/storage/app-keystore/.gitkeep
-/storage/tmp/app-*
 /storage/.htaccess
 
 # 编辑器与系统文件
