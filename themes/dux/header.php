@@ -86,12 +86,7 @@ if ($__lcp !== '') {
         <input type="search" name="q" value="<?php echo e(get_val('q')); ?>" placeholder="<?php echo t('搜索…'); ?>" aria-label="<?php echo t('搜索'); ?>">
         <button type="submit" aria-label="<?php echo t('搜索'); ?>">⌕</button>
       </form>
-      <?php if (Auth::check()): ?>
-        <a class="icon-btn" href="<?php echo e(site_url('/profile')); ?>" title="<?php echo t('个人中心'); ?>"><img src="<?php echo e(avatar_url(Auth::user(), 40)); ?>" alt="" data-avatar style="width:22px;height:22px;border-radius:50%"></a>
-        <?php echo social_message_entry(); ?>
-      <?php else: ?>
-        <a class="icon-btn" href="<?php echo e(site_url('/login')); ?>" title="<?php echo t('登录'); ?>">👤</a>
-      <?php endif; ?>
+      <?php echo header_account_html(); ?>
       <button class="icon-btn" id="themeToggle" type="button" aria-label="<?php echo t('切换暗色模式'); ?>">☾</button>
       <button class="icon-btn mobile-toggle" id="mobileToggle" type="button" aria-label="<?php echo t('菜单'); ?>">☰</button>
     </div>
@@ -99,6 +94,7 @@ if ($__lcp !== '') {
   <div class="mobile-nav" id="mobileNav">
     <ul style="list-style:none;margin:0;padding:0">
       <?php echo render_menu_mobile(); ?>
+      <?php echo header_account_mobile_html(); ?>
       <li><a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a></li>
     </ul>
     <form action="<?php echo e(site_url('/search')); ?>" method="get" style="padding:12px 20px 16px;display:flex;gap:8px">

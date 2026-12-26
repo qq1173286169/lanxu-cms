@@ -13,6 +13,14 @@ $sessionBroken = (session_status() !== PHP_SESSION_ACTIVE || session_id() === ''
 
 $root = dirname(__DIR__);
 $cfgFile = $root . '/config/config.php';
+// 安装页版本跟随程序，不在页脚写死
+$appVersion = '2.1.0';
+if (is_file($root . '/app/bootstrap.php')) {
+    $__bs = (string)@file_get_contents($root . '/app/bootstrap.php');
+    if (preg_match("/APP_VERSION',\s*'([^']+)'/", $__bs, $__m)) {
+        $appVersion = $__m[1];
+    }
+}
 $installed = false;
 if (is_file($cfgFile)) {
     $raw = (string)@file_get_contents($cfgFile);
@@ -596,7 +604,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <div class="foot"><span>Lanxu CMS v2.0.6</span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
+  <div class="foot"><span>Lanxu CMS v<?php echo h($appVersion); ?></span><span><?php echo L('安装完成后请删除 install 目录', 'Remove /install after installation'); ?></span></div>
 </div>
 </body>
 </html>

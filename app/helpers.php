@@ -716,6 +716,52 @@ function user_home_url($user)
     return author_url($id);
 }
 
+/**
+ * 前台页头账户区：未登录显示登录 / 注册，登录后显示头像与昵称。
+ * 不再用单个 👤 图标代替注册入口，避免访客找不到注册。
+ */
+function header_account_html()
+{
+    if (!Auth::check()) {
+        $html = '<span class="account-actions">';
+        $html .= '<a class="auth-link auth-login" href="' . e(site_url('/login')) . '">' . e(t('登录')) . '</a>';
+        if (opt_bool('allow_register')) {
+            $html .= '<a class="auth-link auth-register" href="' . e(site_url('/register')) . '">' . e(t('注册')) . '</a>';
+        }
+        return $html . '</span>';
+    }
+    $u = Auth::user();
+    $name = trim((string)(isset($u['nickname']) ? $u['nickname'] : '')) !== ''
+        ? $u['nickname'] : (string)(isset($u['username']) ? $u['username'] : t('用户'));
+    $html = '<span class="account-actions">';
+    $html .= '<a class="user-chip" href="' . e(site_url('/profile')) . '" title="' . e(t('个人中心')) . '">';
+    $html .= '<img src="' . e(avatar_url($u, 72)) . '" alt="' . e($name) . '" width="28" height="28" data-avatar>';
+    $html .= '<span>' . e($name) . '</span></a>';
+    $html .= social_message_entry();
+    return $html . '</span>';
+}
+
+/** 移动端菜单里的账户入口（<li> 列表，直接放进 mobile-nav 的 <ul>） */
+function header_account_mobile_html()
+{
+    if (!Auth::check()) {
+        $html = '<li><a class="mobile-auth-login" href="' . e(site_url('/login')) . '">' . e(t('登录')) . '</a></li>';
+        if (opt_bool('allow_register')) {
+            $html .= '<li><a class="mobile-auth-register" href="' . e(site_url('/register')) . '">' . e(t('注册')) . '</a></li>';
+        }
+        return $html;
+    }
+    $u = Auth::user();
+    $name = trim((string)(isset($u['nickname']) ? $u['nickname'] : '')) !== ''
+        ? $u['nickname'] : (string)(isset($u['username']) ? $u['username'] : t('用户'));
+    $html = '<li><a class="mobile-user" href="' . e(site_url('/profile')) . '"><img src="' . e(avatar_url($u, 72)) . '" alt="" width="24" height="24" data-avatar>' . e($name) . ' · ' . e(t('个人中心')) . '</a></li>';
+    if (opt('message_enable', '1') === '1') {
+        $html .= '<li><a href="' . e(site_url('/messages')) . '">' . e(t('消息中心')) . '</a></li>';
+    }
+    $html .= '<li><a href="' . e(site_url('/logout')) . '">' . e(t('退出登录')) . '</a></li>';
+    return $html;
+}
+
 /** 顶部消息入口（登录用户且私信开启时输出，带未读数） */
 function social_message_entry()
 {

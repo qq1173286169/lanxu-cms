@@ -67,7 +67,7 @@ if ($__lcp !== '') {
     <div class="container top-strip-inner">
       <span><?php echo date_fmt(date('Y-m-d'), locale() === 'en' ? 'l, M j, Y' : 'Y年m月d日'); ?> · <?php echo t('每日更新'); ?></span>
       <span class="strip-links">
-        <?php if (Auth::check()): ?><a href="<?php echo e(site_url('/profile')); ?>"><?php echo t('个人中心'); ?></a><?php if (opt('message_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/messages')); ?>"><?php echo t('消息'); ?><?php $__un = Social::unread((int)Auth::user()['id']); if ($__un > 0): ?><em class="nav-dot"><?php echo $__un > 99 ? '99+' : (int)$__un; ?></em><?php endif; ?></a><?php endif; ?><?php else: ?><a href="<?php echo e(site_url('/login')); ?>"><?php echo t('登录'); ?></a><a href="<?php echo e(site_url('/register')); ?>"><?php echo t('注册'); ?></a><?php endif; ?>
+        <?php echo header_account_html(); ?>
         <a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'EN'; ?></a>
       </span>
     </div>
@@ -93,6 +93,7 @@ if ($__lcp !== '') {
   <div class="mobile-nav" id="mobileNav">
     <ul style="list-style:none;margin:0;padding:0">
       <?php echo render_menu_mobile(); ?>
+      <?php echo header_account_mobile_html(); ?>
       <li><a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a></li>
     </ul>
     <form action="<?php echo e(site_url('/search')); ?>" method="get" style="padding:12px 20px 16px;display:flex;gap:8px">
