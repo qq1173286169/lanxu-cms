@@ -49,7 +49,7 @@ if (preg_match('#^/download/(\d+)$#', $uri, $__dl)) {
 }
 
 /* ---------------- 页面缓存 ---------------- */
-$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/friends', '/messages');
+$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/api/app/notify', '/friends', '/messages');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !in_array($uri, $authPaths, true)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
@@ -108,11 +108,28 @@ if ($uri === '/rss.xml' || $uri === '/feed') {
         exit;
     }
     header('Content-Type: application/rss+xml; charset=utf-8');
+    header('Cache-Control: no-cache, no-store, max-age=0, must-revalidate');
     $posts = get_posts(array('limit' => 20));
+    // RSS 频道标题必须使用站点名称；站点描述为空时也不要把示例文章标题当成频道名
+    $rssName = trim((string)opt('site_name'));
+    if ($rssName === '') {
+        $rssName = APP_NAME;
+    }
+    $rssDesc = trim((string)opt('site_description'));
+    if ($rssDesc === '') {
+        $rssDesc = $rssName . (locale() === 'en' ? ' articles' : ' 的文章订阅');
+    } else {
+        $rssDesc = $rssName . ' · ' . $rssDesc;
+    }
+    $rssIcon = opt('pwa_icon') ? upload_url(opt('pwa_icon')) : asset('/assets/img/icon-512.png');
     echo '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>';
-    echo '<title>' . htmlspecialchars(opt('site_name'), ENT_XML1) . '</title>';
-    echo '<link>' . site_url('/') . '</link><description>' . htmlspecialchars(opt('site_description'), ENT_XML1) . '</description>';
+    echo '<title>' . htmlspecialchars($rssName, ENT_XML1) . '</title>';
+    echo '<link>' . htmlspecialchars(site_url('/'), ENT_XML1) . '</link>';
+    echo '<description>' . htmlspecialchars($rssDesc, ENT_XML1) . '</description>';
     echo '<language>' . (locale() === 'en' ? 'en-us' : 'zh-cn') . '</language>';
+    echo '<lastBuildDate>' . date('r') . '</lastBuildDate>';
+    echo '<generator>Lanxu CMS ' . APP_VERSION . '</generator>';
+    echo '<image><url>' . htmlspecialchars($rssIcon, ENT_XML1) . '</url><title>' . htmlspecialchars($rssName, ENT_XML1) . '</title><link>' . htmlspecialchars(site_url('/'), ENT_XML1) . '</link></image>';
     foreach ($posts as $p) {
         echo '<item><title>' . htmlspecialchars($p['title'], ENT_XML1) . '</title>';
         echo '<link>' . post_url($p) . '</link><guid>' . post_url($p) . '</guid>';
@@ -591,6 +608,39 @@ if ($uri === '/logout') {
     theme_view('logout', array('error' => $error));
     exit;
 }
+/* ---------------- App 消息提醒接口（仅登录用户，返回未读与最新一条） ---------------- */
+if ($uri === '/api/app/notify') {
+    if (!Auth::check()) {
+        json_out(array('ok' => false, 'msg' => t('请先登录')), 401);
+    }
+    $__me = (int)Auth::user()['id'];
+    $__unread = Social::unread($__me);
+    $__latest = DB::one(
+        'SELECT m.id,m.body,m.created_at,u.nickname,u.username FROM ' . DB::table('messages') . ' m
+         LEFT JOIN ' . DB::table('users') . ' u ON u.id=m.from_id
+         WHERE m.to_id=? AND m.is_read=0 ORDER BY m.id DESC LIMIT 1',
+        array($__me)
+    );
+    if (!$__latest) {
+        json_out(array('ok' => true, 'unread' => 0, 'latest' => null));
+    }
+    $__from = trim((string)($__latest['nickname'] ?: $__latest['username']));
+    if ($__from === '') {
+        $__from = t('站内用户');
+    }
+    json_out(array(
+        'ok' => true,
+        'unread' => $__unread,
+        'latest' => array(
+            'id' => (int)$__latest['id'],
+            'from_name' => $__from,
+            'body' => mb_substr(trim(strip_tags((string)$__latest['body'])), 0, 80, 'UTF-8'),
+            'created_at' => $__latest['created_at'],
+            'url' => site_url('/messages'),
+        ),
+    ));
+}
+
 /* ---------------- 省流模式开关（极速副本） ---------------- */
 if ($uri === '/api/lite') {
     if (!opt_bool('lite_enable', true)) {

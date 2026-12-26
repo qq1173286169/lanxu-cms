@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.8.3');
+define('APP_VERSION', '1.9.0');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -44,6 +44,7 @@ require ROOT . '/app/Social.php';
 require ROOT . '/app/Review.php';
 require ROOT . '/app/AttachmentLink.php';
 require ROOT . '/app/Translator.php';
+require ROOT . '/app/AppBuilder.php';
 require ROOT . '/app/helpers.php';
 
 $configFile = ROOT . '/config/config.php';
@@ -361,6 +362,15 @@ if (DB::pdo() && ($__schema !== APP_VERSION || !has_table('orders') || !has_tabl
         } catch (Exception $e) {
             // 无 ALTER 权限时忽略
         }
+
+        // v1.9.0：安装示例文章不再用「欢迎来到岚序」当标题，避免 RSS 阅读器把示例文章误当成频道名
+        try {
+            DB::pdo()->prepare('UPDATE ' . DB::table('posts') . " SET `title`=?, `content`=REPLACE(`content`, ?, ?) WHERE `slug`=? AND `title`=? AND `content` LIKE ?")
+                ->execute(array('岚序使用指南', '欢迎来到岚序', '欢迎使用岚序', 'welcome', '欢迎来到岚序', '%你可以在后台「文章管理」中编辑或删除本文%'));
+        } catch (Exception $e) {
+            // 老站没有示例文章或字段不一致时忽略
+        }
+
         $__ins->execute(array('db_schema', APP_VERSION));
         $OPTIONS['db_schema'] = APP_VERSION;
     } catch (Exception $e) {

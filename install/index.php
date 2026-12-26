@@ -291,9 +291,9 @@ if ($step === 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 // 注意：文章插入必须用独立变量，别复用 $st；下面 tags 语句只有 2 个占位符，
                 // 复用会在插入 page/product 时抛出 HY093（参数数量不匹配）
                 $pst = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'posts` (`type`,`title`,`slug`,`summary`,`content`,`category_id`,`user_id`,`status`,`views`,`allow_comment`,`published_at`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-                $pst->execute(array('post', L('欢迎来到岚序', 'Welcome to Lanxu CMS'), 'welcome',
+                $pst->execute(array('post', L('岚序使用指南', 'Lanxu Quick Start'), 'welcome',
                     L('这是一篇示例文章，向你展示本站的写作与排版能力。', 'This is a demo post showing the writing experience.'),
-                    '<p>' . L('欢迎来到岚序。你可以在后台「文章管理」中编辑或删除本文。', 'Welcome to Lanxu CMS. You can edit or delete this post in the admin panel.') . '</p><h2>' . L('主要特性', 'Features') . '</h2><ul><li>' . L('安装向导 + 中英双语', 'Installer + bilingual') . '</li><li>' . L('文章独立 TDK、Redis 缓存、PWA 离线', 'Per-post TDK, Redis cache, PWA offline') . '</li><li>' . L('评论审核、第三方登录、广告位', 'Comment moderation, social login, ad slots') . '</li></ul><p>' . L('祝你写作愉快。', 'Happy writing.') . '</p>',
+                    '<p>' . L('欢迎使用岚序。你可以在后台「文章管理」中编辑或删除本文。', 'Welcome to Lanxu CMS. You can edit or delete this post in the admin panel.') . '</p><h2>' . L('主要特性', 'Features') . '</h2><ul><li>' . L('安装向导 + 中英双语', 'Installer + bilingual') . '</li><li>' . L('文章独立 TDK、Redis 缓存、PWA 离线', 'Per-post TDK, Redis cache, PWA offline') . '</li><li>' . L('评论审核、第三方登录、广告位', 'Comment moderation, social login, ad slots') . '</li></ul><p>' . L('祝你写作愉快。', 'Happy writing.') . '</p>',
                     $catId, $uid, 'publish', 128, 1, $now, $now, $now));
                 $postId = (int)$pdo->lastInsertId();
                 $tst = $pdo->prepare('INSERT INTO `' . $db['prefix'] . 'tags` (`name`,`slug`) VALUES (?,?)');

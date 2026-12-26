@@ -373,4 +373,21 @@ return array(
     'login_geo_enable' => '1',
     'mail_from' => '',
     'notify_comment' => '0',
+
+    // 安卓 App 封装（v1.9.0）
+    'app_name' => '',
+    'app_package' => 'com.lanxu.blog',
+    'app_version_name' => '1.0.0',
+    'app_version_code' => '1',
+    'app_start_url' => '',
+    'app_icon' => '',
+    'app_theme_color' => '#2563eb',
+    'app_status_bar_color' => '#ffffff',
+    'app_privacy_url' => '',
+    'app_icp' => '',
+    'app_record_no' => '',
+    'app_company' => '',
+    'app_allow_http' => '0',
+    'app_sdk_path' => '',
+    'app_jdk_path' => '',
 );
