@@ -24,6 +24,25 @@ if ($uri === '') {
 }
 $page = max(1, (int)get_val('page', 1));
 
+/* 纯路径后台入口：/入口/ 或 /入口 交给后台入口处理，地址栏不出现 index.php/.php */
+if (!defined('MOYU_ADMIN_ENTRY')) {
+    $__adminEntryFront = trim((string)opt('admin_path', 'admin'));
+    if ($__adminEntryFront !== '' && $__adminEntryFront !== 'admin') {
+        $__siteBaseFront = rtrim((string)parse_url(site_url('/'), PHP_URL_PATH), '/');
+        $__entryRel = $__rawPath;
+        if ($__siteBaseFront !== '' && strpos($__entryRel, $__siteBaseFront . '/') === 0) {
+            $__entryRel = substr($__entryRel, strlen($__siteBaseFront));
+        }
+        if (rtrim($__entryRel, '/') === '/' . $__adminEntryFront && is_file(ROOT . '/admin/index.php')) {
+            $_SERVER['SCRIPT_NAME'] = '/admin/index.php';
+            $_SERVER['PHP_SELF'] = '/admin/index.php';
+            define('MOYU_ADMIN_ENTRY', 1);
+            require ROOT . '/admin/index.php';
+            exit;
+        }
+    }
+}
+
 /* 自定义后台入口启用后，旧 /admin 地址直接 405；不跳转、不缓存，避免暴露新入口 */
 if (!defined('MOYU_ADMIN_ENTRY')) {
     $__adminEntry = trim((string)opt('admin_path', 'admin'));

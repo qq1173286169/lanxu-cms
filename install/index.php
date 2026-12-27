@@ -28,7 +28,7 @@ if (is_file($cfgFile)) {
 }
 
 // 已安装时按数据库里的 admin_path 给出后台地址：站长改过入口后，这里的「进入后台」仍能直达新入口
-$__adminHref = '../admin/index.php';
+$__adminHref = '../admin/';
 if ($installed && is_file($cfgFile)) {
     $__cfg = @include $cfgFile;
     if (is_array($__cfg) && !empty($__cfg['db']['name'])) {
@@ -39,8 +39,7 @@ if ($installed && is_file($cfgFile)) {
             $__st = $__pdo->query('SELECT v FROM `' . $__d['prefix'] . "options` WHERE k='admin_path' LIMIT 1");
             $__slug = $__st ? (string)$__st->fetchColumn() : '';
             if ($__slug !== '' && $__slug !== 'admin' && preg_match('/^[a-z0-9_\-]{3,30}$/', $__slug)) {
-                $__entryDir = dirname(__DIR__) . '/' . $__slug;
-                $__adminHref = is_file($__entryDir . '/index.php') ? '../' . $__slug . '/index.php' : '../' . $__slug . '.php';
+                $__adminHref = '../' . $__slug . '/';
             }
         } catch (Exception $e) {
             // 读不到就保持默认 /admin

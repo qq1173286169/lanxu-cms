@@ -143,7 +143,7 @@
 
   /* 复用服务端 highlight_code_text()，保证后台预览与前台文章完全一致，不引入第二套高亮规则 */
   function codePreviewUrl() {
-    var base = (window.MY_ADMIN && window.MY_ADMIN.url) ? window.MY_ADMIN.url : '/admin/index.php';
+    var base = (window.MY_ADMIN && window.MY_ADMIN.url) ? window.MY_ADMIN.url : '/admin/';
     return base.replace(/\?.*$/, '') + '?ajax=highlight';
   }
   function codeCsrf() {

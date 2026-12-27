@@ -121,7 +121,7 @@ class ErrorHandler
             . '<p>错误已经记录到 <code>storage/logs/php-error.log</code>，按时间找最后一条即可定位。</p>';
         if ($isAdminPage) {
             echo '<p>常见原因：数据库某张表缺字段（升级后未执行迁移）、上传目录不可写、PHP 版本低于 8.0。</p>';
-            echo '<a href="' . htmlspecialchars($home . 'admin/index.php', ENT_QUOTES, 'UTF-8') . '">返回后台</a>';
+            echo '<a href="' . htmlspecialchars(function_exists('admin_url') ? admin_url() : $home . 'admin/', ENT_QUOTES, 'UTF-8') . '">返回后台</a>';
         } else {
             echo '<p>可以先刷新重试；如果一直出现，请联系站长。</p>';
             echo '<a href="' . htmlspecialchars($home, ENT_QUOTES, 'UTF-8') . '">返回首页</a>';

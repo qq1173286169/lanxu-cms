@@ -155,12 +155,10 @@ class SiteAlert
             $base = rtrim(site_url('/'), '/');
         }
         if ($slug === '' || $slug === 'admin') {
-            return $base . '/admin/index.php';
+            return $base . '/admin/';
         }
-        if (is_file(ROOT . '/' . $slug . '/index.php')) {
-            return $base . '/' . $slug . '/index.php';
-        }
-        return $base . '/' . $slug . '.php';
+        // 邮件里也只给纯路径，不出现 index.php / .php 后缀
+        return $base . '/' . $slug . '/';
     }
 
     /** 站长收件邮箱：登录提醒邮箱 → 当前管理员 → 第一个管理员 → 联系邮箱 */

@@ -2,7 +2,7 @@
 /**
  * 岚序 - 后台入口
  */
-require dirname(__DIR__) . '/app/bootstrap.php';
+require_once dirname(__DIR__) . '/app/bootstrap.php';
 ob_start(); // 后台整页缓冲：保存表单后可干净地 302 跳转，不出现半截页面
 
 /* 后台入口保护：自定义入口启用后，旧 /admin 直接返回 405，不跳转、不暴露新入口 */
@@ -51,7 +51,7 @@ if (!Auth::isAdmin()) {
             $res = Auth::login(post_val('account'), isset($_POST['password']) ? (string)$_POST['password'] : false);
             if ($res[0]) {
                 if (Auth::isAdmin()) {
-                    // 跳后台首页（自定义后台入口时也能正确落地，避免 /admin/ 目录在部分服务器 404）
+                    // 跳后台首页（自定义后台入口时统一落到纯路径 /入口/）
                     redirect(admin_url());
                 }
                 Auth::logout();

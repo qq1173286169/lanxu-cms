@@ -41,7 +41,7 @@ $envChecks[] = array('uploads 目录可写', is_writable(ROOT . '/uploads'), '�
 $envChecks[] = array('伪静态已生效', (function () {
     $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
     return strpos($uri, 'index.php') === false && strpos($uri, '.php') === false;
-})(), '若后台地址带 index.php，说明伪静态未配置，会影响 SEO 与 sitemap 一致性');
+})(), '若前台文章链接带 index.php，说明伪静态未配置，会影响 SEO 与 sitemap 一致性');
 $envChecks[] = array('HTTP/3 提示头已开启', opt_bool('http3_alt_svc'), '服务器支持 QUIC 时在「静态资源 / CDN」中勾选，可再减少一个 RTT');
 $envChecks[] = array('首屏样式预加载', opt_bool('preload_css', true), 'Link preload 提前加载 CSS，HTTP/2、HTTP/3 下收益明显');
 $envPass = 0;

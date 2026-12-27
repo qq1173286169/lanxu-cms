@@ -113,7 +113,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable', 'translate_google_enable');
 
 
-/* 自定义后台入口：根目录 .php 兜底 + 独立目录 /入口/index.php，目录不可用时自动退回 .php */
+/* 自定义后台入口：纯路径 /入口/ + 根目录 .php 应急兜底 */
 if (!function_exists('lx_admin_entry_cleanup')) {
     function lx_admin_entry_cleanup($slug)
     {
@@ -122,13 +122,13 @@ if (!function_exists('lx_admin_entry_cleanup')) {
             return;
         }
         $dir = ROOT . '/' . $slug;
-        foreach (array('index.php', 'index.html') as $name) {
+        foreach (array('index.php', 'index.html', '.htaccess') as $name) {
             $file = $dir . '/' . $name;
             if (!is_file($file)) {
                 continue;
             }
             $body = (string)@file_get_contents($file);
-            if ($name === 'index.html' || strpos($body, 'MOYU_ADMIN_ENTRY') !== false) {
+            if (strpos($body, 'MOYU_ADMIN_ENTRY') !== false || strpos($body, '自定义后台入口') !== false || strpos($body, 'url=index.php') !== false) {
                 @unlink($file);
             }
         }
@@ -165,7 +165,7 @@ if (!function_exists('lx_admin_entry_write')) {
         }
         @chmod($file, 0644);
 
-        // 独立目录入口：/slug/index.php + index.html（部分服务器只认 index.html）
+        // 独立目录入口：/slug/index.php；目录索引统一优先 index.php，避免地址栏出现 .php
         $dir = ROOT . '/' . $slug;
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);
@@ -186,14 +186,20 @@ if (!function_exists('lx_admin_entry_write')) {
             // 目录里已有别人的 index.php，不能覆盖；继续用根目录 .php 兜底
             return array('ok' => true, 'dir' => false);
         }
-        $dirCode = "<?php\n// 自定义后台入口目录（由系统生成，删除本目录后台仍可用根目录同名 .php 兜底）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire dirname(__DIR__) . '/admin/index.php';\n";
+        $dirCode = "<?php\n// 自定义后台入口目录（由系统生成，删除本目录后台仍可用根目录同名 .php 应急）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire dirname(__DIR__) . '/admin/index.php';\n";
         $dirWritten = @file_put_contents($index, $dirCode);
         if ($dirWritten === false) {
             return array('ok' => true, 'dir' => false);
         }
         @chmod($index, 0644);
-        $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=index.php"><title>后台入口</title></head><body><p><a href="index.php">进入后台</a></p></body></html>';
-        @file_put_contents($dir . '/index.html', $html);
+        // 清掉旧版生成的 index.html，防止服务器优先命中它后把地址栏带到 index.php
+        $oldHtml = $dir . '/index.html';
+        if (is_file($oldHtml)) {
+            $oldBody = (string)@file_get_contents($oldHtml);
+            if (strpos($oldBody, 'url=index.php') !== false || strpos($oldBody, '后台入口') !== false) {
+                @unlink($oldHtml);
+            }
+        }
         return array('ok' => true, 'dir' => is_file($index));
     }
 }
@@ -271,7 +277,6 @@ if (is_post() && post_val('act') === 'save') {
     $changed = array();
     $__securityChanges = array();
     $__adminEntryAfterSave = '';
-    $__adminEntryDir = false;
     $__captchaRemoved = array();
     // 验证码图库：只接受 uploads 下的图片路径，最多 12 张；删除的图片在保存后清理文件
     if ($postTab === 'login' && isset($_POST['captcha_bgs'])) {
@@ -446,12 +451,9 @@ if (is_post() && post_val('act') === 'save') {
                 }
             }
             opt_set('admin_path', $slug);
-            opt_set('admin_entry_dir', $dirOk ? '1' : '0');
             $__adminEntryAfterSave = $slug;
-            $__adminEntryDir = $dirOk;
             // 本次请求后续的 admin_url 一律用新入口，避免旧值残留导致保存后跳回 /admin 被 405
             $GLOBALS['__admin_entry_override'] = $slug;
-            $GLOBALS['__admin_entry_dir_override'] = $dirOk ? '1' : '0';
             // 只有新入口确认可用时才删旧自定义入口；/admin 目录永远不会被删除
             if ($entryOk && $oldSlug !== $slug) {
                 lx_admin_entry_cleanup($oldSlug);
@@ -487,8 +489,8 @@ if (is_post() && post_val('act') === 'save') {
     if ($__adminEntryAfterSave !== '') {
         // 后台入口变更后必须直接落到新入口；不能再用可能残留旧值的 admin_url()
         $__adminTarget = $__adminEntryAfterSave === 'admin'
-            ? '/admin/index.php'
-            : ($__adminEntryDir ? '/' . $__adminEntryAfterSave . '/index.php' : '/' . $__adminEntryAfterSave . '.php');
+            ? '/admin/'
+            : '/' . $__adminEntryAfterSave . '/';
         redirect(site_url($__adminTarget . '?p=settings&tab=' . $postTab), 303);
     }
     redirect(admin_url('p=settings&tab=' . $postTab));
@@ -586,7 +588,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('site_subtitle', t('副标题 / Slogan'), t('显示在首页浏览器标题，格式为「站点名 - 副标题」；与下面的站点描述是两回事'), 'text', '记录、思考与分享'); ?>
           </div>
           <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改；保存时会给站长邮箱发安全提醒（SMTP 不可用时走主机 mail()）。'), 'url'); ?>
-          <?php sf_text('admin_path', t('后台入口目录名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k/index.php（/mypanel-8f3k/ 也会尝试进入）。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 也会直接返回 405，不再跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
+          <?php sf_text('admin_path', t('后台入口目录名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k/（纯路径，地址栏不出现 index.php）。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 也会直接返回 405，不再跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
           <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍，不会自动改上面的副标题')); ?>
           <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
           <div class="form-row">

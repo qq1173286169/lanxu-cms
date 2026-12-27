@@ -3,6 +3,9 @@
 #  使用 Nginx 时请参考 docs/deploy.md 中的 server 段
 # ============================================================
 
+# 目录默认先执行 index.php，后台入口用 /入口/ 访问时不跳到 index.php
+DirectoryIndex index.php index.html
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     # 若部署在子目录，把 RewriteBase 改成子目录，如 /blog/
