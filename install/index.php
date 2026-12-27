@@ -27,6 +27,26 @@ if (is_file($cfgFile)) {
     $installed = strpos($raw, "'installed' => true") !== false;
 }
 
+// 已安装时按数据库里的 admin_path 给出后台地址：站长改过入口后，这里的「进入后台」仍能直达新入口
+$__adminHref = '../admin/index.php';
+if ($installed && is_file($cfgFile)) {
+    $__cfg = @include $cfgFile;
+    if (is_array($__cfg) && !empty($__cfg['db']['name'])) {
+        try {
+            $__d = $__cfg['db'];
+            $__pdo = new PDO('mysql:host=' . $__d['host'] . ';port=' . (int)$__d['port'] . ';dbname=' . $__d['name'] . ';charset=utf8mb4',
+                $__d['user'], $__d['pass'], array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 3));
+            $__st = $__pdo->query('SELECT v FROM `' . $__d['prefix'] . "options` WHERE k='admin_path' LIMIT 1");
+            $__slug = $__st ? (string)$__st->fetchColumn() : '';
+            if ($__slug !== '' && $__slug !== 'admin' && preg_match('/^[a-z0-9_\-]{3,30}$/', $__slug)) {
+                $__adminHref = '../' . $__slug . '.php';
+            }
+        } catch (Exception $e) {
+            // 读不到就保持默认 /admin
+        }
+    }
+}
+
 $lang = isset($_GET['lang']) ? $_GET['lang'] : (isset($_SESSION['install_lang']) ? $_SESSION['install_lang'] : 'zh-cn');
 $lang = $lang === 'en' ? 'en' : 'zh-cn';
 $_SESSION['install_lang'] = $lang;
@@ -454,7 +474,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
       <div class="icon">✓</div>
       <h1><?php echo L('系统已安装', 'Already installed'); ?></h1>
       <p><?php echo L('检测到 config/config.php 已存在。为了安全，请删除整个 install 目录后再访问后台。', 'config/config.php exists. For security, delete the install folder.'); ?></p>
-      <div class="links"><a class="btn" href="../admin/"><?php echo L('进入后台', 'Admin Panel'); ?></a><a class="btn ghost" href="../"><?php echo L('访问首页', 'Visit Site'); ?></a></div>
+      <div class="links"><a class="btn" href="<?php echo h($__adminHref); ?>"><?php echo L('进入后台', 'Admin Panel'); ?></a><a class="btn ghost" href="../"><?php echo L('访问首页', 'Visit Site'); ?></a></div>
     </div>
   <?php else: ?>
     <div class="steps">
@@ -597,7 +617,7 @@ code{background:#f3f5f9;padding:2px 6px;border-radius:5px;font-size:12px;color:#
           <div>4. <?php echo L('在后台「系统设置 → 缓存」中按需开启 Redis 与页面缓存。', 'Enable Redis / page cache if needed.'); ?></div>
         </div>
         <div class="links">
-          <a class="btn" href="../admin/"><?php echo L('进入后台', 'Admin Panel'); ?></a>
+          <a class="btn" href="<?php echo h($__adminHref); ?>"><?php echo L('进入后台', 'Admin Panel'); ?></a>
           <a class="btn ghost" href="../"><?php echo L('访问首页', 'Visit Site'); ?></a>
         </div>
       </div>
