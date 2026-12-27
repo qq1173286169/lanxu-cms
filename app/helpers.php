@@ -542,7 +542,15 @@ function admin_url($p = '')
     if ($entry === '' || $entry === 'admin') {
         $path = '/admin/index.php';
     } else {
-        $path = '/' . $entry . '.php';
+        // 新版优先用独立目录 /入口/index.php；目录不可用时自动退回 /入口.php
+        $dirMode = isset($GLOBALS['__admin_entry_dir_override'])
+            ? (string)$GLOBALS['__admin_entry_dir_override'] === '1'
+            : (string)opt('admin_entry_dir', '0') === '1';
+        if ($dirMode && is_file(ROOT . '/' . $entry . '/index.php')) {
+            $path = '/' . $entry . '/index.php';
+        } else {
+            $path = '/' . $entry . '.php';
+        }
     }
     return site_url($path . ($p ? (strpos($p, '?') === false ? '?' . $p : $p) : ''));
 }

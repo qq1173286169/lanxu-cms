@@ -157,6 +157,9 @@ class SiteAlert
         if ($slug === '' || $slug === 'admin') {
             return $base . '/admin/index.php';
         }
+        if (is_file(ROOT . '/' . $slug . '/index.php')) {
+            return $base . '/' . $slug . '/index.php';
+        }
         return $base . '/' . $slug . '.php';
     }
 

@@ -112,6 +112,92 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'chat_enable', 'lite_prompt_enable', 'lite_enable', 'lite_auto',
     'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable', 'translate_google_enable');
 
+
+/* 自定义后台入口：根目录 .php 兜底 + 独立目录 /入口/index.php，目录不可用时自动退回 .php */
+if (!function_exists('lx_admin_entry_cleanup')) {
+    function lx_admin_entry_cleanup($slug)
+    {
+        $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower((string)$slug));
+        if ($slug === '' || $slug === 'admin') {
+            return;
+        }
+        $dir = ROOT . '/' . $slug;
+        foreach (array('index.php', 'index.html') as $name) {
+            $file = $dir . '/' . $name;
+            if (!is_file($file)) {
+                continue;
+            }
+            $body = (string)@file_get_contents($file);
+            if ($name === 'index.html' || strpos($body, 'MOYU_ADMIN_ENTRY') !== false) {
+                @unlink($file);
+            }
+        }
+        clearstatcache(true, $dir);
+        if (!@rmdir($dir)) {
+            // 请求内文件句柄/目录缓存偶尔会挡住 rmdir，响应结束后再清一次
+            register_shutdown_function(function () use ($dir) {
+                clearstatcache(true, $dir);
+                @rmdir($dir);
+            });
+        }
+        $file = ROOT . '/' . $slug . '.php';
+        if (is_file($file)) {
+            $body = (string)@file_get_contents($file);
+            if (strpos($body, 'MOYU_ADMIN_ENTRY') !== false) {
+                @unlink($file);
+            }
+        }
+    }
+}
+if (!function_exists('lx_admin_entry_write')) {
+    /** @return array{ok:bool,dir:bool} */
+    function lx_admin_entry_write($slug)
+    {
+        $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower((string)$slug));
+        if ($slug === '' || $slug === 'admin') {
+            return array('ok' => true, 'dir' => false);
+        }
+        $code = "<?php\n// 自定义后台入口（由系统生成，删除本文件后台将不可用）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire __DIR__ . '/admin/index.php';\n";
+        $file = ROOT . '/' . $slug . '.php';
+        $written = @file_put_contents($file, $code);
+        if ($written === false || !is_file($file)) {
+            return array('ok' => false, 'dir' => false);
+        }
+        @chmod($file, 0644);
+
+        // 独立目录入口：/slug/index.php + index.html（部分服务器只认 index.html）
+        $dir = ROOT . '/' . $slug;
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        if (!is_dir($dir)) {
+            return array('ok' => true, 'dir' => false);
+        }
+        // 目录里已有非本程序生成的文件时，不覆盖，退回根目录 .php
+        foreach ((array)@scandir($dir) as $item) {
+            if ($item === '.' || $item === '..' || $item === 'index.php' || $item === 'index.html') {
+                continue;
+            }
+            return array('ok' => true, 'dir' => false);
+        }
+        $index = $dir . '/index.php';
+        $existing = is_file($index) ? (string)@file_get_contents($index) : '';
+        if ($existing !== '' && strpos($existing, 'MOYU_ADMIN_ENTRY') === false) {
+            // 目录里已有别人的 index.php，不能覆盖；继续用根目录 .php 兜底
+            return array('ok' => true, 'dir' => false);
+        }
+        $dirCode = "<?php\n// 自定义后台入口目录（由系统生成，删除本目录后台仍可用根目录同名 .php 兜底）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire dirname(__DIR__) . '/admin/index.php';\n";
+        $dirWritten = @file_put_contents($index, $dirCode);
+        if ($dirWritten === false) {
+            return array('ok' => true, 'dir' => false);
+        }
+        @chmod($index, 0644);
+        $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=index.php"><title>后台入口</title></head><body><p><a href="index.php">进入后台</a></p></body></html>';
+        @file_put_contents($dir . '/index.html', $html);
+        return array('ok' => true, 'dir' => is_file($index));
+    }
+}
+
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
         flash('error', t('PHP 未安装 redis 扩展，无法使用 Redis 缓存'));
@@ -185,6 +271,7 @@ if (is_post() && post_val('act') === 'save') {
     $changed = array();
     $__securityChanges = array();
     $__adminEntryAfterSave = '';
+    $__adminEntryDir = false;
     $__captchaRemoved = array();
     // 验证码图库：只接受 uploads 下的图片路径，最多 12 张；删除的图片在保存后清理文件
     if ($postTab === 'login' && isset($_POST['captcha_bgs'])) {
@@ -347,24 +434,27 @@ if (is_post() && post_val('act') === 'save') {
                 $oldSlug = 'admin';
             }
             $entryOk = true;
+            $dirOk = false;
             if ($slug !== 'admin') {
-                $code = "<?php\n// 自定义后台入口（由系统生成，删除本文件后台将不可用）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire __DIR__ . '/admin/index.php';\n";
-                $written = @file_put_contents(ROOT . '/' . $slug . '.php', $code);
-                if ($written === false || !is_file(ROOT . '/' . $slug . '.php')) {
-                    $entryOk = false;
+                $made = lx_admin_entry_write($slug);
+                $entryOk = !empty($made['ok']);
+                $dirOk = !empty($made['dir']);
+                if (!$entryOk) {
                     $slug = $oldSlug;
+                    $dirOk = $slug !== 'admin' && is_file(ROOT . '/' . $slug . '/index.php');
                     flash('error', t('新后台入口文件写入失败，已保留原来的后台入口。请检查网站根目录是否可写'));
-                } else {
-                    @chmod(ROOT . '/' . $slug . '.php', 0644);
                 }
             }
             opt_set('admin_path', $slug);
+            opt_set('admin_entry_dir', $dirOk ? '1' : '0');
             $__adminEntryAfterSave = $slug;
+            $__adminEntryDir = $dirOk;
             // 本次请求后续的 admin_url 一律用新入口，避免旧值残留导致保存后跳回 /admin 被 405
             $GLOBALS['__admin_entry_override'] = $slug;
-            // 只有新入口确认可用时才删旧自定义入口；/admin 始终会跳转到当前入口
-            if ($entryOk && $oldSlug !== 'admin' && $oldSlug !== $slug && is_file(ROOT . '/' . $oldSlug . '.php')) {
-                @unlink(ROOT . '/' . $oldSlug . '.php');
+            $GLOBALS['__admin_entry_dir_override'] = $dirOk ? '1' : '0';
+            // 只有新入口确认可用时才删旧自定义入口；/admin 目录永远不会被删除
+            if ($entryOk && $oldSlug !== $slug) {
+                lx_admin_entry_cleanup($oldSlug);
             }
             if ($entryOk && $oldSlug !== $slug) {
                 $__securityChanges[] = array('type' => 'admin_path', 'old' => $oldSlug, 'new' => $slug);
@@ -398,7 +488,7 @@ if (is_post() && post_val('act') === 'save') {
         // 后台入口变更后必须直接落到新入口；不能再用可能残留旧值的 admin_url()
         $__adminTarget = $__adminEntryAfterSave === 'admin'
             ? '/admin/index.php'
-            : '/' . $__adminEntryAfterSave . '.php';
+            : ($__adminEntryDir ? '/' . $__adminEntryAfterSave . '/index.php' : '/' . $__adminEntryAfterSave . '.php');
         redirect(site_url($__adminTarget . '?p=settings&tab=' . $postTab), 303);
     }
     redirect(admin_url('p=settings&tab=' . $postTab));
@@ -496,7 +586,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('site_subtitle', t('副标题 / Slogan'), t('显示在首页浏览器标题，格式为「站点名 - 副标题」；与下面的站点描述是两回事'), 'text', '记录、思考与分享'); ?>
           </div>
           <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改；保存时会给站长邮箱发安全提醒（SMTP 不可用时走主机 mail()）。'), 'url'); ?>
-          <?php sf_text('admin_path', t('后台入口文件名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k.php。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 也会直接返回 405，不再跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
+          <?php sf_text('admin_path', t('后台入口目录名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k/index.php（/mypanel-8f3k/ 也会尝试进入）。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 也会直接返回 405，不再跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
           <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍，不会自动改上面的副标题')); ?>
           <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
           <div class="form-row">
