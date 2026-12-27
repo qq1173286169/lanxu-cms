@@ -16,7 +16,7 @@ $logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title><?php echo t('登录后台'); ?> - <?php echo e(opt('site_name')); ?></title>
-<link rel="stylesheet" href="<?php echo e(asset('/admin/assets/admin.css')); ?>">
+<link rel="stylesheet" href="<?php echo e(admin_asset('/admin.css')); ?>">
 </head>
 <body class="login-body">
 <div class="login-wrap">

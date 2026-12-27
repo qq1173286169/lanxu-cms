@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '2.1.14');
+define('APP_VERSION', '2.1.15');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -434,14 +434,14 @@ if (!headers_sent()) {
         // 告诉浏览器下次可改用 h3 访问，CDN/网关若已开启 HTTP/3，此头可省
         header('Alt-Svc: h3=":443"; ma=86400; persist=1');
     }
-    if (opt('preload_css', '1') === '1' && strpos($_SERVER['SCRIPT_NAME'], '/admin') === false) {
+    if (opt('preload_css', '1') === '1' && !defined('MOYU_ADMIN')) {
         // 提前推送首屏样式表，HTTP/2 与 HTTP/3 下均有效
         header('Link: <' . asset('/assets/css/app.css') . '>; rel=preload; as=style', false);
     }
 }
 
 // 维护模式（管理员与后台不受影响）
-if (opt('maintenance', '0') === '1' && strpos($_SERVER['SCRIPT_NAME'], '/admin') === false && !Auth::isAdmin()) {
+if (opt('maintenance', '0') === '1' && !defined('MOYU_ADMIN') && !Auth::isAdmin()) {
     http_response_code(503);
     header('Retry-After: 3600');
     echo '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>' . e(opt('site_name')) . ' - ' . e(t('维护中')) . '</title>';

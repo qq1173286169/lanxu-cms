@@ -33,12 +33,21 @@ if (!defined('MOYU_ADMIN_ENTRY')) {
         if ($__siteBaseFront !== '' && strpos($__entryRel, $__siteBaseFront . '/') === 0) {
             $__entryRel = substr($__entryRel, strlen($__siteBaseFront));
         }
-        if (rtrim($__entryRel, '/') === '/' . $__adminEntryFront && is_file(ROOT . '/admin/index.php')) {
-            $_SERVER['SCRIPT_NAME'] = '/admin/index.php';
-            $_SERVER['PHP_SELF'] = '/admin/index.php';
+        if (rtrim($__entryRel, '/') === '/' . $__adminEntryFront && is_file(admin_dir() . '/index.php')) {
+            $_SERVER['SCRIPT_NAME'] = admin_base_path('index.php');
+            $_SERVER['PHP_SELF'] = admin_base_path('index.php');
             define('MOYU_ADMIN_ENTRY', 1);
-            require ROOT . '/admin/index.php';
+            require admin_dir() . '/index.php';
             exit;
+        }
+        /* 从旧版升级：数据库入口已改，真实后台目录还在 /admin；管理员点前台入口时自动把目录改过去 */
+        if (rtrim($__entryRel, '/') === '/' . $__adminEntryFront
+            && !is_dir(admin_dir())
+            && is_dir(ROOT . '/admin')
+            && class_exists('Auth') && Auth::isAdmin()
+            && function_exists('lx_admin_rename_dir')
+            && lx_admin_rename_dir($__adminEntryFront, ROOT . '/admin')) {
+            redirect(admin_url(), 302);
         }
     }
 }
@@ -115,7 +124,7 @@ if ($uri === '/robots.txt') {
     header('Content-Type: text/plain; charset=utf-8');
     $txt = trim(opt('robots_text', ''));
     if ($txt === '') {
-        $txt = "User-agent: *\nDisallow: /admin/\nDisallow: /install/\nAllow: /\n\nSitemap: " . site_url('/sitemap.xml');
+        $txt = "User-agent: *\nDisallow: " . admin_base_path() . "\nDisallow: /install/\nAllow: /\n\nSitemap: " . site_url('/sitemap.xml');
     }
     echo $txt;
     exit;
@@ -206,6 +215,7 @@ if ($uri === '/sw.js') {
     echo "const IMG_CACHE = 'moyu-img-" . $ver . "';\n";
     echo "const OFFLINE = '" . $offline . "';\n";
     echo "const BASE = '" . $basePath . "';\n";
+    echo "const ADMIN_BASE = '" . admin_base_path() . "';\n";
     echo "const MAX_IMG = 200;\n";
     echo "const PRECACHE = [\n"
         . "  '" . site_url('/') . "',\n"
@@ -252,7 +262,7 @@ self.addEventListener('message', function (e) {
 });
 
 function isAdmin(url) {
-  return url.pathname.indexOf(BASE + '/admin') === 0
+  return url.pathname.indexOf(ADMIN_BASE) === 0
     || url.pathname === BASE + '/sw.js'
     || url.pathname === BASE + '/manifest.webmanifest'
     || url.pathname.indexOf(BASE + '/install') === 0

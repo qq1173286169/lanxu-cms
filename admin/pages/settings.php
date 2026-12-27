@@ -113,97 +113,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'ui_sticky_header', 'user_write_enable', 'user_write_audit', 'user_upload_enable', 'translate_google_enable');
 
 
-/* 自定义后台入口：纯路径 /入口/ + 根目录 .php 应急兜底 */
-if (!function_exists('lx_admin_entry_cleanup')) {
-    function lx_admin_entry_cleanup($slug)
-    {
-        $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower((string)$slug));
-        if ($slug === '' || $slug === 'admin') {
-            return;
-        }
-        $dir = ROOT . '/' . $slug;
-        foreach (array('index.php', 'index.html', '.htaccess') as $name) {
-            $file = $dir . '/' . $name;
-            if (!is_file($file)) {
-                continue;
-            }
-            $body = (string)@file_get_contents($file);
-            if (strpos($body, 'MOYU_ADMIN_ENTRY') !== false || strpos($body, '自定义后台入口') !== false || strpos($body, 'url=index.php') !== false) {
-                @unlink($file);
-            }
-        }
-        clearstatcache(true, $dir);
-        if (!@rmdir($dir)) {
-            // 请求内文件句柄/目录缓存偶尔会挡住 rmdir，响应结束后再清一次
-            register_shutdown_function(function () use ($dir) {
-                clearstatcache(true, $dir);
-                @rmdir($dir);
-            });
-        }
-        $file = ROOT . '/' . $slug . '.php';
-        if (is_file($file)) {
-            $body = (string)@file_get_contents($file);
-            if (strpos($body, 'MOYU_ADMIN_ENTRY') !== false) {
-                @unlink($file);
-            }
-        }
-    }
-}
-if (!function_exists('lx_admin_entry_write')) {
-    /** @return array{ok:bool,dir:bool} */
-    function lx_admin_entry_write($slug)
-    {
-        $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower((string)$slug));
-        if ($slug === '' || $slug === 'admin') {
-            return array('ok' => true, 'dir' => false);
-        }
-        $code = "<?php\n// 自定义后台入口（由系统生成，删除本文件后台将不可用）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire __DIR__ . '/admin/index.php';\n";
-        $file = ROOT . '/' . $slug . '.php';
-        $written = @file_put_contents($file, $code);
-        if ($written === false || !is_file($file)) {
-            return array('ok' => false, 'dir' => false);
-        }
-        @chmod($file, 0644);
-
-        // 独立目录入口：/slug/index.php；目录索引统一优先 index.php，避免地址栏出现 .php
-        $dir = ROOT . '/' . $slug;
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-        if (!is_dir($dir)) {
-            return array('ok' => true, 'dir' => false);
-        }
-        // 目录里已有非本程序生成的文件时，不覆盖，退回根目录 .php
-        foreach ((array)@scandir($dir) as $item) {
-            if ($item === '.' || $item === '..' || $item === 'index.php' || $item === 'index.html') {
-                continue;
-            }
-            return array('ok' => true, 'dir' => false);
-        }
-        $index = $dir . '/index.php';
-        $existing = is_file($index) ? (string)@file_get_contents($index) : '';
-        if ($existing !== '' && strpos($existing, 'MOYU_ADMIN_ENTRY') === false) {
-            // 目录里已有别人的 index.php，不能覆盖；继续用根目录 .php 兜底
-            return array('ok' => true, 'dir' => false);
-        }
-        $dirCode = "<?php\n// 自定义后台入口目录（由系统生成，删除本目录后台仍可用根目录同名 .php 应急）\n\$_SERVER['SCRIPT_NAME'] = '/admin/index.php';\ndefine('MOYU_ADMIN_ENTRY', 1);\nrequire dirname(__DIR__) . '/admin/index.php';\n";
-        $dirWritten = @file_put_contents($index, $dirCode);
-        if ($dirWritten === false) {
-            return array('ok' => true, 'dir' => false);
-        }
-        @chmod($index, 0644);
-        // 清掉旧版生成的 index.html，防止服务器优先命中它后把地址栏带到 index.php
-        $oldHtml = $dir . '/index.html';
-        if (is_file($oldHtml)) {
-            $oldBody = (string)@file_get_contents($oldHtml);
-            if (strpos($oldBody, 'url=index.php') !== false || strpos($oldBody, '后台入口') !== false) {
-                @unlink($oldHtml);
-            }
-        }
-        return array('ok' => true, 'dir' => is_file($index));
-    }
-}
-
+/* 自定义后台入口：直接把网站根目录下的 admin 目录整体改名；旧目录不保留入口文件 */
 if (get_val('test') === 'redis') {
     if (!class_exists('Redis')) {
         flash('error', t('PHP 未安装 redis 扩展，无法使用 Redis 缓存'));
@@ -428,37 +338,27 @@ if (is_post() && post_val('act') === 'save') {
                 $__securityChanges[] = array('type' => 'site_url', 'old' => (string)$old, 'new' => (string)$new);
             }
         }
-        // 后台入口变更时，先生成新入口文件，确认写入成功后再删除旧入口，避免写失败把站长锁在门外
+        // 后台入口变更：把根目录下的后台目录整体改名；失败则保留旧目录，绝不把站长锁在门外
         if ($k === 'admin_path') {
             $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower($new));
-            if (strlen($slug) < 3 || strlen($slug) > 30 || $slug === 'admin') {
-                $slug = 'admin';
-            }
             $oldSlug = preg_replace('/[^a-z0-9_\-]/', '', strtolower($old !== '' ? (string)$old : 'admin'));
             if ($oldSlug === '') {
                 $oldSlug = 'admin';
             }
-            $entryOk = true;
-            $dirOk = false;
-            if ($slug !== 'admin') {
-                $made = lx_admin_entry_write($slug);
-                $entryOk = !empty($made['ok']);
-                $dirOk = !empty($made['dir']);
-                if (!$entryOk) {
+            if ($slug === '' || strlen($slug) < 3 || strlen($slug) > 30) {
+                $slug = $oldSlug;
+                flash('error', t('后台入口只能使用 3-30 位字母、数字、- 或 _，已保留原来的入口'));
+            } elseif ($slug !== $oldSlug) {
+                if (!lx_admin_rename_dir($slug, dirname(__DIR__))) {
                     $slug = $oldSlug;
-                    $dirOk = $slug !== 'admin' && is_file(ROOT . '/' . $slug . '/index.php');
-                    flash('error', t('新后台入口文件写入失败，已保留原来的后台入口。请检查网站根目录是否可写'));
+                    flash('error', t('后台目录改名失败，已保留原来的入口。请检查网站根目录是否可写，以及目标目录是否已被占用'));
                 }
             }
             opt_set('admin_path', $slug);
             $__adminEntryAfterSave = $slug;
-            // 本次请求后续的 admin_url 一律用新入口，避免旧值残留导致保存后跳回 /admin 被 405
+            // 本次请求后续的 admin_url 一律用新入口，避免旧值残留导致保存后跳回旧地址
             $GLOBALS['__admin_entry_override'] = $slug;
-            // 只有新入口确认可用时才删旧自定义入口；/admin 目录永远不会被删除
-            if ($entryOk && $oldSlug !== $slug) {
-                lx_admin_entry_cleanup($oldSlug);
-            }
-            if ($entryOk && $oldSlug !== $slug) {
+            if ($slug !== $oldSlug) {
                 $__securityChanges[] = array('type' => 'admin_path', 'old' => $oldSlug, 'new' => $slug);
             }
         }
@@ -588,7 +488,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('site_subtitle', t('副标题 / Slogan'), t('显示在首页浏览器标题，格式为「站点名 - 副标题」；与下面的站点描述是两回事'), 'text', '记录、思考与分享'); ?>
           </div>
           <?php sf_text('site_url', t('站点地址'), t('必须带协议，例如 https://blog.example.com，末尾不加斜杠。切换域名后务必同步修改；保存时会给站长邮箱发安全提醒（SMTP 不可用时走主机 mail()）。'), 'url'); ?>
-          <?php sf_text('admin_path', t('后台入口目录名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存后后台地址会变成 /mypanel-8f3k/（纯路径，地址栏不出现 index.php）。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效，/admin 也会直接返回 405，不再跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
+          <?php sf_text('admin_path', t('后台入口目录名'), t('默认 admin（即 /admin）。想防扫描可改成 mypanel-8f3k 这类别人猜不到的，保存时会把网站根目录下的 admin 目录整体改名为 mypanel-8f3k，之后后台地址就是 /mypanel-8f3k/；不生成 .php 入口文件。当前地址：%s。每次修改都会给站长邮箱发提醒；即使没配 SMTP，也会自动尝试主机 mail()。旧的自定义入口会立即失效；旧 /admin 目录改名后返回 404，若因权限残留则返回 405，都不会跳转暴露新入口。只能用字母、数字、-、_，3-30 位', array('<code>' . e(admin_url()) . '</code>')), 'text', 'admin'); ?>
           <?php sf_text('site_description', t('站点描述'), t('用于首页 SEO 描述与页脚介绍，不会自动改上面的副标题')); ?>
           <?php sf_text('site_keywords', t('站点关键词'), t('多个关键词用英文逗号分隔')); ?>
           <div class="form-row">
@@ -829,9 +729,9 @@ function sf_upload($key, $label, $hint = '')
 
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('后台是否也走 CDN'); ?></h2></div>
-          <?php sf_check('cdn_apply_admin', t('后台静态资源也使用加速域名'), t('默认关闭。关闭后，后台的 CSS/JS 仍从本站加载，即使 CDN 配置错了也能正常登录、改设置；只有确认 CDN 已把 /assets 与 /admin/assets 都回源正确，才建议打开')); ?>
+          <?php sf_check('cdn_apply_admin', t('后台静态资源也使用加速域名'), t('默认关闭。关闭后，后台的 CSS/JS 仍从本站加载，即使 CDN 配置错了也能正常登录、改设置；只有确认 CDN 已把 /assets 与当前后台入口目录/assets 都回源正确，才建议打开')); ?>
           <div class="hint" style="line-height:1.9">
-            <?php echo t('常见故障：开启 CDN 后后台样式丢失或 500，基本都是回源没覆盖 /admin/assets 目录。此时先把本开关关掉，再检查 CDN 的回源路径与缓存规则。'); ?>
+            <?php echo t('常见故障：开启 CDN 后后台样式丢失或 500，基本都是回源没覆盖当前后台入口目录/assets 目录。此时先把本开关关掉，再检查 CDN 的回源路径与缓存规则。'); ?>
           </div>
         </div>
 

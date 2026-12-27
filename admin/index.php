@@ -2,6 +2,9 @@
 /**
  * 岚序 - 后台入口
  */
+if (!defined('MOYU_ADMIN')) {
+    define('MOYU_ADMIN', 1);
+}
 require_once dirname(__DIR__) . '/app/bootstrap.php';
 ob_start(); // 后台整页缓冲：保存表单后可干净地 302 跳转，不出现半截页面
 
@@ -9,12 +12,32 @@ ob_start(); // 后台整页缓冲：保存表单后可干净地 302 跳转，不
 if (!defined('MOYU_ADMIN_ENTRY')) {
     $__entry = trim((string)opt('admin_path', 'admin'));
     if ($__entry !== '' && $__entry !== 'admin') {
-        http_response_code(405);
-        header('Content-Type: text/plain; charset=UTF-8');
-        header('X-Robots-Tag: noindex, nofollow');
-        header('Cache-Control: no-store, no-cache, must-revalidate');
-        echo "405 Method Not Allowed\n后台入口已修改，请使用修改时邮件中的新地址；也可在数据库 options 表查看 admin_path。";
-        exit;
+        // 只允许通过当前入口目录访问；旧 /admin 目录若还在，仍然 405，不跳转暴露新入口
+        $__reqPath = (string)parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
+        $__siteBase = rtrim((string)parse_url(site_url('/'), PHP_URL_PATH), '/');
+        $__rel = $__reqPath;
+        if ($__siteBase !== '' && strpos($__rel, $__siteBase . '/') === 0) {
+            $__rel = substr($__rel, strlen($__siteBase));
+        }
+        if ($__rel !== '/' . $__entry && strpos($__rel, '/' . $__entry . '/') !== 0) {
+            http_response_code(405);
+            header('Content-Type: text/plain; charset=UTF-8');
+            header('X-Robots-Tag: noindex, nofollow');
+            header('Cache-Control: no-store, no-cache, must-revalidate');
+            echo "405 Method Not Allowed\n后台入口已修改，请使用修改时邮件中的新地址；也可在数据库 options 表查看 admin_path。";
+            exit;
+        }
+    }
+}
+
+/* 从旧版 .php 入口或旧入口壳进来时，把真实后台目录自动改名为数据库里的 admin_path，平滑升级 */
+if (defined('MOYU_ADMIN_ENTRY')) {
+    $__migrateTarget = admin_entry_name();
+    if ($__migrateTarget !== 'admin' && basename(__DIR__) !== $__migrateTarget && function_exists('lx_admin_rename_dir')) {
+        if (lx_admin_rename_dir($__migrateTarget, __DIR__)) {
+            $GLOBALS['__admin_entry_override'] = $__migrateTarget;
+            redirect(admin_url(), 302);
+        }
     }
 }
 
@@ -61,7 +84,7 @@ if (!Auth::isAdmin()) {
             }
         }
     }
-    $loginView = dirname(__DIR__) . '/admin/login.php';
+    $loginView = __DIR__ . '/login.php';
     define('MOYU_ADMIN_INCLUDED', 1);
     include $loginView;
     exit;
@@ -287,7 +310,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title><?php echo e($pageTitle); ?> - <?php echo e(opt('site_name')); ?></title>
-<link rel="stylesheet" href="<?php echo e(asset('/admin/assets/admin.css')); ?>">
+<link rel="stylesheet" href="<?php echo e(admin_asset('/admin.css')); ?>">
 <link rel="icon" href="<?php echo e(opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/assets/img/favicon.svg')); ?>">
 <script>window.MY_ADMIN={url:'<?php echo e(admin_url()); ?>',token:'<?php echo e(Security::csrfToken()); ?>',chunk:<?php echo json_encode(ChunkUpload::clientConfig(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
 </head>
@@ -363,9 +386,9 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
   <footer class="admin-foot"><span>Lanxu CMS v<?php echo APP_VERSION; ?> · PHP <?php echo PHP_VERSION; ?> · IP <?php echo e(Security::ip()); ?></span><?php echo redis_footer_status(); ?></footer>
 </div>
 <script src="<?php echo e(asset('/assets/js/resumable-upload.js')); ?>"></script>
-<script src="<?php echo e(asset('/admin/assets/admin.js')); ?>"></script>
+<script src="<?php echo e(admin_asset('/admin.js')); ?>"></script>
 <?php if (is_file(__DIR__ . '/assets/editor.js') && in_array($p, array('post-edit'), true)): ?>
-<script src="<?php echo e(asset('/admin/assets/editor.js')); ?>"></script>
+<script src="<?php echo e(admin_asset('/editor.js')); ?>"></script>
 <?php endif; ?>
 </body>
 </html>

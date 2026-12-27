@@ -418,7 +418,7 @@ function asset($path)
     $url = $path . (strpos($path, '?') === false ? '?' : '&') . 'v=' . rawurlencode($ver);
     if (opt_bool('cdn_enable') && trim(opt('cdn_domain')) !== '') {
         // 后台默认不走 CDN：否则登录页样式/脚本取不到，直接白屏或 500，这是最常见的坑
-        $isAdmin = strpos(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', '/admin') !== false;
+        $isAdmin = defined('MOYU_ADMIN') || strpos(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', '/admin') !== false;
         if (!$isAdmin || opt_bool('cdn_apply_admin', false)) {
             $cdn = rtrim(trim(opt('cdn_domain')), '/');
             return $cdn . $url;
@@ -533,18 +533,121 @@ function image_fallback_html($html)
     }, $html);
 }
 
-function admin_url($p = '')
+if (!function_exists('lx_admin_remove_stub')) {
+    /** 清理旧版生成的入口壳（.php 文件或只含 index.php 的入口目录），不碰真正的后台目录 */
+    function lx_admin_remove_stub($name)
+    {
+        $name = preg_replace('/[^a-z0-9_\-]/', '', strtolower((string)$name));
+        if ($name === '' || $name === 'admin') {
+            return;
+        }
+        $file = ROOT . '/' . $name . '.php';
+        if (is_file($file)) {
+            $body = (string)@file_get_contents($file);
+            if (strpos($body, 'MOYU_ADMIN_ENTRY') !== false || strpos($body, '自定义后台入口') !== false) {
+                @unlink($file);
+            }
+        }
+        $dir = ROOT . '/' . $name;
+        if (!is_dir($dir) || is_dir($dir . '/pages')) {
+            return; // 真正的后台目录有 pages，不能当入口壳删
+        }
+        foreach (array('index.php', 'index.html', '.htaccess') as $item) {
+            $path = $dir . '/' . $item;
+            if (!is_file($path)) {
+                continue;
+            }
+            $body = (string)@file_get_contents($path);
+            if (strpos($body, 'MOYU_ADMIN_ENTRY') !== false || strpos($body, '自定义后台入口') !== false || strpos($body, 'url=index.php') !== false) {
+                @unlink($path);
+            }
+        }
+        clearstatcache(true, $dir);
+        @rmdir($dir);
+    }
+}
+if (!function_exists('lx_admin_rename_dir')) {
+    /**
+     * 把当前后台目录整体改名为 ROOT/<slug>。
+     * 当前目录由调用方传入（后台页面传 dirname(__DIR__)），不能依赖数据库旧值，避免数据库与磁盘不一致时搬错。
+     */
+    function lx_admin_rename_dir($slug, $current = null)
+    {
+        $slug = preg_replace('/[^a-z0-9_\-]/', '', strtolower((string)$slug));
+        if ($slug === '' || strlen($slug) < 3 || strlen($slug) > 30) {
+            return false;
+        }
+        if ($current === null) {
+            $current = dirname(__DIR__);
+        }
+        $target = ROOT . '/' . $slug;
+        if (!is_dir($current) || !is_file($current . '/index.php')) {
+            return false;
+        }
+        if (realpath($current) === realpath($target)) {
+            return true;
+        }
+        if (is_dir($target)) {
+            if (is_dir($target . '/pages')) {
+                return false; // 目标已经是另一套后台目录，绝不覆盖
+            }
+            $items = array_diff((array)@scandir($target), array('.', '..'));
+            if ($items) {
+                $index = $target . '/index.php';
+                $body = is_file($index) ? (string)@file_get_contents($index) : '';
+                if (strpos($body, 'MOYU_ADMIN_ENTRY') === false) {
+                    return false; // 目标目录有别人的文件，不能覆盖
+                }
+                lx_admin_remove_stub($slug);
+            } else {
+                @rmdir($target); // 空目录可以先删掉
+            }
+            clearstatcache(true, $target);
+            if (is_dir($target)) {
+                return false;
+            }
+        }
+        if (!@rename($current, $target)) {
+            return false;
+        }
+        $oldName = basename($current);
+        lx_admin_remove_stub($oldName);
+        lx_admin_remove_stub($slug);
+        clearstatcache(true, $target);
+        return is_dir($target) && is_file($target . '/index.php');
+    }
+}
+
+function admin_entry_name()
 {
-    // 后台入口可自定义（默认 admin）；本次请求刚改过入口时优先用新值
+    // 后台入口就是网站根目录下的真实目录名；本次请求刚改过入口时优先用新值
     $entry = !empty($GLOBALS['__admin_entry_override'])
         ? (string)$GLOBALS['__admin_entry_override']
         : trim((string)opt('admin_path', 'admin'));
-    if ($entry === '' || $entry === 'admin') {
-        $path = '/admin/';
-    } else {
-        // 后台入口统一用纯路径访问，不把 index.php / .php 暴露在地址栏
-        $path = '/' . $entry . '/';
-    }
+    $entry = preg_replace('/[^a-z0-9_\-]/', '', strtolower($entry));
+    return $entry === '' ? 'admin' : $entry;
+}
+
+function admin_base_path($p = '')
+{
+    $base = '/' . admin_entry_name() . '/';
+    return $p === '' ? $base : $base . ltrim((string)$p, '/');
+}
+
+function admin_dir()
+{
+    return ROOT . '/' . admin_entry_name();
+}
+
+function admin_asset($p)
+{
+    return asset(admin_base_path('assets/' . ltrim((string)$p, '/')));
+}
+
+function admin_url($p = '')
+{
+    // 后台入口统一用纯路径访问，不把 index.php / .php 暴露在地址栏
+    $path = admin_base_path();
     return site_url($path . ($p ? (strpos($p, '?') === false ? '?' . $p : $p) : ''));
 }
 
@@ -1967,7 +2070,8 @@ function rewrite_status($force = false)
     }
     // 当前请求本身就带 index.php，说明重写没生效（后台地址除外）
     $req = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
-    if (strpos($req, '/admin') === false && strpos($req, 'index.php') !== false) {
+    $__adminReqBase = function_exists('admin_base_path') ? admin_base_path() : '/admin/';
+    if (strpos($req, $__adminReqBase) === false && strpos($req, 'index.php') !== false) {
         $res = array('ok' => false, 'msg' => t('未生效：地址里仍出现 index.php，请按下方规则配置服务器'));
     } elseif (!function_exists('curl_init')) {
         $res = array('ok' => true, 'msg' => t('未安装 cURL，无法自动探测，请人工访问 /sitemap.xml 确认'));
