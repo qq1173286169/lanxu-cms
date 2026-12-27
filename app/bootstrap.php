@@ -3,12 +3,35 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '2.1.9');
+define('APP_VERSION', '2.1.10');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
 require ROOT . '/app/ErrorHandler.php';
 ErrorHandler::register();
+
+
+if (!function_exists('lx_install_url')) {
+    /**
+     * 安装入口的绝对路径。不能按当前脚本目录拼，后台入口会变成 /admin/install/index.php。
+     * 优先用 DOCUMENT_ROOT 与项目根目录的差值，兼容站点部署在子目录的情况。
+     */
+    function lx_install_url()
+    {
+        $root = str_replace('\\', '/', realpath(ROOT) ?: ROOT);
+        $doc = isset($_SERVER['DOCUMENT_ROOT']) ? (realpath($_SERVER['DOCUMENT_ROOT']) ?: $_SERVER['DOCUMENT_ROOT']) : '';
+        $doc = rtrim(str_replace('\\', '/', $doc), '/');
+        $base = '';
+        if ($doc !== '' && ($root === $doc || strpos($root, $doc . '/') === 0)) {
+            $base = substr($root, strlen($doc));
+        } else {
+            $script = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', $_SERVER['SCRIPT_NAME']) : '/index.php';
+            $base = preg_replace('#/(?:admin|install)(?:/.*)?$#', '', $script);
+            $base = preg_replace('#/[^/]*\.php$#', '', $base);
+        }
+        return rtrim($base, '/') . '/install/index.php';
+    }
+}
 
 if (!is_dir(ROOT . '/storage')) {
     @mkdir(ROOT . '/storage', 0755, true);
@@ -50,7 +73,7 @@ require ROOT . '/app/helpers.php';
 $configFile = ROOT . '/config/config.php';
 if (!is_file($configFile)) {
     if (strpos($_SERVER['SCRIPT_NAME'], '/install') === false) {
-        header('Location: ' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') . '/install/');
+        header('Location: ' . lx_install_url());
         exit;
     }
     return;
@@ -60,7 +83,7 @@ if (!is_array($CONFIG)) {
     exit('配置文件损坏，请重新安装或检查 config/config.php');
 }
 if (empty($CONFIG['installed'])) {
-    header('Location: ' . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') . '/install/');
+    header('Location: ' . lx_install_url());
     exit;
 }
 

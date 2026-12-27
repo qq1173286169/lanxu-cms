@@ -16,6 +16,9 @@
     RewriteCond %{THE_REQUEST} \s/+index\.php[\s?] [NC]
     RewriteRule ^index\.php$ / [R=301,L]
 
+    # 安装目录显式跳到入口文件，避免 DirectoryIndex 未生效时 /install/ 404
+    RewriteRule ^install/?$ install/index.php [R=301,L]
+
     # 静态资源与已存在文件直接返回
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d

@@ -2,7 +2,7 @@
 
 一个**轻量、单入口、无框架依赖**的 PHP 博客 / 内容站系统。原生 PHP + PDO 预处理，零 Composer 依赖，上传即用；面向个人博客、技术站点与小型企业官网，兼顾「写作体验」与「极致加载速度」。
 
-- 版本：**v2.1.9**
+- 版本：**v2.1.10**
 - 运行环境：PHP 7.4 / 8.0+ 、MySQL 5.7+ / MariaDB 10.3+、Apache 或 Nginx
 - 前端风格：**Dux**（卡片 · 沉浸式首页）/ **JustNews**（资讯门户 · 排行榜）/ **Magazine**（杂志排版）/ **Minimal**（极简阅读）四套主题，后台一键切换
 - 许可证：MIT
@@ -12,6 +12,9 @@
 ---
 
 ## 一、功能总览
+
+### 0. v2.1.10 修复
+- **修复部分服务器 / CDN 访问 `/install/` 404、但 `/install/index.php` 正常**：程序未安装时的跳转目标改为 `/install/index.php`；Nginx 与 Apache 规则也把 `/install/` 显式 301 到入口文件，不再依赖目录 `index` 解析。
 
 ### 0. v2.1.9 修复
 - **修复 Nginx HTTP/3 示例配置导致 `/install/` 404**：示例配置原来把 `install` 和 `config`、`storage` 一起整目录拦截，安装向导也被一并 404。现在只拦截安装目录里的 `schema.sql` 和日志文件，`/install/` 正常放行；安装完成后仍建议删除或改名 `install` 目录。
@@ -285,7 +288,7 @@ lanxu-cms/
    GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,DROP ON moyu.* TO 'moyu'@'localhost';
    FLUSH PRIVILEGES;
    ```
-3. **访问 `/install/`**：按向导填写数据库、管理员账号（≥8 位，建议大小写+数字）、站点名称与地址，勾选示例内容即可。
+3. **访问 `/install/index.php`**（访问站点根目录也会自动跳到这里；不要只填 `/install/`）：按向导填写数据库、管理员账号（≥8 位，建议大小写+数字）、站点名称与地址，勾选示例内容即可。
 4. **删除 `/install` 目录**（或改名），并确认 `config/config.php` 权限 640。
 5. 登录 `/admin/`，进入「系统设置」按需开启 Redis / 整页缓存 / CDN / PWA / 备案号 / 主题色调。
 

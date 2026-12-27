@@ -58,6 +58,9 @@ server {
     gzip_min_length 1024;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
 
+    # ---------- 安装入口 ----------
+    location = /install/ { return 301 /install/index.php; }
+
     # ---------- 敏感目录直接 404 ----------
     location ~ ^/(app|config|storage|lang|docs)/ { return 404; }
     location ~ ^/install/(schema\.sql|.*\.log)$ { return 404; }
