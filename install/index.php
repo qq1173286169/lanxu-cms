@@ -39,7 +39,8 @@ if ($installed && is_file($cfgFile)) {
             $__st = $__pdo->query('SELECT v FROM `' . $__d['prefix'] . "options` WHERE k='admin_path' LIMIT 1");
             $__slug = $__st ? (string)$__st->fetchColumn() : '';
             if ($__slug !== '' && $__slug !== 'admin' && preg_match('/^[a-z0-9_\-]{3,30}$/', $__slug)) {
-                $__adminHref = '../' . $__slug . '.php';
+                $__entryDir = dirname(__DIR__) . '/' . $__slug;
+                $__adminHref = is_file($__entryDir . '/index.php') ? '../' . $__slug . '/index.php' : '../' . $__slug . '.php';
             }
         } catch (Exception $e) {
             // 读不到就保持默认 /admin
