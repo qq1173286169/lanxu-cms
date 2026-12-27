@@ -97,7 +97,7 @@ foreach ($protectPresets as $__pk => $__pv) {
           <div class="pitem" style="display:flex;gap:10px;align-items:center;justify-content:space-between">
             <div style="min-width:0">
               <?php $__rv = $p['status'] === 'publish' ? post_url($p) : site_url('/write?id=' . (int)$p['id']); ?>
-              <a href="<?php echo e($__rv); ?>" style="font-weight:600" <?php echo $p['status'] === 'publish' ? 'target="_blank" rel="noopener"' : ''; ?>><?php echo e($p['title']); ?></a>
+              <a href="<?php echo e($__rv); ?>" style="font-weight:600" <?php echo $p['status'] === 'publish' ? post_link_attrs() : ''; ?>><?php echo e($p['title']); ?></a>
               <div class="pmuted" style="font-size:12px"><?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?> · <?php echo (int)$p['views']; ?> <?php echo t('阅读'); ?></div>
             </div>
             <span class="pill <?php echo e($st[1]); ?>"><?php echo e(t($st[0])); ?></span>
@@ -124,7 +124,7 @@ foreach ($protectPresets as $__pk => $__pv) {
         <?php if (!$comments): ?><p class="pmuted"><?php echo t('还没有发表过评论'); ?></p><?php endif; ?>
         <?php foreach (array_slice($comments, 0, 5) as $c): ?>
           <div class="pitem">
-            <div class="pmeta"><a href="<?php echo e(post_url(array('id' => $c['post_id'], 'slug' => $c['slug'], 'type' => 'post', 'published_at' => isset($c['published_at']) ? $c['published_at'] : ''))); ?>"><?php echo e($c['title']); ?></a><span><?php echo human_time($c['created_at']); ?></span></div>
+            <div class="pmeta"><a href="<?php echo e(post_url(array('id' => $c['post_id'], 'slug' => $c['slug'], 'type' => 'post', 'published_at' => isset($c['published_at']) ? $c['published_at'] : ''))); ?>"<?php echo post_link_attrs(); ?>><?php echo e($c['title']); ?></a><span><?php echo human_time($c['created_at']); ?></span></div>
             <div><?php echo e(mb_substr($c['content'], 0, 120)); ?></div>
           </div>
         <?php endforeach; ?>
@@ -188,7 +188,7 @@ foreach ($protectPresets as $__pk => $__pv) {
         <?php foreach ($comments as $c): ?>
           <div class="pitem">
             <div class="pmeta">
-              <a href="<?php echo e(post_url(array('id' => $c['post_id'], 'slug' => $c['slug'], 'type' => 'post', 'published_at' => isset($c['published_at']) ? $c['published_at'] : ''))); ?>"><?php echo e($c['title']); ?></a>
+              <a href="<?php echo e(post_url(array('id' => $c['post_id'], 'slug' => $c['slug'], 'type' => 'post', 'published_at' => isset($c['published_at']) ? $c['published_at'] : ''))); ?>"<?php echo post_link_attrs(); ?>><?php echo e($c['title']); ?></a>
               <span><?php echo human_time($c['created_at']); ?></span>
               <span><?php echo $c['status'] === 'approved' ? '<span style="color:#0e9f6e">' . t('已展示') . '</span>' : ($c['status'] === 'pending' ? '<span style="color:#d97706">' . t('审核中') . '</span>' : '<span style="color:#e02424">' . t('已屏蔽') . '</span>'); ?></span>
             </div>

@@ -276,10 +276,26 @@ function sidebar_widget_options()
     );
 }
 
-/** 当前启用的侧栏模块；留空表示整个侧栏不输出 */
-function sidebar_widgets()
+/** 当前页面类型：blog（首页/列表/归档）或 detail（文章、独立页面、产品详情） */
+function view_context()
 {
-    $raw = trim((string)opt('sidebar_widgets', 'about,ad,hot,tags,links,siteinfo'));
+    $ctx = isset($GLOBALS['__view_context']) ? (string)$GLOBALS['__view_context'] : '';
+    if ($ctx === 'detail' || $ctx === 'blog') {
+        return $ctx;
+    }
+    return isset($GLOBALS['post']['type']) && in_array($GLOBALS['post']['type'], array('post', 'page', 'product'), true)
+        ? 'detail' : 'blog';
+}
+
+/** 当前启用的侧栏模块；留空表示整个侧栏不输出 */
+function sidebar_widgets($context = null)
+{
+    if ($context === null) {
+        $context = view_context();
+    }
+    $key = $context === 'detail' ? 'sidebar_widgets_post' : 'sidebar_widgets';
+    $fallback = 'about,ad,hot,tags,links,siteinfo';
+    $raw = trim((string)opt($key, $context === 'detail' ? (string)opt('sidebar_widgets', $fallback) : $fallback));
     if ($raw === '') {
         return array();
     }
@@ -294,9 +310,9 @@ function sidebar_widgets()
     return $out;
 }
 
-function sidebar_widget_on($key)
+function sidebar_widget_on($key, $context = null)
 {
-    return in_array($key, sidebar_widgets(), true);
+    return in_array($key, sidebar_widgets($context), true);
 }
 
 /** 已上传的滑动验证背景路径（新图库优先，兼容旧 5 个槽位；自动去重） */
@@ -894,6 +910,18 @@ function post_url($post)
     return site_url(post_permalink_path($post));
 }
 
+/** 文章链接打开方式：后台可选当前页 / 新标签页 */
+function post_link_target()
+{
+    return opt('post_link_target', 'self') === 'blank' ? 'blank' : 'self';
+}
+
+/** 输出到 <a> 属性里的目标，当前页返回空字符串 */
+function post_link_attrs()
+{
+    return post_link_target() === 'blank' ? ' target="_blank" rel="noopener"' : '';
+}
+
 /** 草稿 / 私密内容的预览地址：带 ?preview=1，仅作者本人或管理员能打开，不进入公开缓存与收录 */
 function post_preview_url($post)
 {
@@ -1392,6 +1420,7 @@ function theme_view($tpl, $data = array())
     }
     global $VIEW;
     $VIEW = $data;
+    $GLOBALS['__view_context'] = in_array($tpl, array('single', 'page', 'product-single'), true) ? 'detail' : 'blog';
     extract($data, EXTR_SKIP);
     include $file;
 }
@@ -1437,7 +1466,7 @@ function body_class($extra = '')
     $style = opt('theme', 'dux');
     $dark = opt('dark_mode', 'auto');
     $gray = grayscale_active() ? ' is-grayscale' : '';
-    $noSidebar = (opt('ui_sidebar', 'right') === 'none' || !sidebar_widgets()) ? ' no-sidebar' : '';
+    $noSidebar = (opt('ui_sidebar', 'right') === 'none' || !sidebar_widgets(view_context())) ? ' no-sidebar' : '';
     return trim('theme-' . $style . ' dark-' . $dark . ' locale-' . locale() . $gray . $noSidebar . ' ' . $extra);
 }
 
@@ -2146,20 +2175,15 @@ function rewrite_rules($server = 'nginx')
 
 
 /**
- * 浏览量累加（写缓冲）
- * 每次访问只写缓存，累计到 $flushEvery 次再执行一条 UPDATE，
- * 把「每访问一次就写一次数据库」变成「每 N 次写一次」，高并发下写压力降一个数量级。
+ * 浏览量累加（即时写库）
+ * 每次文章访问执行一条 UPDATE；浏览量变化后清掉站点统计和侧栏热门缓存。
  */
-function bump_views($postId, $flushEvery = 10)
+function bump_views($postId, $flushEvery = 1)
 {
-    $key = 'pv_' . (int)$postId;
-    $n = (int)Cache::get($key) + 1;
-    if ($n >= $flushEvery) {
-        DB::run('UPDATE ' . DB::table('posts') . ' SET views=views+' . (int)$n . ' WHERE id=?', array((int)$postId));
-        Cache::set($key, 0, 3600);
-        return;
-    }
-    Cache::set($key, $n, 3600);
+    // 浏览量按访问即时写库，不再等满 10 次才 flush；否则新站会一直停在初始值
+    DB::run('UPDATE ' . DB::table('posts') . ' SET views=views+1 WHERE id=?', array((int)$postId));
+    Cache::forget('site_stats');
+    Cache::forget('sidebar_hot_' . locale());
 }
 
 /**

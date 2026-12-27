@@ -1,6 +1,6 @@
 <?php
 /** 侧边栏（通用）：模块由后台「侧栏模块」勾选，顺序固定，留空则整个侧栏不输出 */
-$__widgets = sidebar_widgets();
+$__widgets = sidebar_widgets(view_context());
 if (!$__widgets) {
     return;
 }
@@ -10,7 +10,9 @@ $__showHot = in_array('hot', $__widgets, true);
 $__showTags = in_array('tags', $__widgets, true);
 $__showLinks = in_array('links', $__widgets, true) && opt_bool('links_sidebar_enable', true);
 $__showSiteinfo = in_array('siteinfo', $__widgets, true);
-$__customHtml = in_array('custom', $__widgets, true) ? trim((string)opt('sidebar_custom_html', '')) : '';
+$__isDetail = view_context() === 'detail';
+$__customTitle = $__isDetail ? (string)opt('sidebar_post_custom_title', '自定义模块') : (string)opt('sidebar_custom_title', '自定义模块');
+$__customHtml = in_array('custom', $__widgets, true) ? trim((string)opt($__isDetail ? 'sidebar_post_custom_html' : 'sidebar_custom_html', '')) : '';
 
 $__hot = $__showHot ? Cache::remember('sidebar_hot_' . locale(), 600, function () {
     return DB::all('SELECT id,title,slug,views,cover,published_at FROM ' . DB::table('posts') . ' WHERE type=\'post\' AND status=\'publish\' ORDER BY views DESC, id DESC LIMIT 5');
@@ -57,7 +59,7 @@ $__stats = $__showAbout ? array(
         <?php foreach ($__hot as $__i => $__hp): ?>
           <li>
             <span class="i"><?php echo $__i + 1; ?></span>
-            <a href="<?php echo e(post_url($__hp)); ?>"><?php echo e($__hp['title']); ?></a>
+            <a href="<?php echo e(post_url($__hp)); ?>"<?php echo post_link_attrs(); ?>><?php echo e($__hp['title']); ?></a>
           </li>
         <?php endforeach; ?>
       </ul>
@@ -105,7 +107,7 @@ $__stats = $__showAbout ? array(
 
   <?php if ($__customHtml !== ''): ?>
   <div class="widget">
-    <h3><?php echo e(trim((string)opt('sidebar_custom_title', '')) !== '' ? opt('sidebar_custom_title') : t('自定义模块')); ?></h3>
+    <h3><?php echo e(trim((string)$__customTitle) !== '' ? $__customTitle : t('自定义模块')); ?></h3>
     <div class="body sidebar-custom"><?php echo $__customHtml; ?></div>
   </div>
   <?php endif; ?>

@@ -81,6 +81,8 @@ $authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/co
     '/api/upload/chunk', '/api/upload/status', '/api/upload/finish', '/api/upload/abort', '/friends', '/messages');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !in_array($uri, $authPaths, true)
+    // 文章详情页要即时累加浏览量，不能整页缓存，否则浏览量会一直停在旧值
+    && !preg_match('#^/post/#', $uri)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
 // 缓存键包含灰度状态与主题：悼念日切换、换主题后立即生效，不会命中旧 HTML
 $pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale()
@@ -1741,7 +1743,7 @@ if ($__permMatched) {
         }
     }
     if ($post['type'] === 'post' && !$__previewOk) {
-        // 浏览量先累加到缓存，满 10 次再一次性写库，避免每次访问都产生一次写操作
+        // 浏览量即时写库，保证安装后第一篇文章的浏览数就会增长
         bump_views($post['id']);
         // 收录推送兜底：访客首次访问该文时补推一次；先 flush 输出再推送，不拖慢页面
         if (opt_bool('push_on_view', false) && opt_bool('push_enable', false)) {

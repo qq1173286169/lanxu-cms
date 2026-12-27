@@ -245,9 +245,16 @@ return array(
     'links_sidebar_enable' => '1',
     'links_require_backlink' => '1',
     // 侧栏模块：前台按勾选项显示，留空则整个侧栏不输出
+    // 首页 / 列表页侧栏
     'sidebar_widgets' => 'about,ad,hot,tags,links,siteinfo',
     'sidebar_custom_title' => '自定义模块',
     'sidebar_custom_html' => '',
+    // 文章详情页侧栏（与列表页分开，可单独控制模块）
+    'sidebar_widgets_post' => 'about,ad,hot,tags,links,siteinfo',
+    'sidebar_post_custom_title' => '自定义模块',
+    'sidebar_post_custom_html' => '',
+    // 文章链接打开方式：self 当前页 / blank 新标签页
+    'post_link_target' => 'self',
 
     // 站长平台收录推送（百度 / IndexNow / Google）
     'push_enable' => '0',

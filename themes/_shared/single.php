@@ -103,10 +103,10 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
 
     <div class="post-nav">
       <?php if ($prev): ?>
-        <a href="<?php echo e(post_url($prev)); ?>"><span>← <?php echo t('上一篇'); ?></span><?php echo e($prev['title']); ?></a>
+        <a href="<?php echo e(post_url($prev)); ?>"<?php echo post_link_attrs(); ?>><span>← <?php echo t('上一篇'); ?></span><?php echo e($prev['title']); ?></a>
       <?php else: ?><span></span><?php endif; ?>
       <?php if ($next): ?>
-        <a class="next" href="<?php echo e(post_url($next)); ?>"><span><?php echo t('下一篇'); ?> →</span><?php echo e($next['title']); ?></a>
+        <a class="next" href="<?php echo e(post_url($next)); ?>"<?php echo post_link_attrs(); ?>><span><?php echo t('下一篇'); ?> →</span><?php echo e($next['title']); ?></a>
       <?php endif; ?>
     </div>
 
@@ -117,7 +117,7 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
         <div class="section-head"><h2><?php echo t('相关推荐'); ?></h2></div>
         <div class="related-grid">
           <?php foreach ($related as $__rp): ?>
-            <a href="<?php echo e(post_url($__rp)); ?>"><?php echo e($__rp['title']); ?></a>
+            <a href="<?php echo e(post_url($__rp)); ?>"<?php echo post_link_attrs(); ?>><?php echo e($__rp['title']); ?></a>
           <?php endforeach; ?>
         </div>
       </div>

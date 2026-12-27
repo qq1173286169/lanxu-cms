@@ -51,8 +51,8 @@ $fieldsMap = array(
         'cookie_more', 'cookie_more_enable', 'cookie_policy_url', 'cookie_expire_days', 'cookie_position', 'cookie_policy_content',
         'privacy_enable', 'privacy_title', 'privacy_footer_label', 'privacy_content'),
     'rewrite' => array('url_rewrite', 'permalink_structure', 'permalink_suffix'),
-    'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'share_platforms',
-        'sidebar_widgets', 'sidebar_custom_title', 'sidebar_custom_html',
+    'features' => array('toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'share_platforms', 'post_link_target',
+        'sidebar_widgets', 'sidebar_custom_title', 'sidebar_custom_html', 'sidebar_widgets_post', 'sidebar_post_custom_title', 'sidebar_post_custom_html',
         'related_enable', 'pwa_bar', 'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable',
         'notice_enable', 'notice_text', 'notice_link', 'notice_start', 'notice_end',
         'pwa_update_tip', 'pwa_pull_refresh',
@@ -220,6 +220,7 @@ if (is_post() && post_val('act') === 'save') {
     $__multiAllowed = array(
         'share_platforms' => array_keys(share_platform_options()),
         'sidebar_widgets' => array_keys(sidebar_widget_options()),
+        'sidebar_widgets_post' => array_keys(sidebar_widget_options()),
     );
     foreach ($__multiAllowed as $__mk => $__allow) {
         if (!array_key_exists($__mk, $_POST)) {
@@ -1141,10 +1142,20 @@ FLUSH PRIVILEGES;</pre>
           <?php sf_checks('share_platforms', t('分享平台'), share_platform_options(), t('微博 / QQ / QQ空间 / 豆瓣为跳转分享；微信和复制链接会复制当前文章地址，微信需粘贴到聊天里发送。全部取消则不显示分享按钮（总开关仍然保留）。')); ?>
         </div>
         <div class="card" style="box-shadow:none">
-          <div class="card-head"><h2><?php echo t('侧栏模块'); ?><span class="hint"><?php echo t('文章页 / 首页右侧栏'); ?></span></div>
-          <?php sf_checks('sidebar_widgets', t('显示的侧栏模块'), sidebar_widget_options(), t('按固定顺序输出。全部取消后整个侧栏不输出，正文会自动占满宽度；站点介绍和热门文章会查询数据库，不需要时可关掉。')); ?>
+          <div class="card-head"><h2><?php echo t('文章打开方式'); ?><span class="hint"><?php echo t('影响首页、列表、归档、侧栏热门、上一篇/下一篇和相关推荐'); ?></span></div>
+          <?php sf_select('post_link_target', t('点击文章链接时'), array('self' => t('当前页面打开'), 'blank' => t('新标签页打开')), t('想留住访客、保持站内浏览连续，选当前页面；选新标签页后原页面不会关闭，适合读者一次开多篇。')); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('首页 / 博客列表侧栏'); ?><span class="hint"><?php echo t('首页、归档、标签、搜索、友链页共用'); ?></span></div>
+          <?php sf_checks('sidebar_widgets', t('显示的侧栏模块'), sidebar_widget_options(), t('按固定顺序输出。全部取消后这一侧不再显示侧栏，正文自动占满宽度；站点介绍和热门文章会查询数据库，不需要时可关掉。')); ?>
           <?php sf_text('sidebar_custom_title', t('自定义模块标题'), t('只有勾选「自定义 HTML」时才显示，例如「腾讯博客」'), 'text', '自定义模块'); ?>
           <?php sf_area('sidebar_custom_html', t('自定义侧栏 HTML'), t('可粘贴腾讯博客、统计、徽章等第三方代码；只允许管理员在这里保存，前台原样输出。留空则不显示该模块。'), 5); ?>
+        </div>
+        <div class="card" style="box-shadow:none">
+          <div class="card-head"><h2><?php echo t('文章详情页侧栏'); ?><span class="hint"><?php echo t('和博客列表分开设置，像 WP 的不同 Sidebar'); ?></span></div>
+          <?php sf_checks('sidebar_widgets_post', t('文章页显示的侧栏模块'), sidebar_widget_options(), t('文章页可以只留热门文章/标签/站点信息，或全部取消让正文单列铺满；不会影响首页和列表页。')); ?>
+          <?php sf_text('sidebar_post_custom_title', t('文章页自定义模块标题'), t('只有文章页勾选「自定义 HTML」时才显示'), 'text', '自定义模块'); ?>
+          <?php sf_area('sidebar_post_custom_html', t('文章页自定义侧栏 HTML'), t('文章页专用，可放作者简介、公众号、课程推广等不同内容；留空则不显示。'), 5); ?>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('独立页面'); ?></h2><span class="hint"><?php echo t('关闭后前台入口与页面同时隐藏'); ?></span></div>

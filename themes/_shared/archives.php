@@ -26,7 +26,7 @@ foreach ($groups as $__m) { $__years++; }
                 <?php foreach ($__posts as $__a): ?>
                   <div class="archive-item">
                     <time datetime="<?php echo e(date('Y-m-d', strtotime($__a['published_at']))); ?>"><?php echo date('m-d', strtotime($__a['published_at'])); ?></time>
-                    <a href="<?php echo e(post_url($__a)); ?>"><?php echo e($__a['title']); ?></a>
+                    <a href="<?php echo e(post_url($__a)); ?>"<?php echo post_link_attrs(); ?>><?php echo e($__a['title']); ?></a>
                   </div>
                 <?php endforeach; ?>
               </div>

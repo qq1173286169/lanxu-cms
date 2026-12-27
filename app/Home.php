@@ -100,7 +100,7 @@ class Home
         }
         $main = $hero[0];
         $html = '<div class="hero">';
-        $html .= '<a class="hero-main" href="' . e(post_url($main)) . '">';
+        $html .= '<a class="hero-main" href="' . e(post_url($main)) . '"' . post_link_attrs() . '>';
         if ($main['cover'] && !lite_active()) {
             $html .= image_fallback_html('<img src="' . e(upload_url($main['cover'])) . '" alt="' . e($main['title']) . '" fetchpriority="high" decoding="async">');
         }
@@ -108,7 +108,7 @@ class Home
         $html .= '<h2>' . e($main['title']) . '</h2><p>' . e(excerpt($main, 80)) . '</p></span></a>';
         $html .= '<div class="hero-side">';
         foreach (array_slice($hero, 1, 2) as $m) {
-            $html .= '<a class="hero-mini" href="' . e(post_url($m)) . '">';
+            $html .= '<a class="hero-mini" href="' . e(post_url($m)) . '"' . post_link_attrs() . '>';
             if ($m['cover'] && !lite_active()) {
                 $html .= image_fallback_html('<img src="' . e(upload_url($m['cover'])) . '" alt="' . e($m['title']) . '" loading="lazy" decoding="async">');
             }

@@ -7,7 +7,7 @@ $__cover = $p['cover'] ? upload_url($p['cover']) : default_cover_url();
 $__hl = isset($hl) ? $hl : '';
 ?>
 <article class="post-card">
-  <a class="thumb" href="<?php echo e(post_url($p)); ?>" aria-hidden="true" tabindex="-1">
+  <a class="thumb" href="<?php echo e(post_url($p)); ?>"<?php echo post_link_attrs(); ?> aria-hidden="true" tabindex="-1">
     <?php if (lite_active()): ?>
       <span class="thumb-ph" aria-hidden="true"><?php echo e(mb_substr($p['title'], 0, 1)); ?></span>
     <?php else: ?>
@@ -17,7 +17,7 @@ $__hl = isset($hl) ? $hl : '';
   <div class="body">
     <h3>
       <?php if (!empty($p['is_top'])): ?><span class="badge-top"><?php echo t('置顶'); ?></span><?php endif; ?>
-      <a href="<?php echo e(post_url($p)); ?>"><?php echo $__hl !== '' ? highlight($p['title'], $__hl) : e($p['title']); ?></a>
+      <a href="<?php echo e(post_url($p)); ?>"<?php echo post_link_attrs(); ?>><?php echo $__hl !== '' ? highlight($p['title'], $__hl) : e($p['title']); ?></a>
     </h3>
     <p class="excerpt"><?php echo $__hl !== '' ? highlight(excerpt($p, 110), $__hl) : e(excerpt($p, 110)); ?></p>
     <div class="meta">
