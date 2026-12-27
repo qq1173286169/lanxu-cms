@@ -179,6 +179,10 @@ return array(
 
     // 上传与图片
     'upload_max_size' => '5',
+    // 分片断点续传：大文件切成小块传，断网后只补没传完的块
+    'upload_chunk_enable' => '1',
+    'upload_chunk_size' => '1',
+    'upload_chunk_max' => '512',
     'upload_exts' => 'jpg,jpeg,png,gif,webp,svg,pdf,zip,rar,mp4,webm,ogv,mov,m4v,mp3,m4a,wav,doc,docx,xls,xlsx,ppt,pptx,txt',
     'image_max_width' => '1600',
     'attachment_temp_hours' => '24',

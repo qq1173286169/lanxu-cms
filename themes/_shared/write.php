@@ -126,6 +126,7 @@ $val = function ($k, $d = '') use ($post) {
   </form>
 </div>
 
+<script src="<?php echo e(asset('/assets/js/resumable-upload.js')); ?>"></script>
 <script>
 (function () {
   var form = document.getElementById('writeForm');
@@ -320,36 +321,60 @@ $val = function ($k, $d = '') use ($post) {
     uploadMode = 'cover'; file.accept = 'image/*'; file.click();
   });
 
+  var lanxuCfg = <?php echo json_encode(ChunkUpload::clientConfig(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+  var uploadHint = document.getElementById('wStat');
+
+  function lanxuUpload(file, mode) {
+    if (!window.LanxuUpload) {
+      return Promise.resolve({ ok: false, msg: '<?php echo t('上传组件未加载，请刷新页面重试'); ?>' });
+    }
+    return window.LanxuUpload.upload(file, {
+      singleUrl: uploadUrl,
+      chunkUrl: uploadUrl + '/chunk',
+      statusUrl: uploadUrl + '/status',
+      finishUrl: uploadUrl + '/finish',
+      abortUrl: uploadUrl + '/abort',
+      token: token,
+      postId: postId,
+      chunkEnabled: lanxuCfg.enabled,
+      chunkSize: lanxuCfg.chunk_size,
+      maxBytes: lanxuCfg.max_bytes,
+      onProgress: function (pct, loaded, total, text) {
+        if (!uploadHint) return;
+        if (pct >= 0) {
+          uploadHint.textContent = '<?php echo t('上传中'); ?> ' + pct + '%' + (pct < 100 ? '<?php echo t('（断网会自动续传）'); ?>' : '');
+        } else if (text) {
+          uploadHint.textContent = text;
+        }
+      },
+      onStatus: function (text) {
+        if (uploadHint && text) uploadHint.textContent = text;
+      }
+    });
+  }
+
   file.addEventListener('change', function () {
     var f = file.files && file.files[0];
     if (!f) return;
-    var fd = new FormData();
-    fd.append('file', f);
-    fd.append('_token', token);
-    fd.append('post_id', postId);
-    var hint = document.getElementById('wStat');
-    if (hint) hint.textContent = '<?php echo t('上传中…'); ?>';
-    fetch(uploadUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (hint) hint.textContent = res.msg || '';
-        if (!res.ok) { alert(res.msg || '<?php echo t('上传失败'); ?>'); return; }
-        if (uploadMode === 'cover') {
-          document.getElementById('wCover').value = res.url;
-        } else if (/^video\//.test(f.type)) {
-          document.execCommand('insertHTML', false, '<p><video src="' + res.url + '" controls playsinline preload="metadata"></video></p><p><br></p>');
-        } else {
-          document.execCommand('insertHTML', false, '<p><img src="' + res.url + '" alt=""></p><p><br></p>');
-        }
-        sync();
-      })
-      .catch(function () {
-        if (hint) hint.textContent = '';
-        alert('<?php echo t('上传失败，请稍后再试'); ?>');
-      });
+    var mode = uploadMode;
     file.value = '';
     uploadMode = 'body';
     file.accept = 'image/*,video/*';
+    lanxuUpload(f, mode).then(function (res) {
+      if (uploadHint) uploadHint.textContent = res.msg || '';
+      if (!res.ok) { alert(res.msg || '<?php echo t('上传失败'); ?>'); return; }
+      if (mode === 'cover') {
+        document.getElementById('wCover').value = res.url;
+      } else if (/^video\//.test(f.type)) {
+        document.execCommand('insertHTML', false, '<p><video src="' + res.url + '" controls playsinline preload="metadata"></video></p><p><br></p>');
+      } else {
+        document.execCommand('insertHTML', false, '<p><img src="' + res.url + '" alt=""></p><p><br></p>');
+      }
+      sync();
+    }).catch(function () {
+      if (uploadHint) uploadHint.textContent = '';
+      alert('<?php echo t('上传失败，请稍后再试'); ?>');
+    });
   });
 
   // 直接粘贴图片上传
@@ -359,20 +384,14 @@ $val = function ($k, $d = '') use ($post) {
       if (items[i].type.indexOf('image/') === 0) {
         e.preventDefault();
         var blob = items[i].getAsFile();
-        var fd = new FormData();
-        fd.append('file', blob, 'paste.png');
-        fd.append('_token', token);
-        fd.append('post_id', postId);
-        fetch(uploadUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
-            if (res.ok) {
-              document.execCommand('insertHTML', false, '<p><img src="' + res.url + '" alt=""></p><p><br></p>');
-              sync();
-            } else {
-              alert(res.msg || '<?php echo t('上传失败'); ?>');
-            }
-          });
+        lanxuUpload(blob, 'body').then(function (res) {
+          if (res.ok) {
+            document.execCommand('insertHTML', false, '<p><img src="' + res.url + '" alt=""></p><p><br></p>');
+            sync();
+          } else {
+            alert(res.msg || '<?php echo t('上传失败'); ?>');
+          }
+        });
         return;
       }
     }

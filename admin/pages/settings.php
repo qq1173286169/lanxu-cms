@@ -66,7 +66,8 @@ $fieldsMap = array(
     'cdn' => array('cdn_enable', 'cdn_domain', 'cdn_uploads', 'cdn_apply_admin', 'static_version', 'http3_alt_svc', 'preload_css', 'asset_minify_css', 'asset_minify_js'),
     'pwa' => array('pwa_enable', 'pwa_name', 'pwa_short_name', 'pwa_theme_color', 'pwa_bg_color', 'pwa_icon', 'pwa_offline_page'),
     'security' => array('login_max_attempts', 'login_lock_minutes', 'admin_ip_whitelist', 'real_ip_header', 'force_https', 'csrf_enable', 'csp_enable',
-        'upload_max_size', 'upload_exts', 'image_max_width', 'image_quality', 'image_webp',
+        'upload_max_size', 'upload_exts', 'upload_chunk_enable', 'upload_chunk_size', 'upload_chunk_max',
+        'image_max_width', 'image_quality', 'image_webp',
         'img_optimize', 'img_strip_meta', 'img_optimize_level', 'img_engine',
         'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
     'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist', 'comment_placeholder'),
@@ -779,8 +780,19 @@ function sf_upload($key, $label, $hint = '')
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('上传与图片'); ?></h2></div>
           <div class="form-row">
-            <?php sf_text('upload_max_size', t('单文件大小上限（MB）'), '', 'number'); ?>
+            <?php sf_text('upload_max_size', t('单文件大小上限（MB）'), t('普通一次上传的上限；开启分片上传后，大文件走下面的分片通道'), 'number'); ?>
             <?php sf_text('image_max_width', t('图片最大宽度（px）'), t('超过自动等比缩放'), 'number'); ?>
+          </div>
+          <?php sf_check('upload_chunk_enable', t('启用分片上传 / 断点续传'), t('大图片、视频、附件自动切成小块上传；网络中断后只补传没完成的块。关闭后恢复原来一次性上传。')); ?>
+          <div class="form-row">
+            <?php sf_text('upload_chunk_size', t('单个分片大小（MB）'), t('默认 1MB；建议不超过服务器 PHP 的 upload_max_filesize。可填 0.25 - 8'), 'number'); ?>
+            <?php sf_text('upload_chunk_max', t('分片上传单文件上限（MB）'), t('默认 512MB；视频等大文件的总大小上限，受服务器磁盘和 PHP 超时影响'), 'number'); ?>
+          </div>
+          <div class="notice" style="margin:0 0 14px;line-height:1.8">
+            <b><?php echo t('断点续传怎么用'); ?></b><br>
+            <?php echo t('上传中断后，页面会显示“等待网络恢复”，恢复后自动从断点继续；如果关掉了页面，重新选择同一个文件，也会从已上传的分片继续。'); ?><br>
+            <?php echo t('未完成的分片保存在 storage/chunks，两天后自动清理；上传成功后会自动删除临时分片。'); ?><br>
+            <?php echo t('服务器还需要允许分片请求：PHP 的 upload_max_filesize / post_max_size 至少大于一个分片，Nginx 的 client_max_body_size 也要放行。'); ?>
           </div>
           <?php sf_text('upload_exts', t('允许的扩展名'), t('英文逗号分隔；php、phtml 等危险类型始终被拦截'), 'text'); ?>
           <div class="form-row">

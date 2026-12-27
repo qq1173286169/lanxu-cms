@@ -53,21 +53,36 @@
     count();
   }
 
-  // 上传（封面 / 编辑器）
-  window.uploadFile = function (file, cb) {
-    var fd = new FormData();
-    fd.append('file', file);
+  // 上传（封面 / 编辑器 / 附件）：大文件自动走分片断点续传
+  window.uploadFile = function (file, cb, onProgress) {
     // 内容编辑页上传时把当前文章 ID 一起带上，否则附件会以 post_id=0 入库，
     // 保存后「本文章附件」永远是 0，附件库也只显示“未关联”。
     var postInput = document.querySelector('input[name="post_id"]');
     var postId = postInput ? (parseInt(postInput.value, 10) || 0) : 0;
-    if (postId > 0) fd.append('post_id', postId);
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', window.MY_ADMIN.url + '?ajax=upload');
-    xhr.setRequestHeader('X-CSRF-TOKEN', window.MY_ADMIN.token);
-    xhr.onload = function () {
-      var res;
-      try { res = JSON.parse(xhr.responseText); } catch (err) { res = { ok: false, msg: '上传失败' }; }
+    var cfg = (window.MY_ADMIN && window.MY_ADMIN.chunk) || {};
+    if (!window.LanxuUpload) {
+      cb({ ok: false, msg: '上传组件未加载，请刷新页面重试' });
+      return;
+    }
+    var url = window.MY_ADMIN.url;
+    var token = window.MY_ADMIN.token;
+    var task = window.LanxuUpload.upload(file, {
+      singleUrl: url + '?ajax=upload',
+      chunkUrl: url + '?ajax=upload_chunk',
+      statusUrl: url + '?ajax=upload_status',
+      finishUrl: url + '?ajax=upload_finish',
+      abortUrl: url + '?ajax=upload_abort',
+      token: token,
+      postId: postId,
+      chunkEnabled: cfg.enabled,
+      chunkSize: cfg.chunk_size,
+      maxBytes: cfg.max_bytes,
+      onProgress: onProgress || null,
+      onStatus: function (text) {
+        if (onProgress) onProgress(-1, 0, 0, text);
+      }
+    });
+    task.then(function (res) {
       // 新文章还没有 ID：先记下附件 ID，保存文章时由服务端补上关联
       if (res && res.ok && postId === 0 && res.id) {
         var pending = document.getElementById('pendingAtts');
@@ -78,9 +93,10 @@
         }
       }
       cb(res);
-    };
-    xhr.onerror = function () { cb({ ok: false, msg: '网络错误' }); };
-    xhr.send(fd);
+    }).catch(function (err) {
+      cb({ ok: false, msg: (err && err.msg) || '上传失败' });
+    });
+    return task;
   };
 
   document.querySelectorAll('[data-upload-target]').forEach(function (input) {

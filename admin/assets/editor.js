@@ -1136,6 +1136,13 @@
       } else {
         insertHtml('<p><a href="' + esc(res.url) + '" target="_blank" rel="noopener">📎 ' + esc(file.name) + '</a></p><p><br></p>');
       }
+    }, function (pct, loaded, total, text) {
+      if (!label) return;
+      if (pct >= 0) {
+        label.textContent = '正在上传 ' + file.name + ' ' + pct + '%' + (pct < 100 ? '（断网会自动续传）' : '…');
+      } else if (text) {
+        label.textContent = text;
+      }
     });
   }
 
@@ -1159,6 +1166,13 @@
         if (label) label.textContent = '草稿每 15 秒存本机，不写数据库；误关闭也能恢复';
         if (!res || !res.ok) { alert((res && res.msg) || '上传失败'); return; }
         insertHtml('<p><video src="' + esc(res.url) + '" controls playsinline preload="metadata"></video></p><p><br></p>');
+      }, function (pct, loaded, total, text) {
+        if (!label) return;
+        if (pct >= 0) {
+          label.textContent = '正在上传视频 ' + f.name + ' ' + pct + '%' + (pct < 100 ? '（断网会自动续传）' : '…');
+        } else if (text) {
+          label.textContent = text;
+        }
       });
     });
   }

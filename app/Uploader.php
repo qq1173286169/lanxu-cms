@@ -34,12 +34,40 @@ class Uploader
         return $ext === '' || in_array($ext, self::blockedExts(), true);
     }
 
-    public static function save($file, $postId = 0, $userId = 0)
+    /**
+     * 保存分片合并后的临时文件。
+     * 复用 save() 的扩展名、MIME、图片压缩、WebP、对象存储与附件入库逻辑；
+     * 临时文件不是 PHP 的 upload 文件，save() 会走 rename 分支移动到 uploads。
+     */
+    public static function saveChunked($path, $name, $size, $postId = 0, $userId = 0)
+    {
+        if (!is_file($path)) {
+            return array('ok' => false, 'msg' => t('分片合并文件不存在，请重新上传'));
+        }
+        clearstatcache(true, $path);
+        $realSize = (int)@filesize($path);
+        if ($size > 0 && $realSize !== (int)$size) {
+            return array('ok' => false, 'msg' => t('分片合并后的文件大小不一致（%d / %d 字节），请重新上传', array($realSize, (int)$size)));
+        }
+        return self::save(array(
+            'name' => $name,
+            'type' => '',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => $realSize,
+        ), $postId, $userId, -1);
+    }
+
+    /**
+     * 保存一个上传文件。
+     * $maxMb 传 -1 表示跳过“普通上传”的大小限制，由分片上传层单独校验总大小。
+     */
+    public static function save($file, $postId = 0, $userId = 0, $maxMb = null)
     {
         if (!isset($file['tmp_name']) || $file['error'] !== UPLOAD_ERR_OK) {
             return array('ok' => false, 'msg' => t('上传失败，错误码：%d', array(isset($file['error']) ? $file['error'] : -1)));
         }
-        $maxMb = (float)opt('upload_max_size', 5);
+        $maxMb = $maxMb === null ? (float)opt('upload_max_size', 5) : (float)$maxMb;
         if ($maxMb > 0 && $file['size'] > $maxMb * 1024 * 1024) {
             return array('ok' => false, 'msg' => t('文件超过大小限制（%s MB）', array($maxMb)));
         }
@@ -77,7 +105,7 @@ class Uploader
         $base = mb_substr($base, 0, 60, 'UTF-8');
         $filename = $base . '-' . substr(md5(uniqid('', true)), 0, 8) . '.' . $ext;
         $target = $absDir . '/' . $filename;
-        if (!move_uploaded_file($file['tmp_name'], $target)) {
+        if (!@move_uploaded_file($file['tmp_name'], $target)) {
             if (!@rename($file['tmp_name'], $target)) {
                 return array('ok' => false, 'msg' => t('文件写入失败，请检查目录权限'));
             }

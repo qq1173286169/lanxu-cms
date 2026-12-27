@@ -10,6 +10,9 @@
 !/storage/logs/.gitkeep
 /storage/tmp/*
 !/storage/tmp/.gitkeep
+/storage/chunks/*
+!/storage/chunks/.gitkeep
+!/storage/chunks/.htaccess
 
 # 编辑器与系统文件
 .DS_Store

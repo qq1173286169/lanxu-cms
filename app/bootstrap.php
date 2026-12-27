@@ -3,7 +3,7 @@
  * 岚序 Lanxu CMS - 启动文件
  */
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '2.1.6');
+define('APP_VERSION', '2.1.7');
 define('APP_NAME', 'Lanxu CMS');
 
 // 先挂上错误处理，后面任何文件出错都不会给访客一片空白
@@ -25,6 +25,7 @@ require ROOT . '/app/Roles.php';
 require ROOT . '/app/Auth.php';
 require ROOT . '/app/Seo.php';
 require ROOT . '/app/Uploader.php';
+require ROOT . '/app/ChunkUpload.php';
 require ROOT . '/app/RemoteImage.php';
 require ROOT . '/app/OAuth.php';
 require ROOT . '/app/Pusher.php';

@@ -102,6 +102,45 @@ if ($p === 'upload' || isset($_GET['ajax'])) {
         }
         json_out($res);
     }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'upload_chunk') {
+        if (!Auth::isAdmin()) {
+            json_out(array('ok' => false, 'msg' => t('未登录')), 401);
+        }
+        try {
+            $res = ChunkUpload::receive(isset($_FILES['file']) ? $_FILES['file'] : array(), (int)post_val('post_id'), (int)Auth::user()['id']);
+        } catch (Exception $e) {
+            $res = array('ok' => false, 'msg' => t('分片上传失败：%s', array($e->getMessage())));
+        } catch (Error $e) {
+            $res = array('ok' => false, 'msg' => t('分片上传失败：%s', array($e->getMessage())));
+        }
+        json_out($res);
+    }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'upload_status') {
+        if (!Auth::isAdmin()) {
+            json_out(array('ok' => false, 'msg' => t('未登录')), 401);
+        }
+        $res = ChunkUpload::status(post_val('upload_id'), (int)Auth::user()['id']);
+        json_out($res, isset($res['code']) ? (int)$res['code'] : 200);
+    }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'upload_finish') {
+        if (!Auth::isAdmin()) {
+            json_out(array('ok' => false, 'msg' => t('未登录')), 401);
+        }
+        try {
+            $res = ChunkUpload::finish(post_val('upload_id'), (int)Auth::user()['id'], (int)post_val('post_id'));
+        } catch (Exception $e) {
+            $res = array('ok' => false, 'msg' => t('合并分片失败：%s', array($e->getMessage())));
+        } catch (Error $e) {
+            $res = array('ok' => false, 'msg' => t('合并分片失败：%s', array($e->getMessage())));
+        }
+        json_out($res);
+    }
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'upload_abort') {
+        if (!Auth::isAdmin()) {
+            json_out(array('ok' => false, 'msg' => t('未登录')), 401);
+        }
+        json_out(ChunkUpload::abort(post_val('upload_id'), (int)Auth::user()['id']));
+    }
     if (isset($_GET['ajax']) && $_GET['ajax'] === 'clear-cache') {
         $ok = Cache::flush();
         audit('清理缓存', '驱动：' . Cache::status() . '；结果：' . ($ok ? '成功' : '失败'), 'cache');
@@ -250,7 +289,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
 <title><?php echo e($pageTitle); ?> - <?php echo e(opt('site_name')); ?></title>
 <link rel="stylesheet" href="<?php echo e(asset('/admin/assets/admin.css')); ?>">
 <link rel="icon" href="<?php echo e(opt('site_favicon') ? upload_url(opt('site_favicon')) : asset('/assets/img/favicon.svg')); ?>">
-<script>window.MY_ADMIN={url:'<?php echo e(admin_url()); ?>',token:'<?php echo e(Security::csrfToken()); ?>'};</script>
+<script>window.MY_ADMIN={url:'<?php echo e(admin_url()); ?>',token:'<?php echo e(Security::csrfToken()); ?>',chunk:<?php echo json_encode(ChunkUpload::clientConfig(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
 </head>
 <body class="admin-body">
 <aside class="sidebar" id="sidebar">
@@ -323,6 +362,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
   </div>
   <footer class="admin-foot"><span>Lanxu CMS v<?php echo APP_VERSION; ?> · PHP <?php echo PHP_VERSION; ?> · IP <?php echo e(Security::ip()); ?></span><?php echo redis_footer_status(); ?></footer>
 </div>
+<script src="<?php echo e(asset('/assets/js/resumable-upload.js')); ?>"></script>
 <script src="<?php echo e(asset('/admin/assets/admin.js')); ?>"></script>
 <?php if (is_file(__DIR__ . '/assets/editor.js') && in_array($p, array('post-edit'), true)): ?>
 <script src="<?php echo e(asset('/admin/assets/editor.js')); ?>"></script>

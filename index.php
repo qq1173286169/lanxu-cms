@@ -49,7 +49,8 @@ if (preg_match('#^/download/(\d+)$#', $uri, $__dl)) {
 }
 
 /* ---------------- 页面缓存 ---------------- */
-$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload', '/friends', '/messages');
+$authPaths = array('/login', '/register', '/logout', '/forgot', '/profile', '/comment', '/write', '/api/upload',
+    '/api/upload/chunk', '/api/upload/status', '/api/upload/finish', '/api/upload/abort', '/friends', '/messages');
 $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUEST_METHOD'] === 'GET'
     && !in_array($uri, $authPaths, true)
     && !isset($_GET['preview']) && !isset($_GET['lang']) && !isset($_SESSION['flash']);
@@ -752,6 +753,55 @@ if ($uri === '/api/chat') {
     }
     audit('客服离线留言', mb_substr($content, 0, 80), 'chat');
     json_out(array('ok' => true, 'mail' => $mailOk, 'id' => $__mailMsgId, 'msg' => $mailOk ? t('留言已发送到站长邮箱，我们会尽快回复') : t('留言已记录，站长上线后会看到')));
+}
+
+/* ---------------- 前台上传接口：分片 / 断点续传 ---------------- */
+function front_upload_guard($pid)
+{
+    if (!Auth::check()) {
+        return array(false, t('请先登录'), 401);
+    }
+    if (!Auth::can('upload') || (!opt_bool('user_upload_enable', true) && !Auth::isAdmin())) {
+        return array(false, t('你的身份暂时不能上传附件，请联系站长'), 403);
+    }
+    if ((int)$pid > 0) {
+        $owner = DB::val('SELECT user_id FROM ' . DB::table('posts') . ' WHERE id=?', array((int)$pid));
+        if ((int)$owner !== (int)Auth::user()['id'] && !Auth::isAdmin()) {
+            return array(false, t('无权向该文章上传附件'), 403);
+        }
+    }
+    return array(true, '', 200);
+}
+
+if (preg_match('#^/api/upload/(chunk|status|finish|abort)$#', $uri, $__um) && is_post()) {
+    if (!Security::csrfCheck()) {
+        json_out(array('ok' => false, 'msg' => t('页面已过期，请刷新后重试')), 419);
+    }
+    $__pid = (int)post_val('post_id');
+    $__guard = front_upload_guard($__pid);
+    if (!$__guard[0]) {
+        json_out(array('ok' => false, 'msg' => $__guard[1]), $__guard[2]);
+    }
+    $__uid = (int)Auth::user()['id'];
+    try {
+        if ($__um[1] === 'chunk') {
+            if (Security::throttle('upload_chunk', 1200, 300) === false) {
+                json_out(array('ok' => false, 'msg' => t('上传太频繁，请稍后再试')), 429);
+            }
+            $__res = ChunkUpload::receive(isset($_FILES['file']) ? $_FILES['file'] : array(), $__pid, $__uid);
+        } elseif ($__um[1] === 'status') {
+            $__res = ChunkUpload::status(post_val('upload_id'), $__uid);
+        } elseif ($__um[1] === 'finish') {
+            $__res = ChunkUpload::finish(post_val('upload_id'), $__uid, $__pid);
+        } else {
+            $__res = ChunkUpload::abort(post_val('upload_id'), $__uid);
+        }
+    } catch (Exception $e) {
+        $__res = array('ok' => false, 'msg' => t('上传失败：%s', array($e->getMessage())));
+    } catch (Error $e) {
+        $__res = array('ok' => false, 'msg' => t('上传失败：%s', array($e->getMessage())));
+    }
+    json_out($__res, isset($__res['code']) ? (int)$__res['code'] : 200);
 }
 
 /* ---------------- 前台上传接口（编辑器 / 头像共用） ---------------- */
