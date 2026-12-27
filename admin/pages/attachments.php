@@ -17,7 +17,7 @@ if (is_post()) {
         opt_set('attachment_temp_hours', (string)max(1, min(720, (int)post_val('temp_hours', 24))));
         audit('修改附件设置', '删除文章保留附件：' . (post_val('keep') !== '' ? '是' : '否') . '；WebP：' . (post_val('webp') !== '' ? '开' : '关'), 'settings');
         flash('success', t('附件设置已保存'));
-        redirect('/admin/index.php?p=attachments');
+        redirect(admin_url('p=attachments'));
     }
     // 后台直接上传：图片、压缩包、文档、音视频都走这里（按后台「允许的后缀」校验）
     if (post_val('act') === 'upload') {
@@ -80,7 +80,7 @@ if (is_post()) {
         }
         audit('清理未关联附件', '清理 ' . $deleted . ' 个，跳过在用 ' . $skipped . ' 个', 'attachment');
         flash('success', t('已清理 %d 个未关联附件', array($deleted)) . ($skipped > 0 ? t('；跳过 %d 个仍被设置/文章/广告/头像引用的文件', array($skipped)) : ''));
-        redirect('/admin/index.php?p=attachments');
+        redirect(admin_url('p=attachments'));
     }
 }
 
@@ -140,7 +140,7 @@ if (get_val('action') === 'compare') {
 if (get_val('action') === 'delete' && isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
     Uploader::delete((int)get_val('id'));
     flash('success', t('附件已删除'));
-    redirect('/admin/index.php?p=attachments');
+    redirect(admin_url('p=attachments'));
 }
 
 $filter = get_val('filter');

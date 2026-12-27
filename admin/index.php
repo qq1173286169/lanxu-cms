@@ -13,7 +13,7 @@ if (!defined('MOYU_ADMIN_ENTRY')) {
         header('Content-Type: text/plain; charset=UTF-8');
         header('X-Robots-Tag: noindex, nofollow');
         header('Cache-Control: no-store, no-cache, must-revalidate');
-        echo '405 Method Not Allowed';
+        echo "405 Method Not Allowed\n后台入口已修改，请使用修改时邮件中的新地址；也可在数据库 options 表查看 admin_path。";
         exit;
     }
 }
@@ -34,7 +34,7 @@ if ($p === 'profile' && get_val('action') === 'logout') {
     if (isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
         Auth::logout();
     }
-    redirect('/admin/login');
+    redirect(admin_url());
 }
 
 /* ---------------- 登录 ---------------- */
@@ -294,7 +294,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
 <body class="admin-body">
 <aside class="sidebar" id="sidebar">
   <div class="side-brand">
-    <a href="<?php echo e(site_url('/admin/')); ?>">
+    <a href="<?php echo e(admin_url()); ?>">
       <span class="brand-logo"><?php echo e(mb_substr(opt('site_name', 'M'), 0, 1, 'UTF-8')); ?></span>
       <span class="brand-text"><?php echo e(opt('site_name')); ?><small>Lanxu CMS v<?php echo APP_VERSION; ?></small></span>
     </a>

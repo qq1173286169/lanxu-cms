@@ -12,7 +12,7 @@ if (is_post() && post_val('act') === 'orderstatus') {
         $ok = Shop::setStatus((int)post_val('id'), post_val('status'));
         flash($ok ? 'success' : 'error', $ok ? t('订单状态已更新') : t('更新失败，订单不存在'));
     }
-    redirect('/admin/index.php?p=orders&status=' . $status);
+    redirect(admin_url('p=orders&status=' . $status));
 }
 if (is_post() && post_val('act') === 'ordershipping') {
     if (!Security::csrfCheck()) {
@@ -29,7 +29,7 @@ if (is_post() && post_val('act') === 'ordershipping') {
         }
         flash(!empty($r[0]) ? 'success' : 'error', $msg);
     }
-    redirect('/admin/index.php?p=orders&status=' . $status);
+    redirect(admin_url('p=orders&status=' . $status));
 }
 $per = 20;
 $page = max(1, (int)get_val('page', 1));

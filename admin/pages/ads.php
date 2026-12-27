@@ -35,7 +35,7 @@ if (is_post()) {
             flash('success', t('广告已创建'));
         }
         Cache::flush();
-        redirect('/admin/index.php?p=ads');
+        redirect(admin_url('p=ads'));
     }
 }
 
@@ -44,7 +44,7 @@ if (get_val('action') === 'delete' && isset($_GET['_token']) && hash_equals(Secu
     audit('删除广告', '广告 ID：' . (int)get_val('id'), 'ad#' . (int)get_val('id'));
     Cache::flush();
     flash('success', t('广告已删除'));
-    redirect('/admin/index.php?p=ads');
+    redirect(admin_url('p=ads'));
 }
 
 $rows = DB::all('SELECT * FROM ' . DB::table('ads') . ' ORDER BY sort ASC, id DESC');

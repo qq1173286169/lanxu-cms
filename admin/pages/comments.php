@@ -11,7 +11,7 @@ if (is_post() && Auth::isSuper() && post_val('clear_status') !== '') {
             flash('success', t('已清空 %d 条评论', array($n)));
         }
     }
-    redirect('/admin/index.php?p=comments' . ($cs !== '' ? '&status=' . urlencode($cs) : ''));
+    redirect(admin_url('p=comments' . ($cs !== '' ? '&status=' . urlencode($cs) : '')));
 }
 if (is_post()) {
     $ids = array();
@@ -43,7 +43,7 @@ if (is_post()) {
             flash('success', t('回复已发布'));
         }
     }
-    redirect('/admin/index.php?p=comments' . (get_val('status') ? '&status=' . get_val('status') : ''));
+    redirect(admin_url('p=comments' . (get_val('status') ? '&status=' . get_val('status') : '')));
 }
 
 $status = get_val('status', 'pending');
@@ -84,7 +84,7 @@ $counts = array(
   </div>
 
   <div class="toolbar">
-    <form method="get" action="<?php echo e(site_url('/admin/index.php')); ?>">
+    <form method="get" action="<?php echo e(admin_url()); ?>">
       <input type="hidden" name="p" value="comments">
       <input type="hidden" name="status" value="<?php echo e($status); ?>">
       <input type="text" name="keyword" value="<?php echo e($kw); ?>" placeholder="<?php echo t('搜索内容 / 昵称 / 邮箱 / IP'); ?>">

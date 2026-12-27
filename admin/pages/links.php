@@ -18,13 +18,13 @@ if (is_post() && post_val('act') !== 'require') {
         audit('新增友情链接', $data['name'] . ' → ' . $data['url'], 'link');
         flash('success', t('链接已添加'));
     }
-    redirect('/admin/index.php?p=links');
+    redirect(admin_url('p=links'));
 }
 if (get_val('action') === 'delete' && isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
     DB::delete('links', 'id=?', array((int)get_val('id')));
     audit('删除友情链接', 'ID：' . (int)get_val('id'), 'link');
     flash('success', t('已删除'));
-    redirect('/admin/index.php?p=links');
+    redirect(admin_url('p=links'));
 }
 if (get_val('action') === 'toggle' && isset($_GET['_token']) && hash_equals(Security::csrfToken(), $_GET['_token'])) {
     $id = (int)get_val('id');

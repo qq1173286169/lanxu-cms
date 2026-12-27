@@ -535,8 +535,10 @@ function image_fallback_html($html)
 
 function admin_url($p = '')
 {
-    // 后台入口可自定义（默认 admin）；自定义后由程序生成 admin-xxxx.php 作为入口
-    $entry = trim((string)opt('admin_path', 'admin'));
+    // 后台入口可自定义（默认 admin）；本次请求刚改过入口时优先用新值
+    $entry = !empty($GLOBALS['__admin_entry_override'])
+        ? (string)$GLOBALS['__admin_entry_override']
+        : trim((string)opt('admin_path', 'admin'));
     if ($entry === '' || $entry === 'admin') {
         $path = '/admin/index.php';
     } else {

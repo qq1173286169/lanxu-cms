@@ -22,7 +22,7 @@ if (get_val('action') === 'delatt') {
         Uploader::delete((int)get_val('aid'));
         flash('success', t('附件已删除'));
     }
-    redirect('/admin/index.php?p=post-edit&id=' . $id);
+    redirect(admin_url('p=post-edit&id=' . $id));
 }
 
 if (is_post()) {
@@ -134,7 +134,7 @@ if (is_post()) {
             }
         }
         flash('success', t('内容已保存'));
-        redirect('/admin/index.php?p=post-edit&id=' . $id);
+        redirect(admin_url('p=post-edit&id=' . $id));
     } else {
         $post = array_merge($post, $data);
         flash('error', implode('；', $errors));

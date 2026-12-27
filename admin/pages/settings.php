@@ -133,7 +133,7 @@ if (get_val('test') === 'redis') {
             flash('error', t('Redis 连接异常：') . $e->getMessage());
         }
     }
-    redirect('/admin/index.php?p=settings&tab=cache');
+    redirect(admin_url('p=settings&tab=cache'));
 }
 
 /* 发送测试邮件：验证 SMTP 配置是否正确 */
@@ -146,7 +146,7 @@ if (is_post() && post_val('act') === 'mailtest') {
     $res = Mailer::send($to, '【' . opt('site_name') . '】' . t('发信测试'), Mailer::wrap(t('发信测试'), '<p style="line-height:1.9">' . t('如果你收到这封邮件，说明当前发信通道可用（SMTP 优先，主机 mail() 兜底）。发送时间：%s', array(date('Y-m-d H:i:s'))) . '</p>'));
     audit('测试发信', '收件人：' . $to . '，结果：' . $res[1], 'mail');
     flash($res[0] ? 'success' : 'error', $res[1]);
-    redirect('/admin/index.php?p=settings&tab=mail');
+    redirect(admin_url('p=settings&tab=mail'));
 }
 
 /* 批量无损压缩历史附件：只处理"没压过"的，压过的直接跳过 */
@@ -154,7 +154,7 @@ if (is_post() && post_val('act') === 'imgbatch') {
     $r = Image::optimizeAll(500);
     audit('批量图片压缩', '扫描 ' . $r[0] . ' 张，压缩 ' . $r[1] . ' 张，节省 ' . Image::human($r[2]), 'image');
     flash('success', t('扫描 %d 张：压缩 %d 张，共节省 %s（已压缩过的会自动跳过）', array($r[0], $r[1], Image::human($r[2]))));
-    redirect('/admin/index.php?p=settings&tab=security');
+    redirect(admin_url('p=settings&tab=security'));
 }
 
 /* 测试推送：把首页推一次，验证 token / key 是否正确 */
@@ -166,7 +166,7 @@ if (is_post() && post_val('act') === 'pushtest') {
     }
     audit('测试收录推送', implode('；', $lines), 'push');
     flash(empty($lines) ? 'error' : 'success', empty($lines) ? t('没有可用的平台配置，请先填写 token / key') : implode('；', $lines));
-    redirect('/admin/index.php?p=settings&tab=push');
+    redirect(admin_url('p=settings&tab=push'));
 }
 
 /* 批量推送历史文章（每批 50 篇，已推过的会自动跳过） */
@@ -174,7 +174,7 @@ if (is_post() && post_val('act') === 'pushall') {
     $r = Pusher::pushAll(50);
     audit('批量收录推送', '扫描 ' . $r[0] . ' 篇，成功 ' . $r[1] . ' 篇，跳过 ' . $r[2] . ' 次', 'push');
     flash('success', t('已扫描 %d 篇：成功 %d 篇，跳过（已推送过）%d 次', array($r[0], $r[1], $r[2])));
-    redirect('/admin/index.php?p=settings&tab=push');
+    redirect(admin_url('p=settings&tab=push'));
 }
 
 if (is_post() && post_val('act') === 'save') {
@@ -184,6 +184,7 @@ if (is_post() && post_val('act') === 'save') {
     }
     $changed = array();
     $__securityChanges = array();
+    $__adminEntryAfterSave = '';
     $__captchaRemoved = array();
     // 验证码图库：只接受 uploads 下的图片路径，最多 12 张；删除的图片在保存后清理文件
     if ($postTab === 'login' && isset($_POST['captcha_bgs'])) {
@@ -358,6 +359,9 @@ if (is_post() && post_val('act') === 'save') {
                 }
             }
             opt_set('admin_path', $slug);
+            $__adminEntryAfterSave = $slug;
+            // 本次请求后续的 admin_url 一律用新入口，避免旧值残留导致保存后跳回 /admin 被 405
+            $GLOBALS['__admin_entry_override'] = $slug;
             // 只有新入口确认可用时才删旧自定义入口；/admin 始终会跳转到当前入口
             if ($entryOk && $oldSlug !== 'admin' && $oldSlug !== $slug && is_file(ROOT . '/' . $oldSlug . '.php')) {
                 @unlink(ROOT . '/' . $oldSlug . '.php');
@@ -390,7 +394,14 @@ if (is_post() && post_val('act') === 'save') {
     }
     audit('修改系统设置', '标签：' . $postTab . '；变更 ' . count($changed) . ' 项' . ($changed ? '：' . implode('；', array_slice($changed, 0, 12)) : ''), 'settings');
     flash('success', t('设置已保存，缓存已刷新'));
-    redirect('/admin/index.php?p=settings&tab=' . $postTab);
+    if ($__adminEntryAfterSave !== '') {
+        // 后台入口变更后必须直接落到新入口；不能再用可能残留旧值的 admin_url()
+        $__adminTarget = $__adminEntryAfterSave === 'admin'
+            ? '/admin/index.php'
+            : '/' . $__adminEntryAfterSave . '.php';
+        redirect(site_url($__adminTarget . '?p=settings&tab=' . $postTab), 303);
+    }
+    redirect(admin_url('p=settings&tab=' . $postTab));
 }
 
 function sf_text($key, $label, $hint = '', $type = 'text', $ph = '')

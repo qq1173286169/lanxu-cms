@@ -64,7 +64,7 @@ class Auth
     {
         if (!self::isAdmin()) {
             if (!self::check()) {
-                redirect('/admin/login?redirect=' . urlencode(current_path()));
+                redirect(admin_url('redirect=' . urlencode(current_path())));
             }
             http_response_code(403);
             exit('<h1>403</h1><p>' . e(t('没有权限访问该页面')) . '</p>');

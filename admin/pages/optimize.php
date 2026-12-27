@@ -28,7 +28,7 @@ if (is_post() && post_val('act') !== '') {
     $allowed = array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR', 'FIXINDEX', 'CLEANUP', 'CLEANUP_ALL');
     if (!in_array($act, $allowed, true)) {
         flash('error', t('不支持的操作'));
-        redirect('/admin/index.php?p=optimize');
+        redirect(admin_url('p=optimize'));
     }
 
     if (in_array($act, array('OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR'), true)) {

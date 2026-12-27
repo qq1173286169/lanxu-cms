@@ -42,7 +42,7 @@ if (is_post()) {
             flash('success', t('置顶状态已更新'));
         }
     }
-    redirect('/admin/index.php?p=posts&type=' . $type);
+    redirect(admin_url('p=posts&type=' . $type));
 }
 
 if (get_val('action') === 'delete') {
@@ -52,7 +52,7 @@ if (get_val('action') === 'delete') {
         delete_post_full((int)get_val('id'));
         flash('success', t('已删除'));
     }
-    redirect('/admin/index.php?p=posts&type=' . $type);
+    redirect(admin_url('p=posts&type=' . $type));
 }
 
 $kw = get_val('keyword');
@@ -97,7 +97,7 @@ $typeLabel = $type === 'product' ? t('产品') : ($type === 'page' ? t('页面')
   </div>
 
   <div class="toolbar">
-    <form method="get" action="<?php echo e(site_url('/admin/index.php')); ?>">
+    <form method="get" action="<?php echo e(admin_url()); ?>">
       <input type="hidden" name="p" value="posts">
       <input type="hidden" name="type" value="<?php echo e($type); ?>">
       <input type="text" name="keyword" value="<?php echo e($kw); ?>" placeholder="<?php echo t('搜索标题 / 别名'); ?>">

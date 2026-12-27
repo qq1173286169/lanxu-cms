@@ -47,7 +47,7 @@ if (is_post()) {
             flash('success', t('用户已删除'));
         }
     }
-    redirect('/admin/index.php?p=users');
+    redirect(admin_url('p=users'));
 }
 
 $editId = (int)get_val('edit');

@@ -14,13 +14,13 @@ if (is_post()) {
         $email = trim((string)post_val('login_alert_email'));
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             flash('error', t('提醒邮箱格式不正确'));
-            redirect('/admin/index.php?p=login-alert');
+            redirect(admin_url('p=login-alert'));
         }
         opt_set('login_alert_email', $email);
         opt_set('login_alert_daily_limit', (string)max(1, min(500, (int)post_val('login_alert_daily_limit'))));
         audit('修改登录提醒', '开关：' . (isset($_POST['login_alert_enable']) ? '开' : '关') . '；邮箱：' . ($email === '' ? '默认站长邮箱' : $email), 'settings');
         flash('success', t('登录提醒设置已保存'));
-        redirect('/admin/index.php?p=login-alert');
+        redirect(admin_url('p=login-alert'));
     }
     if ($act === 'test') {
         $to = trim((string)opt('login_alert_email', ''));
@@ -29,13 +29,13 @@ if (is_post()) {
         }
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
             flash('error', t('还没有可用的收件邮箱，请先填写提醒邮箱'));
-            redirect('/admin/index.php?p=login-alert');
+            redirect(admin_url('p=login-alert'));
         }
         $html = '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto"><h2 style="font-size:17px">登录提醒测试</h2><p>这是一封测试邮件。收到它说明当前发信通道（SMTP 或主机 mail()）与收件地址都正常，之后管理员换 IP 登录或当天登录次数超限时会自动提醒。</p><p style="color:#98a2b3;font-size:12px">' . e(opt('site_name')) . ' · ' . date('Y-m-d H:i:s') . '</p></div>';
         $res = Mailer::send($to, '【' . opt('site_name') . '】登录提醒测试', $html);
         audit('测试登录提醒', ($res[0] ? '成功' : '失败') . '：' . $res[1] . '；收件：' . $to, 'settings');
         flash($res[0] ? 'success' : 'error', $res[0] ? t('测试邮件已发送到 %s，请查收', array($to)) : $res[1]);
-        redirect('/admin/index.php?p=login-alert');
+        redirect(admin_url('p=login-alert'));
     }
 }
 

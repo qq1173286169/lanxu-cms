@@ -12,7 +12,7 @@ if (is_post() && Auth::isSuper()) {
         audit('清空登录尝试', '手动清空登录失败/成功尝试记录', 'logs');
         flash('success', t('登录尝试记录已清空'));
     }
-    redirect('/admin/index.php?p=logs');
+    redirect(admin_url('p=logs'));
 }
 
 if (get_val('action') === 'clear' && Auth::isSuper()) {
@@ -24,7 +24,7 @@ if (get_val('action') === 'clear' && Auth::isSuper()) {
             flash('success', t('历史日志已清理'));
         }
     }
-    redirect('/admin/index.php?p=logs');
+    redirect(admin_url('p=logs'));
 }
 
 $page = max(1, (int)get_val('page', 1));
@@ -95,7 +95,7 @@ $base = admin_url('p=logs' . ($uid ? '&user=' . $uid : '') . ($action ? '&action
   </div>
 
   <div class="toolbar">
-    <form method="get" action="<?php echo e(site_url('/admin/index.php')); ?>">
+    <form method="get" action="<?php echo e(admin_url()); ?>">
       <input type="hidden" name="p" value="logs">
       <select name="user">
         <option value="0"><?php echo t('全部用户'); ?></option>

@@ -37,7 +37,7 @@ if (!defined('MOYU_ADMIN_ENTRY')) {
         header('Content-Type: text/plain; charset=UTF-8');
         header('X-Robots-Tag: noindex, nofollow');
         header('Cache-Control: no-store, no-cache, must-revalidate');
-        echo '405 Method Not Allowed';
+        echo "405 Method Not Allowed\n后台入口已修改，请使用修改时邮件中的新地址；也可在数据库 options 表查看 admin_path。";
         exit;
     }
 }

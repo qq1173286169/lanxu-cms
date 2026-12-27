@@ -10,11 +10,11 @@ if (is_post()) {
         if (post_val('newpass') !== '') {
             if (!Security::verify(post_val('oldpass'), $user['password'])) {
                 flash('error', t('原密码不正确'));
-                redirect('/admin/index.php?p=profile');
+                redirect(admin_url('p=profile'));
             }
             if (mb_strlen(post_val('newpass')) < 8) {
                 flash('error', t('新密码至少 8 位'));
-                redirect('/admin/index.php?p=profile');
+                redirect(admin_url('p=profile'));
             }
             $data['password'] = Security::hash(post_val('newpass'));
         }
@@ -24,13 +24,13 @@ if (is_post()) {
         DB::update('users', $data, 'id=:w_id', array('w_id' => $user['id']));
         audit('修改个人资料', '昵称：' . $data['nickname'] . (isset($data['password']) ? '；修改了密码' : ''), 'user#' . $user['id']);
         flash('success', t('资料已更新'));
-        redirect('/admin/index.php?p=profile');
+        redirect(admin_url('p=profile'));
     }
     if (post_val('act') === 'unbind') {
         DB::delete('oauth_users', 'id=? AND user_id=?', array((int)post_val('oid'), (int)$user['id']));
         audit('解绑第三方账号', 'provider：' . post_val('provider'), 'user#' . $user['id']);
         flash('success', t('已解绑'));
-        redirect('/admin/index.php?p=profile');
+        redirect(admin_url('p=profile'));
     }
 }
 

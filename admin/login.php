@@ -27,7 +27,7 @@ $logo = opt('site_logo') ? upload_url(opt('site_logo')) : '';
       <p><?php echo e(opt('site_name')); ?> · <?php echo t('管理后台'); ?></p>
     </div>
     <?php if (!empty($error)): ?><div class="toast error"><?php echo e($error); ?></div><?php endif; ?>
-    <form method="post" action="<?php echo e(site_url('/admin/index.php')); ?>" autocomplete="off">
+    <form method="post" action="<?php echo e(admin_url()); ?>" autocomplete="off">
       <?php echo Security::csrfField(); ?>
       <label><?php echo t('账号或邮箱'); ?></label>
       <input type="text" name="account" required autofocus placeholder="<?php echo t('请输入管理员账号'); ?>">
