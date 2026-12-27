@@ -147,7 +147,7 @@ class AttachmentLink
         header('Content-Type: text/html; charset=UTF-8');
         header('X-Robots-Tag: noindex, nofollow');
         header('Cache-Control: no-store, no-cache, must-revalidate');
-        echo '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . (int)$code . '</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f7fb;color:#1f2937;font:16px/1.7 -apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif"><div style="max-width:420px;padding:28px 30px;background:#fff;border:1px solid #e5eaf3;border-radius:16px;box-shadow:0 12px 40px rgba(31,41,55,.08)"><div style="font-size:36px;line-height:1">🔒</div><h1 style="font-size:19px;margin:12px 0 6px">' . (int)$code . '</h1><p style="margin:0;color:#64748b">' . e($msg) . '</p></div></body></html>';
+        echo '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . (int)$code . '</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f7fb;color:#1f2937;font:16px/1.7 -apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif"><div style="max-width:420px;padding:28px 30px;background:#fff;border:1px solid #e5eaf3;border-radius:16px;box-shadow:0 12px 40px rgba(31,41,55,.08)"><div style="font-size:36px;line-height:1">' . icon('lock', '', 36) . '</div><h1 style="font-size:19px;margin:12px 0 6px">' . (int)$code . '</h1><p style="margin:0;color:#64748b">' . e($msg) . '</p></div></body></html>';
         exit;
     }
 }

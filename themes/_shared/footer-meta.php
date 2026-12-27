@@ -13,7 +13,7 @@
 <div class="lite-info-layer" id="liteInfo" hidden>
   <div class="lite-info-backdrop" data-lite-close></div>
   <div class="lite-info-dialog" role="dialog" aria-modal="true" aria-labelledby="liteInfoTitle">
-    <button type="button" class="lite-info-x" data-lite-close aria-label="<?php echo t('关闭'); ?>">×</button>
+    <button type="button" class="lite-info-x" data-lite-close aria-label="<?php echo t('关闭'); ?>"><?php echo icon('x', '', 16); ?></button>
     <h3 id="liteInfoTitle"><?php echo t('省流模式到底省了什么'); ?></h3>
     <p><?php echo t('开启后，本站会停止加载文章封面、产品图集、外部头像和大部分装饰动画，只保留你正在读的文字与正文图片。'); ?></p>
     <ul>
@@ -71,7 +71,7 @@ if (opt_bool('chat_enable', true)):
      data-online="<?php echo $__online ? '1' : '0'; ?>" data-autopopup="<?php echo opt_bool('chat_autopopup') ? '1' : '0'; ?>"
      style="--chat-color:<?php echo e(opt('chat_color', '#3b6cf0')); ?>">
   <button class="chat-fab" id="chatFab" type="button" aria-label="<?php echo t('在线客服'); ?>">
-    <span class="chat-fab-icon">💬</span>
+    <span class="chat-fab-icon"><?php echo icon('message-circle', '', 22); ?></span>
     <span class="chat-fab-tip"><?php echo t('在线客服'); ?></span>
   </button>
   <section class="chat-panel" id="chatPanel" hidden>
@@ -90,7 +90,7 @@ if (opt_bool('chat_enable', true)):
           <span class="chat-state" id="chatState"><?php echo $__online ? t('在线，马上回复') : t('当前不在线，可留言'); ?></span>
         </div>
       </div>
-      <button type="button" class="chat-close" id="chatClose" aria-label="<?php echo t('关闭'); ?>">×</button>
+      <button type="button" class="chat-close" id="chatClose" aria-label="<?php echo t('关闭'); ?>"><?php echo icon('x', '', 16); ?></button>
     </header>
     <div class="chat-log" id="chatLog">
       <div class="chat-msg them"><div class="chat-bubble"><?php echo e(opt('chat_welcome', t('你好，请问有什么可以帮你？'))); ?></div></div>
@@ -162,7 +162,7 @@ if (opt_bool('cookie_enable', true) && $__ckPath !== '/cookie-policy'):
 ?>
 <div class="cookie-banner<?php echo $__ckPos; ?>" id="cookieBanner" role="dialog" aria-live="polite" aria-label="<?php echo e(opt('cookie_title', t('我们使用 Cookie'))); ?>" data-days="<?php echo $__ckDays; ?>">
   <span class="cookie-halo" aria-hidden="true"></span>
-  <button type="button" class="cookie-close" data-cookie="close" aria-label="<?php echo t('关闭提示，本次访问不再显示'); ?>" title="<?php echo t('关闭'); ?>">×</button>
+  <button type="button" class="cookie-close" data-cookie="close" aria-label="<?php echo t('关闭提示，本次访问不再显示'); ?>" title="<?php echo t('关闭'); ?>"><?php echo icon('x', '', 16); ?></button>
   <div class="cookie-icon" aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9 4.5 4.5 0 0 1-6-6 9 9 0 0 0-3-3Z"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="13" cy="15" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="15.5" r=".8" fill="currentColor" stroke="none"/></svg>
   </div>

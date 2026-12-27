@@ -23,8 +23,8 @@ $__hl = isset($hl) ? $hl : '';
     <div class="meta">
       <span><?php echo date_fmt($p['published_at']); ?></span>
       <span><?php echo t('%s 阅读', array(reading_time($p['content']))); ?></span>
-      <span>👁 <?php echo int_compact($p['views']); ?></span>
-      <?php if ((int)$p['likes'] > 0): ?><span>♥ <?php echo (int)$p['likes']; ?></span><?php endif; ?>
+      <span><?php echo icon('eye', '', 14); ?> <?php echo int_compact($p['views']); ?></span>
+      <?php if ((int)$p['likes'] > 0): ?><span><?php echo icon('heart', '', 14); ?> <?php echo (int)$p['likes']; ?></span><?php endif; ?>
     </div>
   </div>
 </article>

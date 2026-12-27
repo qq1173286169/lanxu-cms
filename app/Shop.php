@@ -315,7 +315,7 @@ class Shop
             $m['code'] = $company;
             return $m;
         }
-        return array('code' => '', 'label' => $company !== '' ? $company : t('物流'), 'short' => '📦', 'color' => '#64748b');
+        return array('code' => '', 'label' => $company !== '' ? $company : t('物流'), 'short' => '物流', 'color' => '#64748b');
     }
 
     public static function carrierLabel($company)

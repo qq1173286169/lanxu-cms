@@ -70,7 +70,7 @@ foreach (Roles::all() as $__rk => $__rm) {
     <div class="tabs" style="margin:0 0 12px;border:0;padding:0">
       <a class="<?php echo $roleFilter === '' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><?php echo t('全部'); ?> (<?php echo $roleCounts['']; ?>)</a>
       <?php foreach (Roles::all() as $__rk => $__rm): ?>
-        <a class="<?php echo $roleFilter === $__rk ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users&role=' . $__rk)); ?>"><?php echo $__rm['icon']; ?> <?php echo e(t($__rm['label'])); ?> (<?php echo $roleCounts[$__rk]; ?>)</a>
+        <a class="<?php echo $roleFilter === $__rk ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users&role=' . $__rk)); ?>"><?php echo icon($__rm['icon'], '', 15); ?> <?php echo e(t($__rm['label'])); ?> (<?php echo $roleCounts[$__rk]; ?>)</a>
       <?php endforeach; ?>
     </div>
     <div class="table-wrap">
@@ -119,7 +119,7 @@ foreach (Roles::all() as $__rk => $__rm) {
         <div class="field"><label class="f"><?php echo t('角色'); ?></label>
           <select name="role">
             <?php foreach (Roles::all() as $__rk => $__rm): ?>
-              <option value="<?php echo e($__rk); ?>" <?php echo $editing && Roles::key($editing['role']) === $__rk ? 'selected' : ''; ?>><?php echo $__rm['icon']; ?> <?php echo e(t($__rm['label'])); ?>（<?php echo e(t($__rm['desc'])); ?>）</option>
+              <option value="<?php echo e($__rk); ?>" <?php echo $editing && Roles::key($editing['role']) === $__rk ? 'selected' : ''; ?>><?php echo icon($__rm['icon'], '', 15); ?> <?php echo e(t($__rm['label'])); ?>（<?php echo e(t($__rm['desc'])); ?>）</option>
             <?php endforeach; ?>
           </select>
           <div class="hint"><?php echo t('类似 WordPress：改完身份立即生效，对方下次刷新后台/前台就会按新权限显示。'); ?></div>
@@ -132,7 +132,7 @@ foreach (Roles::all() as $__rk => $__rm) {
       <div class="card-head"><h2><?php echo t('权限说明'); ?></h2></div>
       <dl class="kv">
         <?php foreach (array_reverse(Roles::all(), true) as $__rk => $__rm): ?>
-          <dt><?php echo $__rm['icon']; ?> <?php echo e(t($__rm['label'])); ?></dt><dd><?php echo e(t($__rm['desc'])); ?></dd>
+          <dt><?php echo icon($__rm['icon'], '', 15); ?> <?php echo e(t($__rm['label'])); ?></dt><dd><?php echo e(t($__rm['desc'])); ?></dd>
         <?php endforeach; ?>
       </dl>
     </div>

@@ -402,7 +402,7 @@
       case 'video': var vi = document.getElementById('editorVideoInput'); if (vi) vi.click(); break;
       case 'table': openTableModal(); break;
       case 'callout':
-        insertHtml('<div class="callout">💡 这里写提示内容，比如「注意」「小结」「推荐」。</div><p><br></p>');
+        insertHtml('<div class="callout"><strong>提示：</strong>这里写提示内容，比如「注意」「小结」「推荐」。</div><p><br></p>');
         break;
       case 'hr': exec('insertHorizontalRule'); break;
       case 'clear': exec('removeFormat'); wrapBlock('p'); break;
@@ -1134,7 +1134,7 @@
       if (isImage) {
         insertHtml('<p><img src="' + esc(res.url) + '" alt="' + esc(String(file.name).replace(/\.[^.]+$/, '')) + '" loading="lazy" decoding="async"></p><p><br></p>');
       } else {
-        insertHtml('<p><a href="' + esc(res.url) + '" target="_blank" rel="noopener">📎 ' + esc(file.name) + '</a></p><p><br></p>');
+        insertHtml('<p><a href="' + esc(res.url) + '" target="_blank" rel="noopener">附件：' + esc(file.name) + '</a></p><p><br></p>');
       }
     }, function (pct, loaded, total, text) {
       if (!label) return;
@@ -1305,7 +1305,7 @@
       case 'video': insertVideo(); break;
       case 'table': openTableModal(); break;
       case 'callout':
-        insertHtml('<div class="callout">💡 这里写提示内容，比如「注意」「小结」「推荐」。</div><p><br></p>');
+        insertHtml('<div class="callout"><strong>提示：</strong>这里写提示内容，比如「注意」「小结」「推荐」。</div><p><br></p>');
         break;
       case 'hr': exec('insertHorizontalRule'); break;
     }

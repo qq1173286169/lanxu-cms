@@ -124,7 +124,7 @@ class Home
         $html .= '<a class="more" href="' . e(site_url('/archives')) . '">' . t('全部文章') . ' →</a></div>';
         $html .= '<div class="post-list">';
         if (!$posts) {
-            $html .= '<div class="empty-state"><div class="big">✍</div><p>' . t('还没有文章，去后台发布第一篇吧。') . '</p></div>';
+            $html .= '<div class="empty-state"><div class="big">' . icon('pen-line', '', 40) . '</div><p>' . t('还没有文章，去后台发布第一篇吧。') . '</p></div>';
         }
         $i = 0;
         foreach ($posts as $p) {

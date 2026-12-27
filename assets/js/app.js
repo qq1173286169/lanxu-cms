@@ -1,4 +1,13 @@
 (function () {
+  // 前端统一 SVG 图标（Lucide / MIT，icons.svg 精灵）
+  function lxIcon(name, size) {
+    var sprite = document.body ? document.body.getAttribute('data-icon-sprite') : '';
+    if (!sprite) sprite = '/assets/img/icons.svg';
+    size = size || 18;
+    return '<svg class="lx-icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true"><use href="' + sprite.replace(/&/g, '&amp;') + '#' + name + '"></use></svg>';
+  }
+  window.lxIcon = lxIcon;
+
   var html = document.documentElement;
   var mode = html.getAttribute('data-darkmode') || 'auto';
   var toggle = document.getElementById('themeToggle');
@@ -6,7 +15,6 @@
   function apply(theme) {
     html.setAttribute('data-theme', theme);
     html.classList.remove('no-theme');
-    if (toggle) toggle.textContent = theme === 'dark' ? '☀' : '☾';
   }
   function systemTheme() {
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -224,7 +232,7 @@
       if (!lb) {
         lb = document.createElement('div');
         lb.className = 'lightbox';
-        lb.innerHTML = '<span class="lb-close">✕</span><img alt="">';
+        lb.innerHTML = '<span class="lb-close">' + lxIcon('x', 20) + '</span><img alt="">';
         lb.addEventListener('click', function () { lb.classList.remove('open'); });
         document.addEventListener('keydown', function (e) {
           if (e.key === 'Escape') lb.classList.remove('open');
@@ -672,22 +680,22 @@
     var ui = document.createElement('div');
     ui.className = 'mp-ui';
     ui.innerHTML =
-      '<button type="button" class="mp-big" aria-label="播放">▶</button>' +
+      '<button type="button" class="mp-big" aria-label="播放">' + lxIcon('play', 28) + '</button>' +
       '<div class="mp-bar-wrap">' +
         '<div class="mp-bar" role="slider" tabindex="0" aria-label="播放进度">' +
           '<span class="mp-buf"></span><span class="mp-done"></span><i class="mp-knob"></i>' +
         '</div>' +
       '</div>' +
       '<div class="mp-ctrl">' +
-        '<button type="button" class="mp-play" aria-label="播放/暂停">▶</button>' +
+        '<button type="button" class="mp-play" aria-label="播放/暂停">' + lxIcon('play', 20) + '</button>' +
         '<span class="mp-time">0:00 / 0:00</span>' +
         '<span class="mp-flex"></span>' +
         '<button type="button" class="mp-speed" title="播放速度">1.0x</button>' +
         '<div class="mp-menu" hidden></div>' +
-        '<button type="button" class="mp-mute" title="静音">🔊</button>' +
+        '<button type="button" class="mp-mute" title="静音">' + lxIcon('volume-2', 16) + '</button>' +
         '<div class="mp-vol"><span class="mp-vol-done"></span></div>' +
-        '<button type="button" class="mp-pip" title="画中画">◱</button>' +
-        '<button type="button" class="mp-full" title="全屏">⛶</button>' +
+        '<button type="button" class="mp-pip" title="画中画">' + lxIcon('picture-in-picture-2', 16) + '</button>' +
+        '<button type="button" class="mp-full" title="全屏">' + lxIcon('maximize', 16) + '</button>' +
       '</div>';
     wrap.appendChild(ui);
 
@@ -712,7 +720,7 @@
     var savedRate = parseFloat(pref('rate'));
     if (SPEEDS.indexOf(savedRate) >= 0) video.playbackRate = savedRate;
     speedBtn.textContent = video.playbackRate.toFixed(1) + 'x';
-    if (video.volume === 0) { video.muted = true; mute.textContent = '🔇'; }
+    if (video.volume === 0) { video.muted = true; mute.innerHTML = lxIcon('volume-x', 16); }
     volDone.style.width = (video.muted ? 0 : video.volume * 100) + '%';
 
     function toggle() {
@@ -725,8 +733,8 @@
     }
     function syncBtn() {
       var playing = !video.paused && !video.ended;
-      play.textContent = playing ? '❚❚' : '▶';
-      big.textContent = playing ? '' : '▶';
+      play.innerHTML = playing ? lxIcon('pause', 20) : lxIcon('play', 20);
+      big.innerHTML = playing ? '' : lxIcon('play', 28);
       big.classList.toggle('on', !playing);
       wrap.classList.toggle('playing', playing);
     }
@@ -795,7 +803,7 @@
     function setVolume(v) {
       video.volume = Math.min(1, Math.max(0, v));
       video.muted = video.volume === 0;
-      mute.textContent = video.muted ? '🔇' : (video.volume < 0.5 ? '🔉' : '🔊');
+      mute.innerHTML = video.muted ? lxIcon('volume-x', 16) : (video.volume < 0.5 ? lxIcon('volume-1', 16) : lxIcon('volume-2', 16));
       volDone.style.width = video.volume * 100 + '%';
       pref('vol', video.volume.toFixed(2));
     }
@@ -803,7 +811,7 @@
       e.stopPropagation();
       video.muted = !video.muted;
       if (!video.muted && video.volume === 0) video.volume = 0.6;
-      mute.textContent = video.muted ? '🔇' : (video.volume < 0.5 ? '🔉' : '🔊');
+      mute.innerHTML = video.muted ? lxIcon('volume-x', 16) : (video.volume < 0.5 ? lxIcon('volume-1', 16) : lxIcon('volume-2', 16));
       volDone.style.width = (video.muted ? 0 : video.volume * 100) + '%';
       pref('vol', (video.muted ? 0 : video.volume).toFixed(2));
     });
@@ -895,7 +903,7 @@
     close.type = 'button';
     close.className = 'close';
     close.setAttribute('aria-label', '关闭');
-    close.textContent = '×';
+    close.innerHTML = lxIcon('x', 16);
     close.addEventListener('click', function () { el.remove(); });
     el.appendChild(close);
     el.hidden = false;

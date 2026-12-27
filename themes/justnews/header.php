@@ -60,7 +60,7 @@ if ($__lcp !== '') {
 <?php echo opt('header_html'); ?>
 <?php endif; ?>
 </head>
-<body data-avatar-fallback="<?php echo e(asset('/assets/img/avatar-default.png')); ?>" class="<?php echo e(body_class('theme-justnews-body')); ?>">
+<body data-icon-sprite="<?php echo e(site_url('/assets/img/icons.svg?v=' . rawurlencode(APP_VERSION))); ?>" data-avatar-fallback="<?php echo e(asset('/assets/img/avatar-default.png')); ?>" class="<?php echo e(body_class('theme-justnews-body')); ?>">
 <?php echo cookie_consent_boot(); ?>
 <header class="site-header jn-header">
   <div class="top-strip">
@@ -79,9 +79,9 @@ if ($__lcp !== '') {
     </a>
     <nav class="main-nav" aria-label="<?php echo t('主导航'); ?>"><ul><?php echo render_menu(); ?></ul></nav>
     <div class="header-tools">
-      <form class="header-search" action="<?php echo e(site_url('/search')); ?>" method="get"><input type="search" name="q" placeholder="<?php echo t('搜索…'); ?>"><button type="submit">⌕</button></form>
-      <button class="icon-btn" id="themeToggle" type="button" aria-label="<?php echo t('切换暗色模式'); ?>">☾</button>
-      <button class="icon-btn mobile-toggle" id="mobileToggle" type="button" aria-label="<?php echo t('菜单'); ?>">☰</button>
+      <form class="header-search" action="<?php echo e(site_url('/search')); ?>" method="get"><input type="search" name="q" placeholder="<?php echo t('搜索…'); ?>"><button type="submit"><?php echo icon('search', '', 18); ?></button></form>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="<?php echo t('切换暗色模式'); ?>"><span class="theme-ico theme-ico-moon"><?php echo icon('moon', '', 18); ?></span><span class="theme-ico theme-ico-sun"><?php echo icon('sun', '', 18); ?></span></button>
+      <button class="icon-btn mobile-toggle" id="mobileToggle" type="button" aria-label="<?php echo t('菜单'); ?>"><?php echo icon('menu', '', 20); ?></button>
     </div>
   </div>
   <div class="cat-nav">

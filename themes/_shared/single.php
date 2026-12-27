@@ -49,10 +49,10 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
               <?php if (!empty($post['author_role'])): ?><?php echo Roles::badge($post['author_role'], 'sm'); ?><?php endif; ?>
             </span>
           <?php endif; ?>
-          <span>📅 <time datetime="<?php echo e(date('c', strtotime($post['published_at']))); ?>"><?php echo date_fmt($post['published_at'], 'Y-m-d'); ?></time></span>
-          <span>👁 <?php echo int_compact($post['views']); ?></span>
-          <span>⏱ <?php echo reading_time($post['content']); ?></span>
-          <span>💬 <?php echo $__commentCount; ?></span>
+          <span><?php echo icon('calendar', '', 15); ?> <time datetime="<?php echo e(date('c', strtotime($post['published_at']))); ?>"><?php echo date_fmt($post['published_at'], 'Y-m-d'); ?></time></span>
+          <span><?php echo icon('eye', '', 15); ?> <?php echo int_compact($post['views']); ?></span>
+          <span><?php echo icon('clock', '', 15); ?> <?php echo reading_time($post['content']); ?></span>
+          <span><?php echo icon('message-circle', '', 15); ?> <?php echo $__commentCount; ?></span>
         </div>
         <?php if ($post['cover'] && !lite_active()): ?>
           <figure class="article-cover"><?php echo image_fallback_html('<img src="' . e(upload_url($post['cover'])) . '" alt="' . e($post['title']) . '" fetchpriority="high" decoding="async">'); ?></figure>
@@ -95,7 +95,7 @@ $__commentCount = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('comments') .
         </div>
         <?php endif; ?>
         <div class="article-actions">
-          <button class="action-btn" id="likeBtn" type="button" data-id="<?php echo (int)$post['id']; ?>" data-token="<?php echo e(Security::csrfToken()); ?>">♥ <span><?php echo (int)$post['likes']; ?></span></button>
+          <button class="action-btn" id="likeBtn" type="button" data-id="<?php echo (int)$post['id']; ?>" data-token="<?php echo e(Security::csrfToken()); ?>"><?php echo icon('heart', '', 15); ?> <span><?php echo (int)$post['likes']; ?></span></button>
           <?php if (opt('site_icp')): ?><span style="margin-left:auto;font-size:11.5px;color:var(--muted)"><?php echo icp_link(); ?></span><?php endif; ?>
         </div>
       </footer>

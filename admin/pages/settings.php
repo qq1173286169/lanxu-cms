@@ -1,25 +1,25 @@
 <?php
 /** 系统设置（分标签） */
 $tabs = array(
-    'general' => t('🏠 ① 站点与外观'),
-    'rewrite' => t('🔗 ② 伪静态 / URL'),
-    'features' => t('🧩 ③ 前台功能'),
-    'seo' => t('🔍 ④ SEO'),
-    'cache' => t('⚡ ⑤ 缓存 / Redis'),
-    'cdn' => t('🚚 ⑥ 资源 / CDN'),
-    'pwa' => t('📱 ⑦ PWA'),
-    'security' => t('🛡️ ⑧ 安全与上传'),
-    'comment' => t('💬 ⑨ 评论审核'),
-    'oauth' => t('🔐 ⑩ 第三方登录'),
-    'mail' => t('✉️ ⑪ 邮件通知'),
-    'code' => t('🧑‍💻 ⑫ 自定义代码'),
-    'push' => t('📤 ⑬ 收录推送'),
-    'storage' => t('☁️ ⑭ 对象存储'),
-    'home' => t('🎨 ⑮ 首页 DIY'),
-    'login' => t('📲 ⑯ 短信 / 验证'),
-    'shop' => t('🛒 ⑰ 商城订单'),
-    'review' => t('🧹 ⑱ 审查举报'),
-    'cookie' => t('🍪 ⑲ Cookie 合规'),
+    'general' => t('① 站点与外观'),
+    'rewrite' => t('② 伪静态 / URL'),
+    'features' => t('③ 前台功能'),
+    'seo' => t('④ SEO'),
+    'cache' => t('⑤ 缓存 / Redis'),
+    'cdn' => t('⑥ 资源 / CDN'),
+    'pwa' => t('⑦ PWA'),
+    'security' => t('⑧ 安全与上传'),
+    'comment' => t('⑨ 评论审核'),
+    'oauth' => t('⑩ 第三方登录'),
+    'mail' => t('⑪ 邮件通知'),
+    'code' => t('⑫ 自定义代码'),
+    'push' => t('⑬ 收录推送'),
+    'storage' => t('⑭ 对象存储'),
+    'home' => t('⑮ 首页 DIY'),
+    'login' => t('⑯ 短信 / 验证'),
+    'shop' => t('⑰ 商城订单'),
+    'review' => t('⑱ 审查举报'),
+    'cookie' => t('⑲ Cookie 合规'),
 );
 $tab = get_val('tab', 'general');
 if (!isset($tabs[$tab])) {
@@ -763,7 +763,7 @@ function sf_upload($key, $label, $hint = '')
             <?php sf_text('login_max_attempts', t('登录失败上限（次）'), t('超过后按 IP 锁定，0 表示不限制（不建议）'), 'number'); ?>
             <?php sf_text('login_lock_minutes', t('锁定时长（分钟）'), '', 'number'); ?>
           </div>
-          <div class="hint" style="margin-bottom:8px"><?php echo t('验证码总开关、服务商与形式已统一移到「📲 ⑯ 短信 / 验证」，这里不再重复设置，避免两处开关互相覆盖。后台登录始终使用本地算术题兜底。'); ?></div>
+          <div class="hint" style="margin-bottom:8px"><?php echo t('验证码总开关、服务商与形式已统一移到「⑯ 短信 / 验证」，这里不再重复设置，避免两处开关互相覆盖。后台登录始终使用本地算术题兜底。'); ?></div>
           <?php sf_area('admin_ip_whitelist', t('后台 IP 白名单'), t('每行一个 IP，留空表示不限制；启用前请确认自己出口 IP 固定，否则会被锁在后台外'), 3); ?>
           <?php sf_select('real_ip_header', t('真实 IP 请求头'), array(
               'auto' => t('自动识别（推荐）'),
@@ -1660,7 +1660,7 @@ FLUSH PRIVILEGES;</pre>
         </div>
       <?php elseif ($tab === 'code'): ?>
         <div class="notice warn" style="margin-bottom:14px">
-          <?php echo t('⚠️ 自定义代码会原样输出到前台，仅管理员可见。写错可能导致页面错乱甚至白屏，修改前请先备份，必要时删掉内容即可恢复。'); ?>
+          <?php echo t('注意：自定义代码会原样输出到前台，仅管理员可见。写错可能导致页面错乱甚至白屏，修改前请先备份，必要时删掉内容即可恢复。'); ?>
         </div>
         <div class="card" style="box-shadow:none">
           <div class="card-head"><h2><?php echo t('自定义 CSS'); ?></h2><span class="hint"><?php echo t('追加到 &lt;head&gt; 内，可覆盖主题样式'); ?></span></div>
@@ -1743,7 +1743,7 @@ FLUSH PRIVILEGES;</pre>
         <div class="card" style="box-shadow:none;position:sticky;top:76px">
           <div class="card-head"><h2><?php echo t('保存设置'); ?></h2></div>
           <p class="hint" style="margin-top:0"><?php echo t('当前标签：'); ?><?php echo e($tabs[$tab]); ?></p>
-          <button class="btn primary block" type="submit">💾 <?php echo t('保存设置'); ?></button>
+          <button class="btn primary block" type="submit"><?php echo t('保存设置'); ?></button>
           <div class="hint" style="margin-top:10px"><?php echo t('所有修改都会记录操作人、IP 与变更内容，可在「安全审计」中回溯。'); ?></div>
         </div>
       </div>

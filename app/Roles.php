@@ -15,13 +15,13 @@ class Roles
     public static function map()
     {
         return array(
-            'subscriber' => array('label' => '订阅者', 'icon' => '👤', 'level' => 1, 'color' => 'gray', 'desc' => '阅读文章、发表评论、管理个人资料'),
-            'contributor' => array('label' => '投稿者', 'icon' => '✍️', 'level' => 2, 'color' => 'blue', 'desc' => '可以写文章投稿，发布前需要站长审核'),
-            'author' => array('label' => '作者', 'icon' => '🖋️', 'level' => 3, 'color' => 'teal', 'desc' => '可以直接发布、编辑自己的文章，上传图片'),
-            'partner' => array('label' => '伙伴', 'icon' => '🤝', 'level' => 4, 'color' => 'purple', 'desc' => '合作站点站长，可发布文章，主页展示伙伴徽章与站点'),
-            'editor' => array('label' => '网站编辑', 'icon' => '🛡️', 'level' => 5, 'color' => 'orange', 'desc' => '管理全部文章、评论与附件'),
-            'team' => array('label' => '网站团队', 'icon' => '🚀', 'level' => 6, 'color' => 'indigo', 'desc' => '编辑权限 + 订单、友链、广告、客服管理'),
-            'admin' => array('label' => '网站长', 'icon' => '👑', 'level' => 7, 'color' => 'gold', 'desc' => '全部权限：设置、用户、数据库、安全审计'),
+            'subscriber' => array('label' => '订阅者', 'icon' => 'user', 'level' => 1, 'color' => 'gray', 'desc' => '阅读文章、发表评论、管理个人资料'),
+            'contributor' => array('label' => '投稿者', 'icon' => 'pen-line', 'level' => 2, 'color' => 'blue', 'desc' => '可以写文章投稿，发布前需要站长审核'),
+            'author' => array('label' => '作者', 'icon' => 'pen-line', 'level' => 3, 'color' => 'teal', 'desc' => '可以直接发布、编辑自己的文章，上传图片'),
+            'partner' => array('label' => '伙伴', 'icon' => 'users', 'level' => 4, 'color' => 'purple', 'desc' => '合作站点站长，可发布文章，主页展示伙伴徽章与站点'),
+            'editor' => array('label' => '网站编辑', 'icon' => 'shield', 'level' => 5, 'color' => 'orange', 'desc' => '管理全部文章、评论与附件'),
+            'team' => array('label' => '网站团队', 'icon' => 'users', 'level' => 6, 'color' => 'indigo', 'desc' => '编辑权限 + 订单、友链、广告、客服管理'),
+            'admin' => array('label' => '网站长', 'icon' => 'sparkles', 'level' => 7, 'color' => 'gold', 'desc' => '全部权限：设置、用户、数据库、安全审计'),
         );
     }
 
@@ -103,7 +103,7 @@ class Roles
         $k = self::key($role);
         $m = self::meta($k);
         $cls = 'role-badge rb-' . $k . ($size !== '' ? ' rb-' . preg_replace('/[^a-z]/', '', $size) : '');
-        return '<span class="' . $cls . '" title="' . e(self::desc($k)) . '"><span class="rb-ico">' . $m['icon'] . '</span>' . e(self::label($k)) . '</span>';
+        return '<span class="' . $cls . '" title="' . e(self::desc($k)) . '"><span class="rb-ico">' . icon($m['icon'], '', 13) . '</span>' . e(self::label($k)) . '</span>';
     }
 
     /** 头像光环等级：网站长金色、团队蓝紫、编辑橙色… */

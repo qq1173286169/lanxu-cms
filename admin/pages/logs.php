@@ -142,7 +142,7 @@ $base = admin_url('p=logs' . ($uid ? '&user=' . $uid : '') . ($action ? '&action
                 <a href="<?php echo e(admin_url('p=logs&ip=' . urlencode($l['ip']))); ?>" style="font-size:11px;margin-left:4px"><?php echo t('筛选'); ?></a>
               <?php endif; ?>
             </div>
-            <?php if (!empty($l['location'])): ?><div class="muted" style="font-size:11.5px">📍 <?php echo e($l['location']); ?></div><?php endif; ?>
+            <?php if (!empty($l['location'])): ?><div class="muted" style="font-size:11.5px"><?php echo icon('map-pin', '', 12); ?> <?php echo e($l['location']); ?></div><?php endif; ?>
           </td>
           <td><span class="pill"><?php echo e($l['action']); ?></span><?php if ($l['target']): ?><div class="muted"><?php echo e($l['target']); ?></div><?php endif; ?></td>
           <td>

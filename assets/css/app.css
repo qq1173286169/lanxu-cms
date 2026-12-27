@@ -1497,3 +1497,18 @@ textarea.write-title::placeholder{color:#c3cad6}
   body:has(.ad-slot.ad-mobile_bottom) .chat-fab{bottom:86px}
   body:has(.ad-slot.ad-mobile_bottom) .back-top{bottom:150px}
 }
+
+/* 统一 SVG 图标（Lucide / MIT） */
+.lx-icon{display:inline-block;flex:none;vertical-align:-.16em;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.empty-state .big .lx-icon,.empty-icon .lx-icon{width:40px !important;height:40px !important;stroke-width:1.6}
+
+/* 明暗切换双图标 */
+.theme-ico{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+html[data-theme="dark"] .theme-ico-moon{display:none}
+html:not([data-theme="dark"]) .theme-ico-sun{display:none}
+
+/* 图标细节 */
+.action-btn.liked .lx-icon{fill:currentColor;stroke:currentColor}
+.mp .lx-icon{display:block}
+.lightbox .lb-close .lx-icon{width:26px !important;height:26px !important;stroke-width:2.2}
+.chat-fab-icon .lx-icon{width:22px !important;height:22px !important}

@@ -182,7 +182,7 @@ if ($maint && !empty($maint['results'])):
   <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     <?php echo Security::csrfField(); ?>
     <label class="check" style="margin:0"><input type="checkbox" name="only_fragmented" value="1" checked><span><?php echo t('只优化有碎片的表（更快）'); ?></span></label>
-    <button class="btn primary" name="act" value="OPTIMIZE" type="submit" data-confirm="<?php echo t('将执行 OPTIMIZE 重建表并回收碎片，期间该表只读，建议低峰执行。继续？'); ?>">⚡ <?php echo t('开始优化'); ?></button>
+    <button class="btn primary" name="act" value="OPTIMIZE" type="submit" data-confirm="<?php echo t('将执行 OPTIMIZE 重建表并回收碎片，期间该表只读，建议低峰执行。继续？'); ?>"><?php echo icon('activity', '', 15); ?> <?php echo t('开始优化'); ?></button>
     <button class="btn" name="act" value="ANALYZE" type="submit"><?php echo t('更新统计信息'); ?></button>
     <button class="btn" name="act" value="CHECK" type="submit"><?php echo t('检查表'); ?></button>
     <button class="btn" name="act" value="REPAIR" type="submit" data-confirm="<?php echo t('REPAIR 只对 MyISAM 表有效，InnoDB 会被自动跳过。继续？'); ?>"><?php echo t('修复表'); ?></button>
@@ -264,7 +264,7 @@ if ($maint && !empty($maint['results'])):
     <form method="post">
       <?php echo Security::csrfField(); ?>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px">
-        <button class="btn danger" name="act" value="CLEANUP_ALL" type="submit" data-confirm="将一键清理全部过期日志、验证码、无主标签、无主附件和缓存文件，其中文件删除后不可恢复；草稿文章不会在一键清理中删除。确定继续？">🧹 <?php echo t('一键清理全部冗余数据'); ?></button>
+        <button class="btn danger" name="act" value="CLEANUP_ALL" type="submit" data-confirm="将一键清理全部过期日志、验证码、无主标签、无主附件和缓存文件，其中文件删除后不可恢复；草稿文章不会在一键清理中删除。确定继续？"><?php echo icon('trash-2', '', 15); ?> <?php echo t('一键清理全部冗余数据'); ?></button>
         <span class="hint" style="margin:0"><?php echo t('不用逐项勾选；下方保留天数仍然生效。草稿属于正文，需在下面单独勾选，不会被一键清理。'); ?></span>
       </div>
       <div class="form-row" style="grid-template-columns:1fr 1fr;gap:4px 14px;margin-bottom:8px">

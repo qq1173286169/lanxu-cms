@@ -47,7 +47,7 @@ foreach ($protectPresets as $__pk => $__pv) {
     <h3><?php echo e($displayName); ?></h3>
     <div class="role-line"><?php echo Roles::badge($user['role'], 'lg'); ?></div>
     <?php if ($website !== ''): ?>
-      <a class="role-site" href="<?php echo e($website); ?>" target="_blank" rel="nofollow noopener">🌐 <?php echo e(preg_replace('#^https?://#i', '', rtrim($website, '/'))); ?></a>
+      <a class="role-site" href="<?php echo e($website); ?>" target="_blank" rel="nofollow noopener"><?php echo icon('globe', '', 15); ?> <?php echo e(preg_replace('#^https?://#i', '', rtrim($website, '/'))); ?></a>
     <?php endif; ?>
     <p><?php echo e($user['bio'] !== '' ? $user['bio'] : t('这个人很懒，什么都没写')); ?></p>
     <div class="pstats">
@@ -56,7 +56,7 @@ foreach ($protectPresets as $__pk => $__pv) {
       <a href="<?php echo e(site_url('/profile?tab=comments')); ?>"><strong><?php echo (int)$stats['comments']; ?></strong><span><?php echo t('评论'); ?></span></a>
     </div>
     <div class="links">
-      <?php if ($writeEnable): ?><a class="btn-primary" style="display:block;text-align:center;margin-bottom:8px" href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写文章'); ?></a><?php endif; ?>
+      <?php if ($writeEnable): ?><a class="btn-primary" style="display:block;text-align:center;margin-bottom:8px" href="<?php echo e(site_url('/write')); ?>"><?php echo icon('pen-line', '', 15); ?> <?php echo t('写文章'); ?></a><?php endif; ?>
       <a href="<?php echo e(site_url('/')); ?>">← <?php echo t('返回首页'); ?></a>
       <?php if (Auth::isAdmin()): ?><a href="<?php echo e(site_url('/admin/')); ?>"><?php echo t('进入后台'); ?> ↗</a><?php endif; ?>
       <a href="<?php echo e(author_url($user)); ?>"><?php echo t('我的公开主页'); ?> ↗</a>
@@ -76,7 +76,7 @@ foreach ($protectPresets as $__pk => $__pv) {
 
     <?php if ($tab === 'overview'): ?>
       <div class="role-hero rb-<?php echo e($roleKey); ?>">
-        <div class="rh-ico"><?php echo $roleMeta['icon']; ?></div>
+        <div class="rh-ico"><?php echo icon($roleMeta['icon'], '', 22); ?></div>
         <div class="rh-main">
           <div class="rh-title"><?php echo e(Roles::label($user['role'])); ?> <span class="rh-lv">Lv.<?php echo $roleLevel; ?></span></div>
           <p><?php echo e(Roles::desc($user['role'])); ?></p>
@@ -109,13 +109,13 @@ foreach ($protectPresets as $__pk => $__pv) {
       <div class="card pad" style="margin-top:16px">
         <div class="section-head"><h2><?php echo t('快速开始'); ?></h2></div>
         <div class="pquick">
-          <?php if ($writeEnable): ?><a href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写一篇新文章'); ?></a><?php endif; ?>
-          <a href="<?php echo e(site_url('/profile?tab=posts')); ?>">▤ <?php echo t('管理我的文章'); ?></a>
-          <?php if (opt('friend_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/friends')); ?>">👥 <?php echo t('我的好友'); ?></a><?php endif; ?>
-          <?php if (opt('message_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/messages')); ?>">💬 <?php echo t('消息中心'); ?><?php $__um = Social::unread((int)$user['id']); if ($__um > 0): ?> <em class="pill"><?php echo (int)$__um; ?></em><?php endif; ?></a><?php endif; ?>
-          <a href="<?php echo e(site_url('/profile?tab=notify')); ?>">🔔 <?php echo t('消息提醒设置'); ?></a>
-          <a href="<?php echo e(site_url('/profile?tab=security')); ?>">🔒 <?php echo t('修改密码'); ?></a>
-          <a href="<?php echo e(site_url('/profile?tab=accounts')); ?>">🔗 <?php echo t('绑定第三方账号'); ?></a>
+          <?php if ($writeEnable): ?><a href="<?php echo e(site_url('/write')); ?>"><?php echo icon('pen-line', '', 15); ?> <?php echo t('写一篇新文章'); ?></a><?php endif; ?>
+          <a href="<?php echo e(site_url('/profile?tab=posts')); ?>"><?php echo icon('file-text', '', 15); ?> <?php echo t('管理我的文章'); ?></a>
+          <?php if (opt('friend_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/friends')); ?>"><?php echo icon('users', '', 15); ?> <?php echo t('我的好友'); ?></a><?php endif; ?>
+          <?php if (opt('message_enable', '1') === '1'): ?><a href="<?php echo e(site_url('/messages')); ?>"><?php echo icon('message-circle', '', 15); ?> <?php echo t('消息中心'); ?><?php $__um = Social::unread((int)$user['id']); if ($__um > 0): ?> <em class="pill"><?php echo (int)$__um; ?></em><?php endif; ?></a><?php endif; ?>
+          <a href="<?php echo e(site_url('/profile?tab=notify')); ?>"><?php echo icon('bell', '', 15); ?> <?php echo t('消息提醒设置'); ?></a>
+          <a href="<?php echo e(site_url('/profile?tab=security')); ?>"><?php echo icon('lock', '', 15); ?> <?php echo t('修改密码'); ?></a>
+          <a href="<?php echo e(site_url('/profile?tab=accounts')); ?>"><?php echo icon('link', '', 15); ?> <?php echo t('绑定第三方账号'); ?></a>
         </div>
       </div>
 
@@ -134,10 +134,10 @@ foreach ($protectPresets as $__pk => $__pv) {
       <div class="card pad">
         <div class="section-head">
           <h2><?php echo t('我的文章'); ?></h2>
-          <?php if ($writeEnable): ?><a class="btn-primary" style="padding:7px 16px;font-size:13px" href="<?php echo e(site_url('/write')); ?>">✎ <?php echo t('写文章'); ?></a><?php endif; ?>
+          <?php if ($writeEnable): ?><a class="btn-primary" style="padding:7px 16px;font-size:13px" href="<?php echo e(site_url('/write')); ?>"><?php echo icon('pen-line', '', 15); ?> <?php echo t('写文章'); ?></a><?php endif; ?>
         </div>
         <?php if (!$myPosts): ?>
-          <div class="empty-state"><div class="big">✍</div><p><?php echo t('还没有文章，点右上角「写文章」开始第一篇。'); ?></p></div>
+          <div class="empty-state"><div class="big"><?php echo icon('pen-line', '', 40); ?></div><p><?php echo t('还没有文章，点右上角「写文章」开始第一篇。'); ?></p></div>
         <?php else: ?>
           <div class="my-posts">
             <?php foreach ($myPosts as $p): $st = isset($stMap[$p['status']]) ? $stMap[$p['status']] : array($p['status'], ''); ?>
@@ -160,9 +160,9 @@ foreach ($protectPresets as $__pk => $__pv) {
                     <span class="pill <?php echo e($st[1]); ?>"><?php echo e(t($st[0])); ?></span>
                   </div>
                   <div class="my-post-meta">
-                    <span>📅 <?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?></span>
-                    <span>👁 <?php echo int_compact($p['views']); ?></span>
-                    <span>💬 <?php echo (int)$p['cmt']; ?></span>
+                    <span><?php echo icon('calendar', '', 14); ?> <?php echo e(date_fmt($p['created_at'], 'Y-m-d')); ?></span>
+                    <span><?php echo icon('eye', '', 14); ?> <?php echo int_compact($p['views']); ?></span>
+                    <span><?php echo icon('message-circle', '', 14); ?> <?php echo (int)$p['cmt']; ?></span>
                   </div>
                 </div>
                 <div class="my-post-actions">
@@ -205,7 +205,7 @@ foreach ($protectPresets as $__pk => $__pv) {
         </div>
         <p class="pmuted" style="margin-bottom:14px"><?php echo t('保存常用地址后，产品下单页会默认勾选默认地址，不用每次重新填写。'); ?></p>
         <?php if (!$addresses): ?>
-          <div class="empty-state" style="padding:22px 0"><div class="big">📍</div><p><?php echo t('还没有保存地址，在下面添加第一个。'); ?></p></div>
+          <div class="empty-state" style="padding:22px 0"><div class="big"><?php echo icon('map-pin', '', 40); ?></div><p><?php echo t('还没有保存地址，在下面添加第一个。'); ?></p></div>
         <?php else: ?>
           <div class="addr-list">
             <?php foreach ($addresses as $a): ?>

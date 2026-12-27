@@ -38,7 +38,7 @@ $__left = max(0, $__limit - (int)$guestUsed);
 
     <section class="msg-main">
       <?php if (!$withUser): ?>
-        <div class="empty-state msg-empty"><div class="big">💬</div><p><?php echo t('选择左侧的对话，或者去用户主页发起聊天。'); ?></p></div>
+        <div class="empty-state msg-empty"><div class="big"><?php echo icon('message-circle', '', 40); ?></div><p><?php echo t('选择左侧的对话，或者去用户主页发起聊天。'); ?></p></div>
       <?php else: ?>
         <header class="msg-head">
           <a class="msg-back" href="<?php echo e(site_url('/messages')); ?>">← <?php echo t('消息'); ?></a>
@@ -65,7 +65,7 @@ $__left = max(0, $__limit - (int)$guestUsed);
         <?php endif; ?>
 
         <div class="msg-thread" id="msgThread">
-          <?php if (!$thread): ?><div class="empty-state"><div class="big">👋</div><p><?php echo t('还没有消息，打个招呼吧。'); ?></p></div><?php endif; ?>
+          <?php if (!$thread): ?><div class="empty-state"><div class="big"><?php echo icon('message-circle', '', 40); ?></div><p><?php echo t('还没有消息，打个招呼吧。'); ?></p></div><?php endif; ?>
           <?php foreach ($thread as $msg): $mine = (int)$msg['from_id'] === (int)$__me['id']; ?>
             <div class="msg-bubble-row <?php echo $mine ? 'mine' : 'their'; ?>">
               <?php if (!$mine): ?><img class="msg-avatar" src="<?php echo e(avatar_url($withUser, 48)); ?>" alt="" loading="lazy"><?php endif; ?>

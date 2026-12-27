@@ -169,7 +169,7 @@ $orphan = (int)DB::val('SELECT COUNT(*) FROM ' . DB::table('attachments') . ' WH
         <?php echo Security::csrfField(); ?>
         <input type="hidden" name="act" value="upload">
         <label id="dropZone" for="upInput" style="display:block;border:2px dashed #d7e0ee;border-radius:12px;padding:22px;text-align:center;cursor:pointer;background:#fbfcff">
-          <div style="font-size:26px;line-height:1">📎</div>
+          <div style="font-size:26px;line-height:1"><?php echo icon('file-text', '', 26); ?></div>
           <div style="margin-top:6px;font-weight:600"><?php echo t('点击选择文件，或把文件拖到这里'); ?></div>
           <div class="hint" style="margin-top:4px"><?php echo t('可一次选多个；压缩包 .zip/.rar/.7z 也可以'); ?></div>
           <input type="file" id="upInput" name="files[]" multiple style="display:none">

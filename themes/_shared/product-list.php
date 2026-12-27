@@ -9,7 +9,7 @@ theme_include('header');
 <div class="layout">
   <div>
     <?php if (!$posts): ?>
-      <div class="empty-state"><div class="big">◈</div><p><?php echo t('暂无产品，请在后台添加。'); ?></p></div>
+      <div class="empty-state"><div class="big"><?php echo icon('shopping-bag', '', 40); ?></div><p><?php echo t('暂无产品，请在后台添加。'); ?></p></div>
     <?php endif; ?>
     <div class="product-grid">
       <?php foreach ($posts as $__pr): ?>

@@ -301,37 +301,37 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
   </div>
   <nav class="side-nav">
     <div class="nav-group"><?php echo t('内容'); ?></div>
-    <a class="nav-link <?php echo $p === 'dashboard' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=dashboard')); ?>"><i class="ico">▤</i><?php echo t('控制台'); ?></a>
-    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType !== 'product' && $__navType !== 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts')); ?>"><i class="ico">✎</i><?php echo t('文章管理'); ?><span class="badge"><?php echo $counts['posts']; ?></span></a>
-    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'product') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><i class="ico">◈</i><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
-    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=page')); ?>"><i class="ico">▤</i><?php echo t('独立页面'); ?></a>
+    <a class="nav-link <?php echo $p === 'dashboard' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=dashboard')); ?>"><?php echo t('控制台'); ?></a>
+    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType !== 'product' && $__navType !== 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts')); ?>"><?php echo t('文章管理'); ?><span class="badge"><?php echo $counts['posts']; ?></span></a>
+    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'product') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=product')); ?>"><?php echo t('产品展示'); ?><span class="badge"><?php echo $counts['products']; ?></span></a>
+    <a class="nav-link <?php echo (in_array($p, array('posts', 'post-edit'), true) && $__navType === 'page') ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=posts&type=page')); ?>"><?php echo t('独立页面'); ?></a>
     <?php if (Auth::can('orders.manage')): ?>
-      <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><i class="ico">🧾</i><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
+      <a class="nav-link <?php echo $p === 'orders' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=orders')); ?>"><?php echo t('订单管理'); ?><?php if ($counts['orders_pending']): ?><span class="badge warn"><?php echo $counts['orders_pending']; ?></span><?php endif; ?></a>
     <?php endif; ?>
     <?php if (Auth::isSuper()): ?>
-      <a class="nav-link <?php echo $p === 'nav' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=nav')); ?>"><i class="ico">☷</i><?php echo t('导航菜单'); ?></a>
+      <a class="nav-link <?php echo $p === 'nav' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=nav')); ?>"><?php echo t('导航菜单'); ?></a>
     <?php endif; ?>
-    <a class="nav-link <?php echo $p === 'comments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=comments')); ?>"><i class="ico">💬</i><?php echo t('评论审核'); ?><?php if ($counts['comments_pending']): ?><span class="badge warn"><?php echo $counts['comments_pending']; ?></span><?php endif; ?></a>
-    <a class="nav-link <?php echo $p === 'attachments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=attachments')); ?>"><i class="ico">🖼</i><?php echo t('附件管理'); ?><span class="badge"><?php echo $counts['attachments']; ?></span></a>
+    <a class="nav-link <?php echo $p === 'comments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=comments')); ?>"><?php echo t('评论审核'); ?><?php if ($counts['comments_pending']): ?><span class="badge warn"><?php echo $counts['comments_pending']; ?></span><?php endif; ?></a>
+    <a class="nav-link <?php echo $p === 'attachments' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=attachments')); ?>"><?php echo t('附件管理'); ?><span class="badge"><?php echo $counts['attachments']; ?></span></a>
     <?php if (Auth::can('ads.manage')): ?>
-      <a class="nav-link <?php echo $p === 'ads' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=ads')); ?>"><i class="ico">▣</i><?php echo t('广告位'); ?></a>
+      <a class="nav-link <?php echo $p === 'ads' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=ads')); ?>"><?php echo t('广告位'); ?></a>
     <?php endif; ?>
     <?php if (Auth::can('links.manage')): ?>
-      <a class="nav-link <?php echo $p === 'links' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=links')); ?>"><i class="ico">🔗</i><?php echo t('友情链接'); ?></a>
+      <a class="nav-link <?php echo $p === 'links' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=links')); ?>"><?php echo t('友情链接'); ?></a>
     <?php endif; ?>
     <div class="nav-group"><?php echo t('运营'); ?></div>
     <?php if (Auth::can('chat.manage')): ?>
-      <a class="nav-link <?php echo $p === 'chat' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat')); ?>"><i class="ico">💬</i><?php echo t('在线客服'); ?><?php if ($counts['chat_unread']): ?><span class="badge warn"><?php echo $counts['chat_unread']; ?></span><?php endif; ?></a>
+      <a class="nav-link <?php echo $p === 'chat' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat')); ?>"><?php echo t('在线客服'); ?><?php if ($counts['chat_unread']): ?><span class="badge warn"><?php echo $counts['chat_unread']; ?></span><?php endif; ?></a>
     <?php endif; ?>
     <?php if (Auth::isSuper()): ?>
-      <a class="nav-link <?php echo $p === 'chat-settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat-settings')); ?>"><i class="ico">🛠</i><?php echo t('客服设置'); ?></a>
-      <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><i class="ico">⚙</i><?php echo t('系统设置'); ?></a>
-      <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><i class="ico">⚡</i><?php echo t('数据库优化'); ?></a>
-      <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><i class="ico">👤</i><?php echo t('用户管理'); ?></a>
-      <a class="nav-link <?php echo $p === 'login-alert' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=login-alert')); ?>"><i class="ico">🔔</i><?php echo t('登录提醒'); ?></a>
-      <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><i class="ico">📋</i><?php echo t('安全审计'); ?></a>
+      <a class="nav-link <?php echo $p === 'chat-settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=chat-settings')); ?>"><?php echo t('客服设置'); ?></a>
+      <a class="nav-link <?php echo $p === 'settings' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=settings')); ?>"><?php echo t('系统设置'); ?></a>
+      <a class="nav-link <?php echo $p === 'optimize' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=optimize')); ?>"><?php echo t('数据库优化'); ?></a>
+      <a class="nav-link <?php echo $p === 'users' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=users')); ?>"><?php echo t('用户管理'); ?></a>
+      <a class="nav-link <?php echo $p === 'login-alert' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=login-alert')); ?>"><?php echo t('登录提醒'); ?></a>
+      <a class="nav-link <?php echo $p === 'logs' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=logs')); ?>"><?php echo t('安全审计'); ?></a>
     <?php endif; ?>
-    <a class="nav-link <?php echo $p === 'seo-check' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=seo-check')); ?>"><i class="ico">◎</i><?php echo t('SEO 体检'); ?></a>
+    <a class="nav-link <?php echo $p === 'seo-check' ? 'active' : ''; ?>" href="<?php echo e(admin_url('p=seo-check')); ?>"><?php echo t('SEO 体检'); ?></a>
     <div class="side-foot">
       <a href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('访问站点'); ?> ↗</a>
       <a href="<?php echo e(admin_url('p=profile&action=logout&_token=' . urlencode(Security::csrfToken()))); ?>"><?php echo t('退出登录'); ?></a>
@@ -340,7 +340,7 @@ $pageFile = __DIR__ . '/pages/' . $p . '.php';
 </aside>
 <div class="main">
   <header class="topbar">
-    <button class="menu-btn" id="menuBtn" aria-label="menu">☰</button>
+    <button class="menu-btn" id="menuBtn" aria-label="menu"><?php echo icon('menu', 'menu-icon', 20); ?></button>
     <div class="crumb"><a href="<?php echo e(admin_url()); ?>"><?php echo t('后台'); ?></a> / <span><?php echo e($pageTitle); ?></span></div>
     <div class="top-right">
       <a class="top-link" href="<?php echo e(site_url('/')); ?>" target="_blank"><?php echo t('查看站点'); ?></a>

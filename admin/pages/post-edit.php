@@ -222,8 +222,8 @@ foreach ($__mediaRows as $__m) {
               <span class="ed-divider"></span>
               <button type="button" data-cmd="bold" title="Ctrl+B"><b>B</b></button>
               <button type="button" data-cmd="italic" title="Ctrl+I"><i>I</i></button>
-              <button type="button" data-cmd="link" title="Ctrl+K">🔗 <span class="ed-txt"><?php echo t('链接'); ?></span></button>
-              <button type="button" data-cmd="image">🖼 <span class="ed-txt"><?php echo t('图片'); ?></span></button>
+              <button type="button" data-cmd="link" title="Ctrl+K"><?php echo icon('link', '', 15); ?> <span class="ed-txt"><?php echo t('链接'); ?></span></button>
+              <button type="button" data-cmd="image"><?php echo icon('image', '', 15); ?> <span class="ed-txt"><?php echo t('图片'); ?></span></button>
               <button type="button" data-cmd="codeblock" title="<?php echo t('插入带语法高亮的代码块'); ?>"><span class="ed-code-ico">&lt;/&gt;</span> <span class="ed-txt"><?php echo t('代码'); ?></span></button>
               <button type="button" class="ed-more-btn" data-cmd="more"><?php echo t('更多'); ?> ▾</button>
             </div>
@@ -277,8 +277,8 @@ foreach ($__mediaRows as $__m) {
             <div class="ed-mobile-inner">
               <button type="button" data-cmd="bold"><b>B</b></button>
               <button type="button" data-cmd="italic"><i>I</i></button>
-              <button type="button" data-cmd="link">🔗</button>
-              <button type="button" data-cmd="image">🖼</button>
+              <button type="button" data-cmd="link"><?php echo icon('link', '', 15); ?></button>
+              <button type="button" data-cmd="image"><?php echo icon('image', '', 15); ?></button>
               <button type="button" data-cmd="font-size" data-size="20px">字</button>
               <button type="button" data-cmd="codeblock" title="<?php echo t('代码块'); ?>">&lt;/&gt;</button>
               <button type="button" class="ed-plus" data-cmd="slash">＋</button>

@@ -69,7 +69,7 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
   </div>
 
   <?php if (!$rows): ?>
-    <div class="empty-state"><div class="big">🧾</div><p><?php echo t('还没有订单。前台产品页被下单后会出现在这里。'); ?></p></div>
+    <div class="empty-state"><div class="big"><?php echo icon('file-text', '', 34); ?></div><p><?php echo t('还没有订单。前台产品页被下单后会出现在这里。'); ?></p></div>
   <?php else: ?>
     <div class="table-wrap">
       <table class="table">
@@ -140,7 +140,7 @@ $rows = Shop::listOrders($status, $per, ($page - 1) * $per);
                 $__other = (!$__known && $o['shipping_company'] !== '') ? $o['shipping_company'] : '';
                 ?>
                 <details class="ship-editor">
-                  <summary>🚚 <?php echo !empty($o['tracking_no']) ? t('修改物流') : t('填写发货信息'); ?></summary>
+                  <summary><?php echo icon('truck', '', 15); ?> <?php echo !empty($o['tracking_no']) ? t('修改物流') : t('填写发货信息'); ?></summary>
                   <form method="post" action="<?php echo e(admin_url('p=orders&status=' . $status)); ?>" class="ship-form">
                     <?php echo Security::csrfField(); ?>
                     <input type="hidden" name="act" value="ordershipping">

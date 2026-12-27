@@ -52,7 +52,7 @@ $__user = $__logged ? Auth::user() : null;
     <?php if ($__list): ?>
       <?php $__renderComments(0, 0); ?>
     <?php else: ?>
-      <div class="empty-state" style="padding:26px;margin-bottom:20px"><div class="big">💬</div><p><?php echo t('还没有评论，来说两句吧。'); ?></p></div>
+      <div class="empty-state" style="padding:26px;margin-bottom:20px"><div class="big"><?php echo icon('message-circle', '', 40); ?></div><p><?php echo t('还没有评论，来说两句吧。'); ?></p></div>
     <?php endif; ?>
 
     <form class="comment-form" id="commentForm" method="post" action="<?php echo e(site_url('/comment')); ?>">

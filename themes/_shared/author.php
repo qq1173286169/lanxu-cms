@@ -84,7 +84,7 @@ $__website = trim((string)$author['website']);
     <?php endif; ?>
     <div class="author-home-links">
       <?php if ($__website !== ''): ?>
-        <a class="author-site" href="<?php echo e($__website); ?>" target="_blank" rel="nofollow noopener">🌐 <?php echo e(preg_replace('#^https?://#i', '', rtrim($__website, '/'))); ?></a>
+        <a class="author-site" href="<?php echo e($__website); ?>" target="_blank" rel="nofollow noopener"><?php echo icon('globe', '', 15); ?> <?php echo e(preg_replace('#^https?://#i', '', rtrim($__website, '/'))); ?></a>
       <?php endif; ?>
       <?php if ($__isSelf): ?>
         <a class="btn primary" href="<?php echo e(site_url('/profile')); ?>"><?php echo t('进入个人中心'); ?> →</a>
@@ -101,7 +101,7 @@ $__website = trim((string)$author['website']);
     </div>
     <div class="post-list">
       <?php if (!$posts): ?>
-        <div class="empty-state"><div class="big">📝</div><p><?php echo t('TA 还没有发布文章。'); ?></p></div>
+        <div class="empty-state"><div class="big"><?php echo icon('file-text', '', 40); ?></div><p><?php echo t('TA 还没有发布文章。'); ?></p></div>
       <?php endif; ?>
       <?php foreach ($posts as $p): ?><?php partial('post-card', array('p' => $p)); ?><?php endforeach; ?>
     </div>

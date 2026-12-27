@@ -85,11 +85,11 @@ $__cols = ($__showBrand ? 1 : 0) + ($__showQuick ? 1 : 0);
   </div>
   <div class="container"><?php theme_include('footer-meta'); ?></div>
 </footer>
-<button class="back-top" id="backTop" type="button" aria-label="<?php echo t('返回顶部'); ?>">↑</button>
+<button class="back-top" id="backTop" type="button" aria-label="<?php echo t('返回顶部'); ?>"><?php echo icon('arrow-up', '', 18); ?></button>
 <div class="pwa-bar" id="pwaBar">
   <div class="txt"><strong><?php echo t('安装到桌面'); ?></strong><?php echo t('离线也能阅读，启动更快'); ?></div>
   <button type="button" data-install><?php echo t('安装'); ?></button>
-  <button type="button" class="close" aria-label="close">✕</button>
+  <button type="button" class="close" aria-label="close"><?php echo icon('x', '', 16); ?></button>
 </div>
 <?php if (opt_bool('progress_enable', true)): ?><div class="read-progress" id="readProgress" aria-hidden="true"><i></i></div><?php endif; ?>
 <?php echo ad_slot('mobile_bottom'); ?>

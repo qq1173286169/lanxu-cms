@@ -31,7 +31,7 @@
     <section class="social-panel">
       <div class="section-head"><h2><?php echo t('收到的好友申请'); ?></h2><span class="hint"><?php echo t('通过后即可互相发消息'); ?></span></div>
       <?php if (!$pendingIn): ?>
-        <div class="empty-state"><div class="big">🤝</div><p><?php echo t('暂时没有新的好友申请。'); ?></p></div>
+        <div class="empty-state"><div class="big"><?php echo icon('users', '', 40); ?></div><p><?php echo t('暂时没有新的好友申请。'); ?></p></div>
       <?php endif; ?>
       <div class="people-list">
         <?php foreach ($pendingIn as $u): $__n = trim((string)$u['nickname']) !== '' ? $u['nickname'] : $u['username']; ?>
@@ -66,7 +66,7 @@
     <section class="social-panel">
       <div class="section-head"><h2><?php echo t('我的好友'); ?></h2><span class="hint"><?php echo t('共 %d 位', array((int)$friendCount)); ?></span></div>
       <?php if (!$friends): ?>
-        <div class="empty-state"><div class="big">👋</div><p><?php echo t('还没有好友。去文章页点作者头像，或者在用户主页加个好友吧。'); ?></p></div>
+        <div class="empty-state"><div class="big"><?php echo icon('users', '', 40); ?></div><p><?php echo t('还没有好友。去文章页点作者头像，或者在用户主页加个好友吧。'); ?></p></div>
       <?php endif; ?>
       <div class="people-list">
         <?php foreach ($friends as $u): $__n = trim((string)$u['nickname']) !== '' ? $u['nickname'] : $u['username']; ?>

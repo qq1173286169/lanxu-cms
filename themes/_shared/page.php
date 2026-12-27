@@ -18,8 +18,8 @@ $__content = wrap_content_tables($__content);
       <header class="article-header">
         <h1><?php echo e($post['title']); ?></h1>
         <div class="article-meta">
-          <span>📅 <?php echo date_fmt($post['updated_at'] ? $post['updated_at'] : $post['created_at'], 'Y-m-d'); ?></span>
-          <span>👁 <?php echo int_compact($post['views']); ?></span>
+          <span><?php echo icon('calendar', '', 15); ?> <?php echo date_fmt($post['updated_at'] ? $post['updated_at'] : $post['created_at'], 'Y-m-d'); ?></span>
+          <span><?php echo icon('eye', '', 15); ?> <?php echo int_compact($post['views']); ?></span>
         </div>
       </header>
       <div class="article-body"><?php echo $__content; ?></div>

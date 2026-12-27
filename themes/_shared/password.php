@@ -4,7 +4,7 @@ theme_include('header');
 ?>
 <div class="auth-wrap">
   <div class="auth-card">
-    <div class="lock-ico" aria-hidden="true">🔒</div>
+    <div class="lock-ico" aria-hidden="true"><?php echo icon('lock', '', 34); ?></div>
     <h1 style="font-size:20px"><?php echo t('这篇文章已加密'); ?></h1>
     <p class="sub"><?php echo e($post['title']); ?></p>
     <?php if (!empty($error)): ?><div class="notice error"><?php echo e($error); ?></div><?php endif; ?>

@@ -427,6 +427,24 @@ function asset($path)
     return site_url($url);
 }
 
+/**
+ * 输出一个本地 SVG 图标（Lucide / MIT，已内嵌为 icons.svg 精灵）
+ * 用法：icon('moon', 'header-icon', 18)
+ */
+function icon($name, $class = '', $size = 18)
+{
+    $name = strtolower(preg_replace('/[^a-z0-9-]/i', '', (string)$name));
+    if ($name === '') {
+        return '';
+    }
+    $size = max(10, min(64, (int)$size));
+    $class = trim('lx-icon ' . (string)$class);
+    $href = site_url('/assets/img/icons.svg') . '?v=' . rawurlencode(APP_VERSION) . '#' . $name;
+    return '<svg class="' . e($class) . '" width="' . $size . '" height="' . $size
+        . '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="'
+        . e($href) . '"></use></svg>';
+}
+
 function upload_url($path)
 {
     if (!$path) {
@@ -845,7 +863,7 @@ function user_home_url($user)
 
 /**
  * 前台页头账户区：未登录显示登录 / 注册，登录后显示头像与昵称。
- * 不再用单个 👤 图标代替注册入口，避免访客找不到注册。
+ * 不再用单个通用头像图标代替注册入口，避免访客找不到注册。
  */
 function header_account_html()
 {
@@ -1873,8 +1891,8 @@ function notice_bar()
         ? '<a href="' . e($link) . '" target="_blank" rel="noopener nofollow">' . e($text) . '</a>'
         : '<span>' . e($text) . '</span>';
     return '<div class="notice-bar" id="noticeBar" data-key="' . $key . '" role="status">'
-        . '<span class="notice-icon">📢</span>' . $inner
-        . '<button type="button" class="notice-close" aria-label="' . e(t('关闭提示')) . '">×</button>'
+        . '<span class="notice-icon">' . icon('bell', '', 16) . '</span>' . $inner
+        . '<button type="button" class="notice-close" aria-label="' . e(t('关闭提示')) . '">' . icon('x', '', 14) . '</button>'
         . '</div>';
 }
 

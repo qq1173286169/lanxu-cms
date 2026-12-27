@@ -3,7 +3,7 @@
 theme_include('header');
 ?>
 <div class="empty-state" style="padding:64px 24px">
-  <div class="big">📡</div>
+  <div class="big"><?php echo icon('wifi-off', '', 40); ?></div>
   <h1 style="font-size:22px;margin:8px 0"><?php echo t('当前处于离线状态'); ?></h1>
   <p style="margin:0 0 6px"><?php echo t('网络似乎断开了。已访问过的页面仍可浏览，恢复网络后会自动刷新最新内容。'); ?></p>
   <p id="offlineTip" style="margin:0 0 18px;font-size:13px;color:#8b95a5"><?php echo t('正在等待网络恢复…'); ?></p>

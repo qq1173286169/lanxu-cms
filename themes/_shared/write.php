@@ -27,7 +27,7 @@ $val = function ($k, $d = '') use ($post) {
         <span class="sep"></span>
         <button type="button" data-cmd="bold" title="加粗"><b>B</b></button>
         <button type="button" data-cmd="italic" title="斜体"><i>I</i></button>
-        <button type="button" data-cmd="formatBlock" data-val="blockquote" title="引用">❝</button>
+        <button type="button" data-cmd="formatBlock" data-val="blockquote" title="引用"><?php echo icon('quote', '', 16); ?></button>
         <button type="button" data-cmd="insertUnorderedList" title="列表">≡</button>
         <span class="sep"></span>
         <select id="wFontSize" class="w-select" title="<?php echo t('字号'); ?>">
