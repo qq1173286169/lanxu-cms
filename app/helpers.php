@@ -303,9 +303,24 @@ function sidebar_widgets($context = null)
     $out = array();
     foreach (explode(',', $raw) as $k) {
         $k = trim($k);
-        if ($k !== '' && in_array($k, $allow, true) && !in_array($k, $out, true)) {
-            $out[] = $k;
+        if ($k === '' || !in_array($k, $allow, true) || in_array($k, $out, true)) {
+            continue;
         }
+        // 没有实际内容的模块不进入侧栏，避免出现空卡片和空侧栏占位
+        if ($k === 'links' && !opt_bool('links_sidebar_enable', true)) {
+            continue;
+        }
+        if ($k === 'siteinfo' && !(
+            opt_bool('footer_show_sitemap', true)
+            || (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true))
+            || trim((string)opt('site_icp', '')) !== ''
+        )) {
+            continue;
+        }
+        if ($k === 'custom' && trim((string)opt($context === 'detail' ? 'sidebar_post_custom_html' : 'sidebar_custom_html', '')) === '') {
+            continue;
+        }
+        $out[] = $k;
     }
     return $out;
 }

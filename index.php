@@ -1367,6 +1367,11 @@ if ($uri === '/comment' && is_post()) {
         flash('error', t('评论被识别为垃圾内容'));
         redirect($back);
     }
+    // 游客评论验证码：与登录验证码分开配置；登录用户不重复验证
+    if (!Auth::check() && opt_bool('comment_captcha', true) && !Security::captchaCheck(post_val('captcha'), '', true)) {
+        flash('error', t('验证码错误或已过期，请重试'));
+        redirect($back);
+    }
     $interval = (int)opt('comment_interval', 30);
     if ($interval > 0 && Security::throttle('comment', 1, $interval) === false) {
         flash('error', t('评论太频繁，请 %d 秒后再试', array($interval)));
@@ -1440,7 +1445,7 @@ if ($uri === '/comment' && is_post()) {
 
 /* ---------------- 点赞接口 ---------------- */
 if ($uri === '/api/captcha') {
-    if (!opt_bool('login_captcha', true)) {
+    if (!opt_bool('login_captcha', true) && !opt_bool('comment_captcha', true)) {
         json_out(array('ok' => false, 'msg' => 'disabled'));
     }
     // 图形验证码：直接输出 PNG；算术题：返回新的题面 JSON。math=1 供后台登录强制取算术题

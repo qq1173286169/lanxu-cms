@@ -73,6 +73,7 @@ $__user = $__logged ? Auth::user() : null;
           <div><label><?php echo t('网站（可选）'); ?></label><input type="url" name="website" maxlength="255" placeholder="https://"></div>
         </div>
       <?php endif; ?>
+      <?php if (!$__logged && opt_bool('comment_captcha', true)) { echo Security::captchaHtml('', true); } ?>
       <label for="commentContent"><?php echo t('评论内容'); ?></label>
       <textarea id="commentContent" name="content" required maxlength="2000" placeholder="<?php echo e(opt('comment_placeholder', t('说点什么…（支持部分 HTML 标签）'))); ?>"></textarea>
       <div class="foot">

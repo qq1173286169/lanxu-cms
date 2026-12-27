@@ -337,10 +337,10 @@ class Security
         return $a . ' + ' . $b;
     }
 
-    /** 当前验证码形式：math / slider / image / tencent / off */
-    public static function captchaType()
+    /** 当前验证码形式：math / slider / image / tencent / off；$forComment 时不受登录验证码总开关影响 */
+    public static function captchaType($forComment = false)
     {
-        if (!opt_bool('login_captcha', true)) {
+        if (!$forComment && !opt_bool('login_captcha', true)) {
             return 'off';
         }
         // 选择了腾讯云且凭据完整：人机验证交给腾讯云；凭据不完整时 Captcha::provider 已自动回退本地
@@ -350,6 +350,10 @@ class Security
         $t2 = (string)opt('captcha_type', 'slider');
         if (!in_array($t2, array('math', 'slider', 'image', 'off'), true)) {
             $t2 = 'slider';
+        }
+        // 评论验证码与登录验证码分开配置：登录侧选了 off 时，评论仍要有可用的本地校验
+        if ($forComment && $t2 === 'off') {
+            $t2 = 'math';
         }
         // 服务器没装 GD 时，图形验证码自动降级为算术题，不让访客卡在登录页
         if ($t2 === 'image' && !function_exists('imagecreatetruecolor')) {
@@ -482,9 +486,9 @@ class Security
     }
 
     /** 输出验证码表单片段（未启用时返回空串）；$forceType='math' 用于后台登录，不依赖前端脚本 */
-    public static function captchaHtml($forceType = '')
+    public static function captchaHtml($forceType = '', $forComment = false)
     {
-        $type = self::captchaType();
+        $type = self::captchaType($forComment);
         if ($forceType === 'math') {
             // 后台登录固定算术题：不受前台验证码总开关影响，第三方故障也不会锁死后台
             $type = 'math';
@@ -522,9 +526,9 @@ class Security
     }
 
     /** 校验验证码（一次性，10 分钟内有效）；$forceType='math' 用于后台登录 */
-    public static function captchaCheck($input, $forceType = '')
+    public static function captchaCheck($input, $forceType = '', $forComment = false)
     {
-        $type = self::captchaType();
+        $type = self::captchaType($forComment);
         if ($forceType === 'math') {
             // 后台登录固定校验算术题，即使前台验证码总开关关闭也不放行
             $type = 'math';

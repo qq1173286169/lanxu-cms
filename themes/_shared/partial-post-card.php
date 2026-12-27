@@ -22,7 +22,7 @@ $__hl = isset($hl) ? $hl : '';
     <p class="excerpt"><?php echo $__hl !== '' ? highlight(excerpt($p, 110), $__hl) : e(excerpt($p, 110)); ?></p>
     <div class="meta">
       <span><?php echo date_fmt($p['published_at']); ?></span>
-      <span><?php echo t('%s 阅读', array(reading_time($p['content']))); ?></span>
+      <span><?php echo reading_time($p['content']); ?></span>
       <span><?php echo icon('eye', '', 14); ?> <?php echo int_compact($p['views']); ?></span>
       <?php if ((int)$p['likes'] > 0): ?><span><?php echo icon('heart', '', 14); ?> <?php echo (int)$p['likes']; ?></span><?php endif; ?>
     </div>

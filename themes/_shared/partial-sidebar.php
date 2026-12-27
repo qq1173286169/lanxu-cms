@@ -94,7 +94,14 @@ $__stats = $__showAbout ? array(
   </div>
   <?php endif; ?>
 
-  <?php if ($__showSiteinfo): ?>
+  <?php
+  $__siteinfoShow = $__showSiteinfo && (
+      opt_bool('footer_show_sitemap', true)
+      || (opt_bool('rss_enable', true) && opt_bool('footer_show_rss', true))
+      || trim((string)opt('site_icp', '')) !== ''
+  );
+  ?>
+  <?php if ($__siteinfoShow): ?>
   <div class="widget">
     <h3><?php echo t('站点信息'); ?></h3>
     <div class="body" style="font-size:12.5px;color:var(--muted);line-height:2">

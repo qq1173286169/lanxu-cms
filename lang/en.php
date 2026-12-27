@@ -89,7 +89,6 @@ return array(
     // ---------- 文章 ----------
     '阅读全文' => 'Read more',
     '阅读' => 'views',
-    '%s 阅读' => '%s views',
     '约 %d 分钟阅读' => '%d min read',
     '%d 分钟阅读' => '%d min read',
     '上一篇' => 'Previous',

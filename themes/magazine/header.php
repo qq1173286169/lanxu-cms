@@ -41,6 +41,7 @@ if ($__lcp !== '') {
 <meta name="format-detection" content="telephone=no">
 <meta name="pwa-enabled" content="<?php echo opt_bool('pwa_enable') ? '1' : '0'; ?>">
 <?php if (opt_bool('pwa_enable')): ?>
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="<?php echo e(opt('pwa_short_name', opt('site_name'))); ?>">

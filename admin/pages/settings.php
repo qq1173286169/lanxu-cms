@@ -70,7 +70,7 @@ $fieldsMap = array(
         'image_max_width', 'image_quality', 'image_webp',
         'img_optimize', 'img_strip_meta', 'img_optimize_level', 'img_engine',
         'email_verify_register', 'email_verify_logout', 'email_verify_reset', 'email_code_ttl', 'email_allow_suffix'),
-    'comment' => array('comment_moderation', 'comment_interval', 'comment_keywords_blacklist', 'comment_placeholder'),
+    'comment' => array('comment_moderation', 'comment_interval', 'comment_captcha', 'comment_keywords_blacklist', 'comment_placeholder'),
     'oauth' => array('oauth_qq_enable', 'oauth_qq_appid', 'oauth_qq_appkey', 'oauth_wechat_enable', 'oauth_wechat_appid', 'oauth_wechat_appsecret',
         'oauth_weibo_enable', 'oauth_weibo_appkey', 'oauth_weibo_appsecret',
         'oauth_gitee_enable', 'oauth_gitee_appid', 'oauth_gitee_appsecret',
@@ -102,7 +102,7 @@ $boolFields = array('html_minify', 'maintenance', 'allow_register', 'seo_og', 's
     'toc_enable', 'progress_enable', 'lightbox_enable', 'code_copy_enable', 'likes_enable', 'share_enable', 'related_enable', 'pwa_bar',
     'redis_footer_enable', 'redis_footer_admin_only', 'privacy_enable', 'footer_show_brand', 'footer_show_brand_text', 'footer_show_copyright', 'footer_show_quicknav', 'footer_show_language', 'footer_show_privacy', 'footer_show_cookie', 'footer_compact', 'footer_show_links',
     'pwa_update_tip', 'pwa_pull_refresh',
-    'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable', 'notice_enable', 'login_captcha', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
+    'archives_enable', 'tags_enable', 'links_enable', 'links_sidebar_enable', 'notice_enable', 'login_captcha', 'comment_captcha', 'upload_chunk_enable', 'http3_alt_svc', 'preload_css', 'url_rewrite', 'push_enable', 'push_on_publish', 'push_on_view',
     'storage_keep_local', 's3_path_style', 'avatar_show', 'avatar_local_cache', 'cookie_enable', 'cookie_more_enable', 'asset_minify_css', 'asset_minify_js',
     'jijian_enable',
     'sms_login_enable', 'sms_register_enable', 'sms_reset_enable', 'shop_enable',
@@ -897,6 +897,7 @@ FLUSH PRIVILEGES;</pre>
           <div class="card-head"><h2><?php echo t('评论审核策略'); ?></h2></div>
           <?php sf_select('comment_moderation', t('审核模式'), array('guest' => '游客首条需审核，登录用户直接通过（推荐）', 'all' => '所有评论都需审核', 'none' => '全部直接通过'), t('审核中的评论仅管理员可见')); ?>
           <?php sf_text('comment_interval', t('评论间隔（秒）'), t('同一 IP 两次评论的最小间隔，防止刷屏'), 'number'); ?>
+          <?php sf_check('comment_captcha', t('游客评论验证码'), t('开启后未登录访客评论需要完成验证码；登录用户直接评论，不重复验证。验证方式沿用「登录与安全」里选择的验证码类型')); ?>
           <?php sf_text('comment_placeholder', t('评论框提示文字'), t('默认「说点什么…」，可以改成「欢迎交流，请保持友善」等你自己的话；不要写「继续浏览即同意」这类默认授权的表述')); ?>
           <?php sf_area('comment_keywords_blacklist', t('敏感词 / 垃圾词库'), t('每行一个词，命中后自动标记为垃圾评论，不进审核队列'), 5); ?>
           <div class="hint"><?php echo t('系统内置防护：JS 令牌校验、蜜罐字段、链接数量检测、IP 频率限制、HTML 标签白名单过滤。'); ?></div>

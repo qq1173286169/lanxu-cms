@@ -162,7 +162,11 @@ class RemoteImage
         $ch = curl_init($url);
         curl_setopt_array($ch, array(
             CURLOPT_FILE => $fp,
-            CURLOPT_FOLLOWLOCATION => false,
+            // 很多图床会 302 到 CDN 实际地址，不跟随会直接抓取失败
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 3,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_CONNECTTIMEOUT => 6,
             CURLOPT_TIMEOUT => 20,
             CURLOPT_USERAGENT => self::chromeUa(),
@@ -190,9 +194,18 @@ class RemoteImage
         $ok = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $ctype = strtolower(trim((string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE)));
+        $effectiveUrl = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
         $cerr = curl_error($ch);
         curl_close($ch);
         fclose($fp);
+        // 跟随跳转后再校验一次最终地址，防止公网地址被重定向到内网
+        if ($effectiveUrl !== '' && $effectiveUrl !== $url) {
+            $final = parse_url($effectiveUrl);
+            if (!$final || empty($final['host']) || !self::isPublicHost($final['host'])) {
+                @unlink($tmp);
+                return array('ok' => false, 'msg' => t('跳转后的地址不是公网，已拒绝抓取'));
+            }
+        }
         if (!$ok || $code < 200 || $code >= 300) {
             @unlink($tmp);
             $reason = $code > 0 ? 'HTTP ' . $code : ($cerr !== '' ? $cerr : t('无法连接'));

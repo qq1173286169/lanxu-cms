@@ -103,7 +103,9 @@ class AttachmentLink
         if ($size > 0) {
             header('Content-Length: ' . $size);
         }
-        header('Content-Disposition: attachment; filename="' . addcslashes($name, "\"\\") . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+        // filename 只放 ASCII 兜底名，中文等非 ASCII 文件名交给 filename*，避免旧客户端看到乱码
+        $ascii = preg_match('/^[\x20-\x7e]+$/', $name) ? $name : ('attachment-' . (int)$a['id'] . '.' . preg_replace('/[^a-z0-9]/i', '', (string)$a['ext']));
+        header('Content-Disposition: attachment; filename="' . addcslashes($ascii, "\"\\") . '"; filename*=UTF-8\'\'' . rawurlencode($name));
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
         header('Pragma: no-cache');
