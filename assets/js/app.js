@@ -1006,11 +1006,24 @@
   })();
 })();
 
-/* ================= v1.2.1 弱网检测 + 省流模式（极速副本） ================= */
+/* ================= 省流模式：平时不打扰，弱网才出现 ================= */
 (function () {
   var cfg = window.__MOYU_LITE__;
   if (!cfg) return;
   var sw = document.getElementById('liteSwitch');
+  var liteInfo = document.getElementById('liteInfo');
+  var liteInfoOpen = document.getElementById('liteInfoOpen');
+  var liteToggle = liteInfo ? liteInfo.querySelector('[data-lite-toggle]') : null;
+
+  function showSwitch() {
+    if (sw) sw.hidden = false;
+  }
+  function hideSwitch() {
+    if (sw) sw.hidden = true;
+  }
+
+  // 只有已经开启省流时才常驻；平常保持隐藏，页面打开不会先冒出一个“省流模式”
+  if (cfg.on) showSwitch(); else hideSwitch();
 
   // 切换后刷新会丢提示，用 sessionStorage 带一条一次性说明，避免“点了没感觉”
   try {
@@ -1050,10 +1063,11 @@
   }
 
   // 省流说明：告诉访客到底省了什么、什么不受影响，避免“点了没感觉”
-  var liteInfo = document.getElementById('liteInfo');
-  var liteInfoOpen = document.getElementById('liteInfoOpen');
   if (liteInfo && liteInfoOpen) {
     var openInfo = function () {
+      if (liteToggle) {
+        liteToggle.textContent = cfg.on ? '恢复完整模式' : '开启省流模式';
+      }
       liteInfo.hidden = false;
       document.documentElement.style.overflow = 'hidden';
     };
@@ -1063,6 +1077,11 @@
       document.documentElement.style.overflow = '';
     };
     liteInfoOpen.addEventListener('click', openInfo);
+    if (liteToggle) {
+      liteToggle.addEventListener('click', function () {
+        setLite(!cfg.on, true);
+      });
+    }
     liteInfo.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('[data-lite-close]')) closeInfo();
     });
@@ -1071,59 +1090,96 @@
     });
   }
 
-  // 用户已经手动选过就永不再打扰
-  var decided = localStorage.getItem('moyu_lite_decided') === '1';
-  if (!cfg.prompt || decided) return;
+  // 用户已经手动选过就永不再打扰；已开启省流的页面由上面的开关负责关闭
+  var decided = false;
+  try { decided = localStorage.getItem('moyu_lite_decided') === '1'; } catch (err) {}
+  if (decided || cfg.on) return;
 
-  function showBar(slowText) {
+  // 1) 浏览器网络信息：只有确实弱网才显示入口，4G/宽带默认完全不出现
+  var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+  var saveData = !!(c && c.saveData === true);
+  var et = (c && c.effectiveType) ? String(c.effectiveType) : '';
+  var rtt = (c && typeof c.rtt === 'number') ? c.rtt : null;
+  var downlink = (c && typeof c.downlink === 'number') ? c.downlink : null;
+  var slow = false;
+
+  if (saveData) slow = true;
+  if (/^(slow-2g|2g)$/.test(et)) slow = true;
+  if (et === '3g' && ((rtt !== null && rtt >= 400) || (downlink !== null && downlink > 0 && downlink < 1))) slow = true;
+  if (rtt !== null && rtt >= 800) slow = true;
+  if (downlink !== null && downlink > 0 && downlink < 0.5) slow = true;
+
+  // 4G 且速率/延迟正常：直接当作快网，不探测、不显示任何省流 UI
+  var knownFast = !saveData && et === '4g'
+    && (downlink === null || downlink >= 1.5)
+    && (rtt === null || rtt < 300);
+  if (knownFast) {
+    hideSwitch();
+    return;
+  }
+
+  function showBar() {
     if (document.getElementById('weaknetBar')) return;
     var bar = document.createElement('div');
     bar.className = 'weaknet-bar';
     bar.id = 'weaknetBar';
-    bar.innerHTML = '<span class="wn-txt">' + slowText + '</span>' +
-      '<button type="button" class="wn-yes">' + '开启省流模式' + '</button>' +
-      '<button type="button" class="wn-no">' + '完整模式' + '</button>';
+    bar.innerHTML = '<span class="wn-txt">当前网络较慢，可切换到<b>省流副本</b>：不加载封面大图与远程头像，打开更快。</span>' +
+      '<button type="button" class="wn-yes">开启省流模式</button>' +
+      '<button type="button" class="wn-no">完整模式</button>';
     document.body.appendChild(bar);
     bar.querySelector('.wn-yes').addEventListener('click', function () {
-      localStorage.setItem('moyu_lite_decided', '1');
+      try { localStorage.setItem('moyu_lite_decided', '1'); } catch (err) {}
       setLite(true, true);
     });
     bar.querySelector('.wn-no').addEventListener('click', function () {
-      localStorage.setItem('moyu_lite_decided', '1');
+      try { localStorage.setItem('moyu_lite_decided', '1'); } catch (err) {}
       bar.remove();
     });
   }
 
-  function inspect(slow) {
-    if (!slow) return;
-    if (cfg.on) return;
-    if (cfg.auto) {
+  function reactSlow() {
+    if (cfg.on || !slow) return;
+    if (cfg.prompt && cfg.auto) {
       setLite(true, true);
       return;
     }
-    showBar('当前网络较慢，已为你准备好<b>省流副本</b>：不加载封面大图与远程头像，打开更快。');
+    if (cfg.prompt) {
+      showBar();
+      return;
+    }
+    // 没开弱网提示时，只在确实弱网时露出一个小开关，不弹窗
+    showSwitch();
   }
 
-  // 1) 浏览器网络信息（Chrome/Android 支持最好，不支持就走第 2 步实测）
-  var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
-  var slow = false;
-  if (c.saveData === true) slow = true;
-  if (c.effectiveType && /(^|-)2g$/.test(c.effectiveType)) slow = true;
-  if (typeof c.rtt === 'number' && c.rtt >= 500) slow = true;
-  if (typeof c.downlink === 'number' && c.downlink > 0 && c.downlink < 0.6) slow = true;
+  if (slow) {
+    setTimeout(reactSlow, 500);
+    return;
+  }
 
-  // 2) 真实首字节探测：拿一个几 KB 的图标测一次往返，超过 1.2 秒即认定为弱网
-  if (!slow && cfg.probe) {
+  // 2) 浏览器不提供网络信息时才做一次静默探测；有 4G/速率数据就不探测，避免快网误判
+  if (c && (et || rtt !== null || downlink !== null)) return;
+
+  var probed = false;
+  function probe() {
+    if (probed || !cfg.probe) return;
+    probed = true;
     var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
     fetch(cfg.probe + '?probe=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
       .then(function () {
         var ms = ((window.performance && performance.now) ? performance.now() : Date.now()) - t0;
-        if (ms > 1200) inspect(true);
+        // 2.2 秒才认定弱网；一次普通抖动不打扰用户
+        if (ms > 2200) {
+          slow = true;
+          reactSlow();
+        }
       })
       .catch(function () { /* 探测失败不打扰用户 */ });
-    return;
   }
-  inspect(slow);
+  if (document.readyState === 'complete') {
+    setTimeout(probe, 900);
+  } else {
+    window.addEventListener('load', function () { setTimeout(probe, 900); }, { once: true });
+  }
 })();
 
 /* 个人中心：选头像后本地预览并自动提交，2MB / 类型前端先拦一道 */

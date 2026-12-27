@@ -63,8 +63,9 @@ location ^~ /uploads/ { add_header X-Content-Type-Options nosniff; }
 ## 四、弱网检测与省流模式
 
 - 后台开关：系统设置 → 前台功能 → 弱网检测与省流模式，三项独立控制。
-- 判定依据：`navigator.connection`（effectiveType / rtt / downlink / saveData）+ 一次真实首字节探测（>1.2s 判弱网）。
+- 判定依据：`navigator.connection`（effectiveType / rtt / downlink / saveData）；4G 且速率、延迟正常时直接按快网处理，完全不探测、不显示省流 UI。只有浏览器不提供网络信息时才静默探测一次，首字节超过 2.2 秒才判弱网。
 - 用户选择：提示条「开启省流模式 / 完整模式」，选择记在 `localStorage`，之后不再打扰。
 - 省流效果：文章卡片与首页大图不再请求封面图，改用渐变色占位块；动画与过渡关闭；其余内容（文字、评论、播放器）不变。
-- 手动切换：页面左下角「省流模式」按钮，写入 Cookie `moyu_lite`（30 天）。
+- 手动切换：页脚「省流模式」打开说明，可直接「开启省流模式 / 恢复完整模式」，写入 Cookie `moyu_lite`（30 天）。
+- 入口策略：普通快网不显示左下角常驻按钮，也不先闪一下；只有已经开启省流或确实弱网时才出现小开关，用户可以随时关掉。
 - 服务器识别：`lite_active()` 同时识别 Cookie 与 `Save-Data: on` 请求头。

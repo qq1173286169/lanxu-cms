@@ -76,6 +76,9 @@ $__cols = ($__showBrand ? 1 : 0) + ($__showQuick ? 1 : 0);
         ?>
           <a href="<?php echo e($__ckFooterUrl); ?>"><?php echo e(opt('cookie_more', t('Cookie 政策'))); ?></a>
         <?php endif; ?>
+        <?php if (opt_bool('lite_enable', true)): ?>
+          <button type="button" class="footer-lite-link" id="liteInfoOpen" aria-haspopup="dialog" title="<?php echo e(t('省流模式说明')); ?>"><?php echo e(t('省流模式')); ?></button>
+        <?php endif; ?>
         <?php if (!$__compact && opt_bool('footer_show_language', true)): ?>
           <a href="<?php echo e(lang_switch_url()); ?>"><?php echo locale() === 'en' ? '中文' : 'English'; ?></a>
         <?php endif; ?>

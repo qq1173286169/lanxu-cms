@@ -87,8 +87,11 @@ $cacheable = opt_bool('page_cache_enable') && !Auth::check() && $_SERVER['REQUES
 // 缓存键包含灰度状态与主题：悼念日切换、换主题后立即生效，不会命中旧 HTML
 $pageKey = 'page_' . md5($uri . '?' . (isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '') . '|' . locale()
     . '|g' . (grayscale_active() ? '1' : '0') . '|t' . opt('theme', 'dux')
-    // 省流模式会改变封面、头像与 HTML class，必须进缓存键，否则切换后一直命中旧页面
+    // 省流模式会改变封面、头像、页脚入口与 HTML class，必须进缓存键，否则切换后一直命中旧页面
     . '|l' . (lite_active() ? '1' : '0')
+    . '|le' . (opt_bool('lite_enable', true) ? '1' : '0')
+    . '|lp' . (opt_bool('lite_prompt_enable', false) ? '1' : '0')
+    . '|la' . (opt_bool('lite_auto', false) ? '1' : '0')
     . '|d' . date('Ymd') . '|v' . opt('static_version', '3') . '|a' . APP_VERSION);
 if ($cacheable) {
     $cached = Cache::get($pageKey);

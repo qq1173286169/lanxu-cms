@@ -5,11 +5,10 @@
 <?php if (!opt_bool('pwa_update_tip', true)): ?><script>document.body.setAttribute('data-pwa-tip','0');</script><?php endif; ?>
 <?php if (!opt_bool('pwa_pull_refresh', true)): ?><script>document.body.setAttribute('data-pull-refresh','0');</script><?php endif; ?>
 <?php if (opt_bool('lite_enable', true)): ?>
-<button class="lite-switch<?php echo lite_active() ? ' on' : ''; ?>" id="liteSwitch" type="button" title="<?php echo t('省流模式：隐藏封面大图与远程头像，减少流量，弱网下更快打开'); ?>">
+<button class="lite-switch<?php echo lite_active() ? ' on' : ''; ?>" id="liteSwitch" type="button"<?php echo lite_active() ? '' : ' hidden'; ?> title="<?php echo t('省流模式：隐藏封面大图与远程头像，减少流量，弱网下更快打开'); ?>">
   <span class="dot"></span><span class="txt"><?php echo lite_active() ? t('省流模式 · 开') : t('省流模式'); ?></span>
 </button>
 <script>window.__MOYU_LITE__={on:<?php echo lite_active() ? 'true' : 'false'; ?>,prompt:<?php echo opt_bool('lite_prompt_enable', false) ? 'true' : 'false'; ?>,auto:<?php echo opt_bool('lite_auto', false) ? 'true' : 'false'; ?>,api:<?php echo json_encode(site_url('/api/lite'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,probe:<?php echo json_encode(asset('/assets/img/favicon.svg'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>};</script>
-<button class="lite-info-link" id="liteInfoOpen" type="button" aria-haspopup="dialog" title="<?php echo t('省流模式说明'); ?>"><?php echo t('省流说明'); ?></button>
 <div class="lite-info-layer" id="liteInfo" hidden>
   <div class="lite-info-backdrop" data-lite-close></div>
   <div class="lite-info-dialog" role="dialog" aria-modal="true" aria-labelledby="liteInfoTitle">
@@ -21,8 +20,11 @@
       <li><b><?php echo t('不会动'); ?></b>：<?php echo t('文章正文里的图片、代码块、评论、登录与支付等核心功能。'); ?></li>
       <li><b><?php echo t('什么时候用'); ?></b>：<?php echo t('手机流量紧张、地铁/电梯弱网、或者只想快速读文字时。'); ?></li>
     </ul>
-    <p class="lite-info-foot"><?php echo t('左下角圆点变绿表示已开启；再点一次即可恢复完整模式。选择会记在本浏览器 30 天，不会影响其他访客。'); ?></p>
-    <button type="button" class="btn primary" data-lite-close><?php echo t('知道了'); ?></button>
+    <p class="lite-info-foot"><?php echo t('省流模式默认不会打扰你：只有已经开启，或检测到网络确实很慢时，左下角才会出现开关。平常可以从页脚「省流模式」进入说明并手动开启或关闭。'); ?></p>
+    <div class="lite-info-actions">
+      <button type="button" class="btn primary" data-lite-toggle><?php echo lite_active() ? t('恢复完整模式') : t('开启省流模式'); ?></button>
+      <button type="button" class="btn" data-lite-close><?php echo t('关闭'); ?></button>
+    </div>
   </div>
 </div>
 <?php endif; ?>
